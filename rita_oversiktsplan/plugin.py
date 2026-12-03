@@ -21,7 +21,7 @@ from qgis.PyQt.QtWidgets import QAction, QApplication, QFileDialog, QMenu, QMess
 from qgis.PyQt import sip
 
 from .core import (archive, checkout, content, editing, export_lm, geopackage, importer, model, relations, settings,
-                   kommunyta, riksintressen, sld, storage, underlag, utbyggnad)
+                   kommunyta, riksintressen, sld, storage, styles, symbol_settings, underlag, utbyggnad)
 from .core import ngp_client as ngp
 from .core.project import (PlanError, active_plan_group, draft_layers, find_plan_group, is_read_only, layer_in_group,
                            load_plan, plan_groups, plan_storage)
@@ -44,6 +44,7 @@ from .gui.richtext import plain as plain_widget
 from .gui.database_manager_dialog import DatabaseManagerDialog
 from .gui.select_tool import SelectTool
 from .gui.settings_dialog import SettingsDialog
+from .gui.symbol_dialog import SymbolDialog
 from .gui.toolbar import PlanToolBar, icon
 
 MENU = "&Rita Översiktsplan"
@@ -119,6 +120,7 @@ class OversiktsplanPlugin:
         self._add_action("Skapa arkivpaket…", self.open_archive)
         self._add_action("Kontrollera arkivpaket…", self.verify_archive)
         self._add_action("Inställning anslutning NGP…", self.open_settings)
+        self._add_action("Symbolhanteraren…", self.open_symbols, icon("symbols.svg"))
         self._add_action("Spara stilar för GeoServer (SLD)…", self.export_sld)
         self._add_action("Skapa bokmärken i planhandling…", self.open_document, icon("planhandling.svg"))
         self._add_action("Spara alla redigeringar", self.save_all, icon("save.svg"))
@@ -460,6 +462,30 @@ class OversiktsplanPlugin:
         group.setName(f"Översiktsplan – {dialog.plan_info().titel or plan_storage(group).name}")
         self._info("Sparade planens uppgifter." + (f" {changed} objekt fick planens planhändelse." if changed else ""))
 
+    def open_symbols(self) -> Optional[SymbolDialog]:
+        """Symbolhanteraren: planens egna symboler, med pluginets som förval. Sparas i planen och ritas om direkt."""
+        group = self._group()
+        if group is None or not self._editable(group):
+            return None
+        try:
+            current = symbol_settings.read(group)
+            values = symbol_settings.plan_values(group)
+        except (ValueError, storage.PostgisError) as exc:
+            self._warn(str(exc))
+            return None
+        dialog = SymbolDialog(values, current, self.iface.mainWindow())
+        if not dialog.exec():
+            return dialog
+        try:
+            symbol_settings.write(group, dialog.overrides())
+            symbol_settings.refresh(group)
+        except (ValueError, OSError, storage.PostgisError) as exc:
+            self._warn(f"Kunde inte spara symbolerna: {exc}")
+            return dialog
+        self._info("Sparade planens symboler." if not dialog.overrides().is_empty()
+                   else "Planen har pluginets förval för alla symboler.")
+        return dialog
+
     def open_andring(self) -> Optional[AndringDialog]:
         """Ändring av översiktsplanen: påbörja, sköta och anta en ändring (se ``core.andring``)."""
         group = self._group()
@@ -718,12 +744,13 @@ class OversiktsplanPlugin:
         if not chosen:
             return None
         written = []
+        images: dict[str, bytes] = {}  # egna punktsymboler (SVG), sparas bredvid stilfilerna
         for layer_def in model.CONTENT_LAYERS:
             layer = layer_in_group(group, layer_def.name)
             if layer is None:
                 continue
             context = QgsSldExportContext()
-            text = sld.for_geoserver(layer.exportSldStyleV3(context).toString())
+            text = sld.for_geoserver(layer.exportSldStyleV3(context).toString(), files=images)
             target = Path(chosen) / f"{layer_def.name}.sld"
             try:
                 target.write_text(text, encoding="utf-8")
@@ -731,8 +758,18 @@ class OversiktsplanPlugin:
                 self._warn(f"Kunde inte spara {target.name}: {exc}")
                 return None
             written.append(target)
-        self._info(f"Sparade {len(written)} stilfiler (SLD) för GeoServer i {chosen}. Lagrens namn i GeoServer ska "
-                   "vara tabellernas namn, och geometrikolumnen heter geom.")
+        for name, data in sorted(images.items()):
+            target = Path(chosen) / name
+            try:
+                target.write_bytes(data)
+            except OSError as exc:
+                self._warn(f"Kunde inte spara {target.name}: {exc}")
+                return None
+            written.append(target)
+        symbols = (f" De {len(images)} SVG-filerna (rita_….svg) är planens egna punktsymboler och ska ligga i samma "
+                   "mapp som stilfilerna i GeoServer." if images else "")
+        self._info(f"Sparade {len(written) - len(images)} stilfiler (SLD) för GeoServer i {chosen}. Lagrens namn i "
+                   f"GeoServer ska vara tabellernas namn, och geometrikolumnen heter geom.{symbols}")
         return written
 
     def verify_archive(self) -> Optional["archive.VerifyReport"]:
@@ -1163,6 +1200,13 @@ class OversiktsplanPlugin:
             return
         self.assign(group, candidate)
 
+    @staticmethod
+    def _own_symbols(group):
+        try:
+            return symbol_settings.read(group)
+        except Exception:  # noqa: BLE001 - symbolerna får aldrig stoppa tilldelningen
+            return None
+
     def assign(self, group, candidate: content.Candidate) -> bool:
         if self.assign_tool is not None:
             self.assign_tool.highlight(candidate.layer, candidate.fid)
@@ -1173,13 +1217,15 @@ class OversiktsplanPlugin:
             current = {name: content.plain(feature[name]) for name in content.CONTENT_FIELDS
                        if feature.fields().indexOf(name) >= 0}
         lookups[utbyggnad.KEY] = [stage.label for stage in utbyggnad.read(group)]
-        dialog = AssignDialog(candidate.suffix, lookups, current, candidate.category, self.iface.mainWindow())
-        accepted = dialog.exec()
-        if self.assign_tool is not None:
-            self.assign_tool.clear_highlight()
-        if not accepted:
-            return False
-        assignment = dialog.assignment()
+        # planens egna pilar per tema (symbolhanteraren) är standard i dialogen
+        with styles.overridden(self._own_symbols(group)):
+            dialog = AssignDialog(candidate.suffix, lookups, current, candidate.category, self.iface.mainWindow())
+            accepted = dialog.exec()
+            if self.assign_tool is not None:
+                self.assign_tool.clear_highlight()
+            if not accepted:
+                return False
+            assignment = dialog.assignment()
         try:
             layer, _ = content.assign(group, candidate, assignment)
         except ValueError as exc:

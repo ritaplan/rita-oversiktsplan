@@ -112,14 +112,16 @@ def rename_in_plan(group, mapping: dict[str, str]) -> int:
 
 def refresh(group, stages: list[Stage] | None = None) -> None:
     """Etapperna i formulärens lista och i kartan (mark- och vattenanvändningens ytor), efter en ändring."""
-    from . import symbology
+    from . import styles, symbol_settings, symbology
     from .project import plan_storage
     stages = read(group) if stages is None else stages
     lookups = {lookup.name: plan_storage(group).read_lookup(lookup) for lookup in _lookups()}
+    own_symbols = symbol_settings.read(group)  # planens egna symboler ur symbolhanteraren
     for layer_def, layer in _layers(group):
         symbology.set_stage_widget(layer, stages)
         if layer_def.category.key == "markochvattenanvandning":
-            symbology.apply(layer, layer_def.category, lookups, stages)
+            with styles.overridden(own_symbols):
+                symbology.apply(layer, layer_def.category, lookups, stages)
         layer.triggerRepaint()
 
 

@@ -1,6 +1,7 @@
 """Verktygsfältet Rita Översiktsplan, i samma ordning som i Rita Detaljplan: ny och öppna plan, checka ut eller in
 (planer i en databas); pennan (börja och avsluta redigeringen), planens uppgifter, export och Skapa bokmärken i
-planhandling; markera och avmarkera; rita yta, linje och punkt och importera geometri; tilldela och kopiera innehåll."""
+planhandling; markera och avmarkera, dölj texter och symbolhanteraren; rita yta, linje och punkt och importera
+geometri; tilldela och kopiera innehåll."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -46,6 +47,8 @@ TOPOGRAFI_TIP = ("Markanvändning från Topografi 10: gör om Lantmäteriets Top
                  "laddat ner från Geotorget) till befintlig mark- och vattenanvändning.")
 RIKSINTRESSEN_TIP = ("Hämta riksintressen: riksintressena enligt 3 och 4 kap. miljöbalken ur Boverkets karttjänst, "
                      "som underlag i planen, och om du vill kommunens ställningstagande till dem.")
+SYMBOLS_TIP = ("Symbolhanteraren: ställ in hur planens grupper och värden ritas (färger, kant och linje, punktform, "
+               "fyllning). Pluginets symboler är förval, och inställningarna sparas i planen.")
 HIDE_LABELS_TIP = ("Dölj texter: stänger tillfälligt av namnen på kartan så att de inte ligger i vägen när du ritar. "
                    "Klicka igen för att visa dem.")
 SHOW_LABELS_TIP = "Texterna är dolda. Klicka för att visa namnen på kartan igen."
@@ -87,6 +90,7 @@ class PlanToolBar(QToolBar):
         self.act_hide_labels = self._toggle("labels.svg", "Dölj texter", h.set_labels_hidden, HIDE_LABELS_TIP)
         self.act_hide_labels.toggled.connect(
             lambda hidden: self.act_hide_labels.setToolTip(SHOW_LABELS_TIP if hidden else HIDE_LABELS_TIP))
+        self.act_symbols = self._action("symbols.svg", "Symbolhanteraren", h.open_symbols, SYMBOLS_TIP)
         self.addSeparator()
         self.act_draw = {suffix: self._action(DRAW_ICONS[suffix], DRAW_TEXTS[suffix],
                                               lambda s=suffix: h.draw(s), DRAW_TIPS[suffix])
@@ -108,7 +112,7 @@ class PlanToolBar(QToolBar):
         self.act_start.setEnabled(has_plan and not editing)
         self.act_stop.setEnabled(has_plan and editing)
         for action in (self.act_info, self.act_export, self.act_document, self.act_select, self.act_deselect,
-                       self.act_hide_labels, self.act_riksintressen, self.act_topografi):
+                       self.act_hide_labels, self.act_symbols, self.act_riksintressen, self.act_topografi):
             action.setEnabled(has_plan)
         for action in (*self.act_draw.values(), self.act_import, self.act_assign, self.act_copy, self.act_relate):
             action.setEnabled(has_plan and editing)

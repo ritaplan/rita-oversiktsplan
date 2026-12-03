@@ -111,7 +111,8 @@ class PluginTests(unittest.TestCase):
                                  "Skapa kommunens ställningstagande för markerade riksintressen",
                                  "Markanvändning från Topografi 10…",
                                  "Leverans och export…", "Skapa arkivpaket…", "Kontrollera arkivpaket…",
-                                 "Inställning anslutning NGP…", "Spara stilar för GeoServer (SLD)…",
+                                 "Inställning anslutning NGP…", "Symbolhanteraren…",
+                                 "Spara stilar för GeoServer (SLD)…",
                                  "Skapa bokmärken i planhandling…", "Spara alla redigeringar", "Rita Översiktsplan",
                                  "Om Rita Översiktsplan…"])
 
@@ -122,7 +123,7 @@ class PluginTests(unittest.TestCase):
         self.assertEqual(texts, ["Ny översiktsplan…", "Öppna översiktsplan…", "Databashanteraren", "Checka ut", "Börja redigera",
                                  "Avsluta redigering",
                                  "Planens uppgifter", "Leverans och export", "Skapa bokmärken i planhandling", "Markera",
-                                 "Avmarkera alla", "Dölj texter", "Rita yta", "Rita linje", "Rita punkt", "Importera geometri",
+                                 "Avmarkera alla", "Dölj texter", "Symbolhanteraren", "Rita yta", "Rita linje", "Rita punkt", "Importera geometri",
                                  "Hämta riksintressen", "Markanvändning från Topografi 10",
                                  "Tilldela innehåll", "Kopiera innehåll", "Berör annat innehåll"])
         for action in toolbar.actions():

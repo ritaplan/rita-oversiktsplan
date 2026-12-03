@@ -19,11 +19,12 @@ from typing import Optional
 from qgis.core import (Qgis, QgsCategorizedSymbolRenderer, QgsEditorWidgetSetup, QgsExpression, QgsFillSymbol, QgsLineSymbol,
                        QgsMarkerLineSymbolLayer, QgsMarkerSymbol, QgsPalLayerSettings, QgsRendererCategory,
                        QgsRuleBasedRenderer, QgsSimpleFillSymbolLayer, QgsSimpleLineSymbolLayer,
-                       QgsSimpleMarkerSymbolLayer, QgsSingleSymbolRenderer, QgsTextBufferSettings, QgsTextFormat,
+                       QgsSimpleMarkerSymbolLayer, QgsSingleSymbolRenderer, QgsSvgMarkerSymbolLayer,
+                       QgsTextBufferSettings, QgsTextFormat,
                        QgsVectorLayer, QgsVectorLayerSimpleLabeling, QgsWkbTypes)
 from qgis.PyQt.QtGui import QColor
 
-from . import model, styles
+from . import model, styles, svg_symbols
 from .styles import Group, Level, Style
 
 UNASSIGNED_LABEL = "Innehållstyp ej vald"
@@ -31,6 +32,7 @@ WITHOUT_COMPLEMENT_LABEL = "Utan kompletterande utvecklingsinriktning"
 FALLBACK = Style((120, 120, 120))
 SIMPLE_LAYER_TYPES = {"SimpleFill", "SimpleLine", "SimpleMarker"}
 ARROW_LAYER_TYPE = "MarkerLine"  # bara för utvecklingsinriktningens pilspetsar
+SVG_LAYER_TYPE = "SvgMarker"  # egna punktsymboler (symbolhanteraren), egna filer i GeoServer (se sld)
 DEVELOPMENT = "utvecklingsinriktning"
 LAND_USE = "markochvattenanvandning"
 STAGE_FIELD = "utbyggnadsordning"
@@ -82,8 +84,8 @@ def apply_stages(layer: QgsVectorLayer, category: model.Category, lookups: dict[
                                                    "Ingen etapp (befintligt)"))
         for index, label in enumerate(labels):
             color = styles.stage_color(style.color, index, len(labels))
-            fill = QgsSimpleFillSymbolLayer.create({"color": _rgb(color, styles.LAND_USE_ALPHA),
-                                                    "outline_style": "no"})
+            alpha = styles.LAND_USE_ALPHA if group.fill_alpha is None else group.fill_alpha
+            fill = QgsSimpleFillSymbolLayer.create({"color": _rgb(color, alpha), "outline_style": "no"})
             edge = _stroke(styles.darker(style.color), Group(styles.STAGE_DASH, styles.STAGE_EDGE, group.shape))
             rule.appendChild(QgsRuleBasedRenderer.Rule(QgsFillSymbol([fill, edge]), 0, 0,
                                                        _equals(STAGE_FIELD, label), label))
@@ -181,18 +183,19 @@ def apply_development(layer: QgsVectorLayer, themes: list[str]) -> None:
     root = QgsRuleBasedRenderer.Rule(None)
     geometry = layer.geometryType()
     field = styles.field_for(DEVELOPMENT)
+    scheme = styles.development()
     for value in [*themes, None]:
         style = (styles.style_for(DEVELOPMENT, value) or FALLBACK) if value else styles.DEVELOPMENT_NONE
         theme = QgsRuleBasedRenderer.Rule(None, 0, 0, _equals(field, value), value or WITHOUT_COMPLEMENT_LABEL)
-        arrows = styles.arrows_for(value)
-        for level in styles.DEVELOPMENT_LEVELS:
+        arrows = scheme.arrows.get(value, styles.arrows_for(value))
+        for level in scheme.levels:
             sized = QgsRuleBasedRenderer.Rule(None, 0, 0, level_filter(level),
                                               f"{value or 'Utan tema'}, {level.label.lower()}")
             zoom = styles.DEVELOPMENT_ZOOM_SCALE
             # Rule(symbol, mest inzoomade skala, mest utzoomade skala, …): kommunkartan syns bortom 1:50 000,
             # den mindre symbolen när man zoomat in förbi 1:50 000
             for factor, maximum, minimum, label in ((1.0, zoom, 0, "kommunkarta"),
-                                                    (styles.DEVELOPMENT_ZOOM_FACTOR, 0, zoom, "inzoomad")):
+                                                    (scheme.zoom_factor, 0, zoom, "inzoomad")):
                 scaled = QgsRuleBasedRenderer.Rule(development_symbol(style, level, geometry, factor=factor),
                                                    maximum, minimum, "", label)
                 if geometry == QgsWkbTypes.GeometryType.LineGeometry:
@@ -201,8 +204,11 @@ def apply_development(layer: QgsVectorLayer, themes: list[str]) -> None:
                             (Qgis.MarkerLinePlacement.LastVertex, 90, "pil där linjen slutar", arrow_filter(True, arrows)),
                             (Qgis.MarkerLinePlacement.FirstVertex, 270, "pil där linjen börjar",
                              arrow_filter(False, arrows))):
+                        if scheme.arrow_factor <= 0:
+                            continue
                         scaled.appendChild(QgsRuleBasedRenderer.Rule(
-                            QgsLineSymbol([_arrowhead(style.color, width, placement, angle)]), 0, 0, wanted, text))
+                            QgsLineSymbol([_arrowhead(style.color, width, placement, angle, scheme.arrow_factor)]),
+                            0, 0, wanted, text))
                 sized.appendChild(scaled)
             theme.appendChild(sized)
         root.appendChild(theme)
@@ -214,7 +220,8 @@ def arrow_filter(end: bool, theme_arrows: str) -> str:
     (``theme_arrows``) när fältet är tomt. Parenteser, eftersom QGIS sätter ihop filtren med AND i SLD."""
     own = (model.ARROW_END, model.ARROW_BOTH) if end else (model.ARROW_START, model.ARROW_BOTH)
     parts = [_equals(model.ARROW_FIELD, value) for value in own]
-    if end or theme_arrows == styles.BOTH:  # tomt fält: alla teman har pil i slutet, vissa även i början
+    # tomt fält: temats standard (pil i slutet, i båda ändar eller ingen)
+    if (end and theme_arrows in (styles.END, styles.BOTH)) or theme_arrows == styles.BOTH:
         parts.append(_equals(model.ARROW_FIELD, None))
     return "(" + " OR ".join(parts) + ")"
 
@@ -227,23 +234,33 @@ def development_symbol(style: Style, level: Level, geometry, factor: float = 1.0
     """Symbolen för ett tema och en nivå (för linjer bara bandet; pilspetsarna är egna regler). ``factor`` krymper
     den för inzoomad karta."""
     color = style.color
+    scheme = styles.development()
     if geometry == QgsWkbTypes.GeometryType.PolygonGeometry:
-        fill = QgsSimpleFillSymbolLayer.create({"color": _rgb(color, styles.DEVELOPMENT_AREA_ALPHA),
-                                                "outline_style": "no"})
+        fill = QgsSimpleFillSymbolLayer.create({"color": _rgb(color, scheme.area_alpha), "outline_style": "no"})
         edge = level.edge_width * max(factor, 0.6)
+        if not scheme.soft_edge:
+            return QgsFillSymbol([fill, QgsSimpleLineSymbolLayer.create({
+                "line_color": _rgb(color, min(scheme.band_alpha + 60, 255)), "line_width": str(_mm(edge)),
+                "line_width_unit": "MM", "joinstyle": "round"})])
         soft = [QgsSimpleLineSymbolLayer.create({
             "line_color": _rgb(color, alpha), "line_width": str(_mm(edge * width)), "line_width_unit": "MM",
             "capstyle": "round", "joinstyle": "round"}) for width, alpha in styles.SOFT_EDGE]
         return QgsFillSymbol([fill, *soft])
     if geometry == QgsWkbTypes.GeometryType.LineGeometry:
-        band = QgsSimpleLineSymbolLayer.create({
-            "line_color": _rgb(color, styles.DEVELOPMENT_ALPHA), "line_width": str(band_width(level, factor)),
-            "line_width_unit": "MM", "capstyle": "flat", "joinstyle": "round"})
-        return QgsLineSymbol([band])
-    # nod: en ring kring en prick
+        props = {"line_color": _rgb(color, scheme.band_alpha), "line_width": str(band_width(level, factor)),
+                 "line_width_unit": "MM", "capstyle": "flat", "joinstyle": "round"}
+        if scheme.dash:  # strecklängderna i förhållande till bandets bredd, så att strecken syns på breda band
+            scale = band_width(level, factor)
+            props.update({"use_custom_dash": "1", "customdash_unit": "MM",
+                          "customdash": ";".join(f"{float(p) * scale:g}" for p in scheme.dash.split(";"))})
+        return QgsLineSymbol([QgsSimpleLineSymbolLayer.create(props)])
     size = _mm(max(level.node_size * factor, styles.MIN_NODE))
+    own = _svg_marker(style, styles.group_for(DEVELOPMENT), size)
+    if own is not None:
+        return own
+    # nod: en ring kring en prick
     ring = QgsSimpleMarkerSymbolLayer.create({
-        "name": "circle", "color": "0,0,0,0", "outline_color": _rgb(color, styles.DEVELOPMENT_ALPHA + 60),
+        "name": "circle", "color": "0,0,0,0", "outline_color": _rgb(color, min(scheme.band_alpha + 60, 255)),
         "outline_width": str(_mm(size * 0.12)), "size": str(size)})
     dot = QgsSimpleMarkerSymbolLayer.create({
         "name": "circle", "color": _rgb(color), "outline_color": "255,255,255,255", "outline_width": "0.4",
@@ -255,13 +272,14 @@ def _mm(value: float) -> float:
     return round(value, 2)
 
 
-def _arrowhead(color, band_width: float, placement, angle: int) -> QgsMarkerLineSymbolLayer:
+def _arrowhead(color, band_width: float, placement, angle: int,
+               factor: float = styles.ARROW_FACTOR) -> QgsMarkerLineSymbolLayer:
     """En fylld triangel i linjens ände, vriden längs linjen (90° pekar framåt, 270° bakåt)."""
     head = QgsMarkerLineSymbolLayer(True)
     head.setPlacements(placement)
     head.setSubSymbol(QgsMarkerSymbol.createSimple({
         "name": "triangle", "angle": str(angle), "color": _rgb(styles.darker(color, 0.85)), "outline_style": "no",
-        "size": str(_mm(max(band_width * styles.ARROW_FACTOR, styles.MIN_ARROW)))}))
+        "size": str(_mm(max(band_width * factor, styles.MIN_ARROW)))}))
     return head
 
 
@@ -356,13 +374,15 @@ def _stroke(color, group: Group, width: float | None = None) -> QgsSimpleLineSym
 
 def _fill(style: Style, group: Group) -> QgsFillSymbol:
     if style.filled:  # befintlig markanvändning: bara färg som täcker till 80 procent, ingen kant (användarens önskan)
-        fill = QgsSimpleFillSymbolLayer.create({"color": _rgb(style.color, styles.LAND_USE_ALPHA),
-                                                "outline_style": "no"})
+        alpha = styles.LAND_USE_ALPHA if group.fill_alpha is None else group.fill_alpha
+        fill = QgsSimpleFillSymbolLayer.create({"color": _rgb(style.color, alpha), "outline_style": "no"})
+        if group.edge:  # en kant går att slå på i symbolhanteraren, i en mörkare ton av ytans färg
+            return QgsFillSymbol([fill, _stroke(styles.darker(style.color, 0.65), group)])
         return QgsFillSymbol([fill])
     if group.band:
         return band_symbol(style, group, group.band, group.width)
-    fill = QgsSimpleFillSymbolLayer.create({"color": "0,0,0,0" if group.hollow else _rgb(style.color,
-                                                                                        styles.OVERLAY_ALPHA),
+    alpha = styles.OVERLAY_ALPHA if group.fill_alpha is None else group.fill_alpha
+    fill = QgsSimpleFillSymbolLayer.create({"color": "0,0,0,0" if group.hollow else _rgb(style.color, alpha),
                                             "outline_style": "no"})
     return QgsFillSymbol([fill, _stroke(style.color, group)])
 
@@ -370,7 +390,8 @@ def _fill(style: Style, group: Group) -> QgsFillSymbol:
 def band_symbol(style: Style, group: Group, band: float, edge: float) -> QgsFillSymbol:
     """En mycket svag fyllning, en bred halvgenomskinlig bård innanför kanten (positiv förskjutning = inåt) och en tunn
     kant."""
-    fill = QgsSimpleFillSymbolLayer.create({"color": _rgb(style.color, styles.BAND_FILL_ALPHA), "outline_style": "no"})
+    alpha = styles.BAND_FILL_ALPHA if group.fill_alpha is None else group.fill_alpha
+    fill = QgsSimpleFillSymbolLayer.create({"color": _rgb(style.color, alpha), "outline_style": "no"})
     inner = QgsSimpleLineSymbolLayer.create({
         "line_color": _rgb(style.color, styles.BAND_ALPHA), "line_width": str(band), "line_width_unit": "MM",
         "offset": str(band / 2), "offset_unit": "MM", "capstyle": "flat", "joinstyle": "miter"})
@@ -388,6 +409,10 @@ def _line(style: Style, group: Group, factor: float = 1.0) -> QgsLineSymbol:
 
 def _marker(style: Style, group: Group, factor: float = 1.0) -> QgsMarkerSymbol:
     """``factor`` krymper punkten för utzoomad karta (se ``styles.SIZE_STEPS``)."""
+    base = group.point_size or styles.default_point_size(group.shape)
+    own = _svg_marker(style, group, round(max(base * 1.4 * factor, styles.MIN_MARKER_SIZE * 1.4), 2))
+    if own is not None:
+        return own
     if group.hollow:
         fill, outline, outline_width = "0,0,0,0", _rgb(style.color), "0.6"
     elif group.ring:
@@ -399,5 +424,17 @@ def _marker(style: Style, group: Group, factor: float = 1.0) -> QgsMarkerSymbol:
     return QgsMarkerSymbol.createSimple({
         "name": group.shape, "angle": str(group.angle), "color": fill, "outline_color": outline,
         "outline_width": outline_width,
-        "size": str(round(max((3.8 if group.shape in ("star", "cross") else 3.2) * factor, styles.MIN_MARKER_SIZE),
-                          2))})
+        "size": str(round(max(base * factor, styles.MIN_MARKER_SIZE), 2))})
+
+
+def _svg_marker(style: Style, group: Group, size: float) -> Optional[QgsMarkerSymbol]:
+    """Gruppens egna punktsymbol (SVG ur planens inställningar), i värdets färg om gruppen vill det. ``None`` om
+    gruppen inte har någon. Reserven i SLD (en enkel punktform) får gruppens form och värdets färg."""
+    text = styles.svg_text(group.svg)
+    if text is None:
+        return None
+    text = svg_symbols.for_value(text, style.color, group.svg_color)
+    layer = QgsSvgMarkerSymbolLayer(svg_symbols.qgis_path(text), size)
+    layer.setFillColor(QColor(*style.color))
+    layer.setStrokeColor(QColor(*styles.darker(style.color)))
+    return QgsMarkerSymbol([layer])

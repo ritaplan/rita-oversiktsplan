@@ -6,7 +6,8 @@ upp till kommunen. Det här är pluginets eget förslag, gjort för att fungera 
 Server, vektortiler, ArcGIS Online) lika väl som i QGIS. Därför används bara enkla symboler som alla klienter kan
 rita och som finns i SLD: enfärgade ytor, genomskinlighet, linjer med strecktyp (``stroke-dasharray``) och
 punktformerna cirkel, kvadrat, triangel, stjärna och kors (romb, nedåtvänd triangel och x är vridna former). Inga
-mönsterfyllningar, SVG-bilder eller typsnittssymboler.
+mönsterfyllningar eller typsnittssymboler. Egna punktsymboler (SVG) går att välja i symbolhanteraren; de kontrolleras
+och följer med stilarna för GeoServer som egna filer (se :mod:`svg_symbols` och :mod:`sld`).
 
 **Gruppen avgör symbolen, värdet avgör färgen.** Varje grupp, till exempel *Klimatrelaterade risker*, har en egen
 kantlinje (strecktyp och tjocklek) som också används för linjer, och en egen punktform. Då ser man vilken grupp ett
@@ -31,7 +32,8 @@ objekt hör till. Värdena inom gruppen har samma symbol och skiljs åt med fär
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from contextlib import contextmanager
+from dataclasses import dataclass, field, replace
 from typing import Optional
 
 RGB = tuple[int, int, int]
@@ -101,6 +103,11 @@ class Group:
     band: float = 0.0  # ytor: bred halvgenomskinlig bård innanför kanten (mm) och mycket svag fyllning
     names: str = "center"  # namnen på ytor: "center" (mitt i ytan), "perimeter" (längs kanten) eller "none"
     value_in_label: bool = False  # etiketten säger också värdet, t.ex. "Vänern – Turism och rörligt friluftsliv"
+    fill_alpha: Optional[int] = None  # ytornas fyllning av 255, ändrad i symbolhanteraren (None = förvalet)
+    edge: bool = False  # heltäckande ytor (markanvändningen): kantlinje i gruppens strecktyp, går att slå på
+    svg: Optional[str] = None  # egen punktsymbol: namnet på en SVG i planens inställningar (Overrides.symbols)
+    svg_color: bool = True  # den egna punktsymbolen färgas med värdets färg
+    point_size: Optional[float] = None  # punkternas storlek i mm i kommunkartan (None = förvalet)
 
 
 @dataclass(frozen=True)
@@ -320,7 +327,7 @@ DEVELOPMENT_LEVELS: tuple[Level, ...] = (
 
 # Pilspetsar på utvecklingsinriktningens linjer, efter tema: en riktning (utbyggnad, stråk, förbindelse) får en pil där man
 # slutade rita; samband i grön- och blåstrukturen går åt båda hållen.
-END, BOTH = "end", "both"
+END, BOTH, NONE = "end", "both", "none"
 ARROWS: dict[Optional[str], str] = {
     "Bebyggelsestruktur": END,
     "Grön- och blåstruktur": BOTH,
@@ -336,19 +343,173 @@ def arrows_for(value: Optional[str]) -> str:
 
 def default_arrows(theme: Optional[str]) -> tuple[bool, bool]:
     """Temats standard: (pil där linjen slutar, pil där den börjar)."""
-    return True, arrows_for(theme) == BOTH
+    arrows = development().arrows.get(theme, arrows_for(theme))
+    return arrows in (END, BOTH), arrows == BOTH
 
 
 def field_for(category_key: str) -> str:
     return FIELD.get(category_key, DEFAULT_FIELD)
 
 
-def style_for(category_key: str, value: str) -> Optional[Style]:
+# -- planens egna symboler (symbolhanteraren) ---------------------------------------------------------------------------
+# Förvalen ovan gäller tills en plan har egna inställningar (se symbol_settings). Inställningarna gäller medan
+# planens lager ritas om, inom ``with overridden(...)``, så att två öppna planer inte blandas ihop.
+@dataclass
+class Overrides:
+    """Ändringar mot förvalen: per grupp fält i :class:`Group` (``dash``, ``width``, ``shape``, ``angle``,
+    ``hollow``, ``band`` som sant/falskt, ``fill_alpha``, ``edge``, ``svg``, ``svg_color``, ``point_size``), för
+    utvecklingsinriktningen även fälten i :class:`Development`, per grupp och värde en färg, och de egna
+    punktsymbolerna (namn → SVG-text)."""
+    groups: dict[str, dict] = field(default_factory=dict)
+    colors: dict[str, dict[str, RGB]] = field(default_factory=dict)
+    symbols: dict[str, str] = field(default_factory=dict)
+
+    def is_empty(self) -> bool:
+        return not any(self.groups.values()) and not any(self.colors.values())
+
+
+_ACTIVE: list[Overrides] = []
+
+
+@contextmanager
+def overridden(overrides: Optional[Overrides]):
+    """Planens egna symboler gäller inom blocket."""
+    _ACTIVE.append(overrides or Overrides())
+    try:
+        yield
+    finally:
+        _ACTIVE.pop()
+
+
+def _active() -> Optional[Overrides]:
+    return _ACTIVE[-1] if _ACTIVE else None
+
+
+def default_group(category_key: str) -> Group:
+    return GROUPS[category_key]
+
+
+def default_style(category_key: str, value: str) -> Optional[Style]:
     return STYLES.get(category_key, {}).get(value)
 
 
+GROUP_FIELDS = frozenset(Group.__dataclass_fields__)
+
+
+def with_changes(group: Group, changes: dict) -> Group:
+    """Gruppen med ändringarna ur symbolhanteraren. Bården slås på eller av med namnens placering (längs kanten
+    hör ihop med bården). Utvecklingsinriktningens schema (:func:`development`) hoppas över här."""
+    changes = {k: v for k, v in changes.items() if k in GROUP_FIELDS}
+    if "band" in changes:
+        band = bool(changes.pop("band"))
+        changes["band"] = BAND_WIDTH if band else 0.0
+        if group.names != "none":
+            changes["names"] = "perimeter" if band else "center"
+    return replace(group, **changes)
+
+
+def style_for(category_key: str, value: str) -> Optional[Style]:
+    style = default_style(category_key, value)
+    active = _active()
+    color = active.colors.get(category_key, {}).get(value) if active is not None and value else None
+    if color is None:
+        return style
+    if style is None:
+        return Style(tuple(color), filled=category_key == "markochvattenanvandning")
+    return replace(style, color=tuple(color))
+
+
 def group_for(category_key: str) -> Group:
-    return GROUPS[category_key]
+    group = default_group(category_key)
+    active = _active()
+    changes = active.groups.get(category_key) if active is not None else None
+    return with_changes(group, changes) if changes else group
+
+
+# Val i symbolhanteraren: bara det som fungerar i SLD och webbkartor (se modulens beskrivning).
+DASHES: tuple[tuple[str, str], ...] = (
+    ("Heldragen", ""),
+    ("Tät prickad", "0.5;1"),
+    ("Prickad", "1;1"),
+    ("Kraftig gles prick", "0.6;1.6"),
+    ("Kort streckad", "2;1"),
+    ("Jämn kort streckad", "1.5;1.5"),
+    ("Streckad", "2;1.5"),
+    ("Glesa långa streck", "6;3"),
+    ("Långa streck", "8;1.5"),
+    ("Streck-prick", "3;1;1;1"),
+    ("Streck-prick-prick", "6;1.5;1;1.5;1;1.5"),
+    ("Prick-prick-streck", "1;1;1;1;5;1.5"),
+    ("Dubbelstreck-prick", "4;1;4;1;1;1"),
+    ("Kraftig streck-prick", "8;2;1;2"),
+)
+SHAPES: tuple[tuple[str, str, int], ...] = (
+    ("Cirkel", "circle", 0),
+    ("Kvadrat", "square", 0),
+    ("Romb", "square", 45),
+    ("Triangel", "triangle", 0),
+    ("Nedåtvänd triangel", "triangle", 180),
+    ("Stjärna", "star", 0),
+    ("Kors", "cross", 0),
+    ("X", "cross", 45),
+)
+
+
+def default_point_size(shape: str) -> float:
+    """Punktens storlek i mm i kommunkartan (stjärnan och korset är glesa och görs något större)."""
+    return 3.8 if shape in ("star", "cross") else 3.2
+
+
+def svg_text(name: Optional[str]) -> Optional[str]:
+    """Den egna punktsymbolens SVG ur planens inställningar (None om den inte finns)."""
+    active = _active()
+    return active.symbols.get(name) if active is not None and name else None
+
+
+@dataclass(frozen=True)
+class Development:
+    """Utvecklingsinriktningens schema: storlek per sambandsnivå, täckning, pilspetsar och inzoomning."""
+    levels: tuple[Level, ...] = DEVELOPMENT_LEVELS
+    band_alpha: int = DEVELOPMENT_ALPHA  # band och ringar
+    area_alpha: int = DEVELOPMENT_AREA_ALPHA  # ytorna
+    arrow_factor: float = ARROW_FACTOR
+    zoom_factor: float = DEVELOPMENT_ZOOM_FACTOR
+    soft_edge: bool = True  # ytornas mjuka kant; av = en enkel kant
+    dash: str = ""  # bandens strecktyp (tom = heldragen)
+    arrows: dict = field(default_factory=dict)  # tema → END, BOTH eller NONE (saknas = ARROWS)
+
+
+DEVELOPMENT_KEYS = ("line_widths", "node_sizes", "edge_widths", "band_alpha", "area_alpha", "arrow_factor",
+                    "zoom_factor", "soft_edge", "dash", "arrows")
+
+
+def default_development() -> Development:
+    return Development()
+
+
+def development() -> Development:
+    """Schemat med planens egna inställningar (gruppen ``utvecklingsinriktning`` i :class:`Overrides`)."""
+    base = default_development()
+    active = _active()
+    changes = active.groups.get("utvecklingsinriktning", {}) if active is not None else {}
+    if not changes:
+        return base
+    levels = list(base.levels)
+    for index, level in enumerate(levels):
+        widths = {name: changes.get(key, [None] * len(levels))[index]
+                  for key, name in (("line_widths", "line_width"), ("node_sizes", "node_size"),
+                                    ("edge_widths", "edge_width"))}
+        levels[index] = replace(level, **{k: v for k, v in widths.items() if v is not None})
+    simple = {k: changes[k] for k in ("band_alpha", "area_alpha", "arrow_factor", "zoom_factor", "soft_edge", "dash",
+                                      "arrows") if k in changes}
+    return replace(base, levels=tuple(levels), **simple)
+
+
+def default_fill_alpha(category_key: str) -> int:
+    """Ytornas fyllning av 255 när gruppen inte har en egen."""
+    if category_key == "markochvattenanvandning":
+        return LAND_USE_ALPHA
+    return BAND_FILL_ALPHA if GROUPS[category_key].band else OVERLAY_ALPHA
 
 
 # Utbyggnadsordning (se utbyggnad): mark- och vattenanvändning i en etapp får gruppens färg i en ton från mörk (första

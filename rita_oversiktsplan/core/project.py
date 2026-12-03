@@ -6,7 +6,7 @@ from pathlib import Path
 from qgis.core import (QgsCoordinateReferenceSystem, QgsDefaultValue, QgsEditFormConfig, QgsEditorWidgetSetup,
                        QgsFieldConstraints, QgsProject, QgsVectorLayer)
 
-from . import model, symbology, utbyggnad
+from . import model, styles, symbol_settings, symbology, utbyggnad
 from .storage import GeoPackageStorage, PostgisError, PostgisStorage, Storage, as_storage, from_key
 
 PLAN_PROPERTY = "rita_oversiktsplan/plan"  # på planens grupp: GeoPackage-filens sökväg, eller planens plats i databasen
@@ -141,10 +141,12 @@ def load_plan(source, project: QgsProject) -> dict[str, QgsVectorLayer]:
     title = feature["planens_titel"] if feature is not None else None
     if title not in (None, "") and not _is_null(title):
         group.setName(f"Översiktsplan – {title}")
+    own_symbols = symbol_settings.parse(plan_storage_.read_meta().get(symbol_settings.KEY, ""))
     for layer_def in model.LAYERS:
         _configure_fields(layers[layer_def.name], layer_def, lookups, plan_layer)
         if layer_def.category is not None:
-            symbology.apply(layers[layer_def.name], layer_def.category, lookups, stages)
+            with styles.overridden(own_symbols):  # planens egna symboler ur symbolhanteraren
+                symbology.apply(layers[layer_def.name], layer_def.category, lookups, stages)
             if stages:
                 symbology.set_stage_widget(layers[layer_def.name], stages)
     for layer_def in model.DRAFT_LAYERS.values():

@@ -1,7 +1,7 @@
 # Kartan
 
 Boverket styr inte hur en översiktsplan ska visas. Symbolerna i pluginet är därför **pluginets eget förslag**, gjort
-för att fungera i webbkartor lika väl som i QGIS. Du kan ändra dem fritt under lagrets egenskaper.
+för att fungera i webbkartor lika väl som i QGIS. Du ändrar dem för din plan i [Symbolhanteraren](#symbolhanteraren).
 
 > **Pågående arbete.** Symbologin och presentationen i kartan kommer att ändras. Synpunkter tas gärna emot under
 > [Issues](https://github.com/ritaplan/rita-oversiktsplan/issues).
@@ -35,6 +35,32 @@ varje del där det får plats. Knappen **Dölj texter** släcker namnen i alla �
 
 Punkter och linjer syns i alla skalor och blir mindre i steg när du zoomar ut.
 
+## Symbolhanteraren
+
+Med knappen **Symbolhanteraren** ställer du själv in hur planen ritas. Pluginets symboler är förval.
+
+1. Klicka på **Symbolhanteraren**. Är planen i en databas och inte utcheckad erbjuds du att checka ut den först.
+2. Välj en **grupp** i listan till vänster för att ändra gruppens symbol: strecktyp, tjocklek, punktform, ihålig,
+   bård och fyllning. För markanvändningen kan du lägga till en kantlinje.
+3. Under **Punktsymbol** ändrar du punkternas storlek eller väljer en egen symbol med **Välj SVG-fil…**. Kryssa i
+   **Färga symbolen med värdets färg** om ikonen ska få värdenas färger. Symbolen sparas i planen.
+4. Välj ett **värde** under gruppen för att ändra dess färg.
+5. Förhandsvisningen visar yta, linje och punkt. Det du ändrat står i fetstil.
+6. Klicka på **Spara**. Kartan ritas om direkt.
+
+**Återställ gruppen**, **Återställ färgen** och **Återställ allt till förval** tar bort dina ändringar. Med **Spara
+som fil…** och **Läs in fil…** använder du samma symboler i en annan plan.
+
+Inställningarna sparas i planen, så kollegor som öppnar den ser samma symboler, och stilarna för GeoServer får dem.
+Bara val som fungerar i webbkartor finns med. En SVG-fil med text, inbäddade bilder eller länkar till andra filer
+avvisas med en förklaring; gör om text till konturer i ritprogrammet.
+
+**Utvecklingsinriktningen** har i stället för gruppens symbol sitt **schema**: bandets bredd, ringens storlek och
+ytans kant per sambandsnivå, hur mycket det täcker, mjuk eller enkel kant, bandens strecktyp, pilspetsens storlek och
+hur stort schemat ritas inzoomat. Välj ett **tema** för att ändra färgen och om linjerna som standard får pil där
+linjen slutar, i båda ändar eller inga pilar. Det du kryssar i för en enskild linje i *Tilldela innehåll* gäller
+fortfarande.
+
 ## Planens lager
 
 I gruppen **Översiktsplan – *titeln*** finns:
@@ -55,10 +81,11 @@ Teckenförklaringen syns i lagerpanelen.
 
 En digital översiktsplan ska kunna visas på webben. Symbolerna byggs därför bara av enkla symboler som finns i SLD,
 det stilformat GeoServer läser: enfärgade ytor, genomskinlighet, streckade linjer och enkla punktformer. Det finns inga
-mönsterfyllningar eller bilder.
+mönsterfyllningar. Egna punktsymboler (SVG) sparas som egna filer bredvid stilfilerna.
 
 1. Välj **Insticksprogram → Rita Översiktsplan → Spara stilar för GeoServer (SLD)…**.
-2. Välj en mapp. En stilfil sparas per innehållslager.
+2. Välj en mapp. En stilfil sparas per innehållslager, och en SVG-fil (`rita_….svg`) per egen punktsymbol.
+   Lägg SVG-filerna i samma mapp som stilfilerna i GeoServer.
 3. Lägg upp lagren i GeoServer med samma namn som tabellerna. Geometrikolumnen heter `geom`.
 
 Pluginet gör om pilspetsarna till GeoServers sätt att rita dem. Stilfilerna är **inte provade i en riktig GeoServer**.

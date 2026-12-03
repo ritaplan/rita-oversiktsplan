@@ -2,6 +2,31 @@
 
 Formatet följer [Keep a Changelog](https://keepachangelog.com/sv/1.1.0/), versionsnumren [Semantic Versioning](https://semver.org/lang/sv/).
 
+## [0.1.28] – symbolhanteraren
+
+### Kartan
+
+- **Ny knapp: Symbolhanteraren.** Ställ själv in hur planen ritas, med pluginets symboler som förval. Per värde ändras
+  färgen; per grupp strecktypen (färdiga eller egen), tjockleken, punktformen, ihålig, bården innanför kanten och
+  fyllningens täckning, och för markanvändningen en kantlinje runt ytorna. Utvecklingsinriktningen kan få nya färger.
+  Förhandsvisning av yta, linje och punkt; ändringar i fetstil; återställ per grupp, per färg eller allt.
+- **Utvecklingsinriktningens schema går att ställa in:** bandets bredd, ringens storlek och ytans kant per
+  sambandsnivå, täckning för band och ytor, mjuk eller enkel kant, bandens strecktyp, pilspetsens storlek och
+  storleken inzoomat. Per tema väljs om linjerna som standard får pil där linjen slutar, i båda ändar eller inga
+  pilar; *Tilldela innehåll* visar planens val.
+- **Egna punktsymboler (SVG)** per grupp, även för utvecklingsinriktningens noder, med punktstorlek och valet att
+  färga symbolen med värdets färg. Filen kontrolleras: text, inbäddade bilder, skript, CSS-block, filter och länkar
+  till andra filer avvisas med en förklaring, och ritprogrammens tillägg tas bort. Symbolen sparas i planen. *Spara
+  stilar för GeoServer (SLD)* skriver den som en egen fil bredvid stilfilerna, med gruppens punktform som reserv.
+- Bara val som går att skriva i SLD finns med, så att stilarna för GeoServer fungerar som förut.
+- **Inställningarna sparas i planen** (metadatatabellen, nyckeln `symboler`) och följer med till kollegor, vid ut- och
+  incheckning och in i stilarna för GeoServer. Bara det som skiljer sig från förvalet sparas. De kan också sparas som
+  fil och läsas in i en annan plan.
+- Fil för fil: `core/symbol_settings.py` (ny), `core/svg_symbols.py` (ny), `core/sld.py` (SVG som filer),
+  `core/styles.py` (`Overrides`, `overridden`, `Development`, `development`, `DASHES`, `SHAPES`),
+  `core/symbology.py` (fyllningens täckning och kantlinje per grupp), `gui/symbol_dialog.py` (ny), `gui/toolbar.py`,
+  `plugin.py`, `core/project.py`, `core/utbyggnad.py`, `bookmarks/host.py`, ikonen `icons/symbols.svg`.
+
 ## [0.1.27] – flera användare i samma databas, namn på varje del och säkerhetsrättningar
 
 ### Databas

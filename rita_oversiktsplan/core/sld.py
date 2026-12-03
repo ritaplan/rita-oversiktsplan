@@ -4,14 +4,26 @@ QGIS skriver en punkt i en linjes ände (utvecklingsinriktningens pilspetsar) so
 ``GraphicStroke`` och inställningen ``<VendorOption name="placement">lastPoint</VendorOption>``. Den inställningen är
 QGIS egen. GeoServer ritar i stället en punkt i linjens ände med geometrifunktionerna ``endPoint``/``startPoint`` och
 vrider den med ``endAngle``/``startAngle`` (GeoServers dokumentation: *Geometry transformations in SLD*). Den här
-modulen gör om QGIS form till GeoServers. Allt annat i filen lämnas orört.
+modulen gör om QGIS form till GeoServers.
+
+Egna punktsymboler (SVG, se :mod:`svg_symbols`) skriver QGIS som ``ExternalGraphic`` med hela bilden inbäddad i
+adressen (``base64:…``), en gång med QGIS egna SVG-parametrar och en gång utan. GeoServer läser inte den formen.
+:func:`for_geoserver` gör om dem till en enda ``ExternalGraphic`` som pekar på en fil bredvid stilfilen
+(``rita_<kontrollsumma>.svg``) och lämnar QGIS reserv, en enkel punktform, kvar efter den. Filerna lämnas tillbaka så
+att de kan sparas tillsammans med stilfilen.
+
+Allt annat i filen lämnas orört.
 
 Inte provat i en riktig GeoServer. Vridningen bygger på att GeoServers vinkel räknas så att en symbol som pekar åt
 höger följer linjen; QGIS triangel pekar uppåt och vrids därför 90° (eller 270° för pilen i linjens början, som
 pekar bakåt), samma vridning som QGIS själv använder."""
 from __future__ import annotations
 
+import base64
 import xml.etree.ElementTree as ET
+from typing import Optional
+
+from .svg_symbols import file_name
 
 SE = "http://www.opengis.net/se"
 OGC = "http://www.opengis.net/ogc"
@@ -62,10 +74,36 @@ def _converted(symbolizer: ET.Element, placement: str, geometry: str) -> ET.Elem
     return point
 
 
-def for_geoserver(sld: str, geometry: str = "geom") -> str:
-    """Gör om pilspetsar i linjeändar till GeoServers form. ``geometry`` är geometrikolumnens namn i tjänsten
-    (``geom`` i pluginets GeoPackage och PostGIS-schema)."""
+XLINK_HREF = "{http://www.w3.org/1999/xlink}href"
+
+
+def _external_files(root: ET.Element, files: dict[str, bytes]) -> None:
+    """Inbäddade SVG-bilder → en ``ExternalGraphic`` per symbol som pekar på en fil (se modulens beskrivning)."""
+    for graphic in root.iter(_q(SE, "Graphic")):
+        kept = None
+        for external in graphic.findall(_q(SE, "ExternalGraphic")):
+            resource = external.find(_q(SE, "OnlineResource"))
+            href = resource.get(XLINK_HREF, "") if resource is not None else ""
+            if not href.startswith("base64:"):
+                continue
+            if kept is not None:
+                graphic.remove(external)  # QGIS skriver samma bild två gånger (med och utan parametrar)
+                continue
+            data = base64.b64decode(href[len("base64:"):].split("?", 1)[0])
+            name = file_name(data.decode("utf-8"))
+            files[name] = data
+            resource.set(XLINK_HREF, name)
+            kept = external
+        for comment in [c for c in graphic if not isinstance(c.tag, str)]:
+            graphic.remove(comment)
+
+
+def for_geoserver(sld: str, geometry: str = "geom", files: Optional[dict[str, bytes]] = None) -> str:
+    """Gör om pilspetsar i linjeändar och egna punktsymboler till GeoServers form. ``geometry`` är
+    geometrikolumnens namn i tjänsten (``geom`` i pluginets GeoPackage och PostGIS-schema). Bilderna till de egna
+    punktsymbolerna läggs i ``files`` (filnamn → innehåll) och ska sparas bredvid stilfilen."""
     root = ET.fromstring(sld)
+    _external_files(root, files if files is not None else {})
     for rule in root.iter(_q(SE, "Rule")):
         for index, symbolizer in enumerate(list(rule)):
             if symbolizer.tag != _q(SE, "LineSymbolizer"):

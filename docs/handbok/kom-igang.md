@@ -87,6 +87,7 @@ Rita Detaljplan.
 | **Skapa bokmärken i planhandling** (dokument med grön etikett) | Kopplar Word-texten till planens innehåll. | [Planhandlingen](planhandlingen.md) |
 | **Markera** / **Avmarkera alla** | Markerar planens innehåll. | [Rita och tilldela](rita-och-tilldela.md#markera) |
 | **Dölj texter** | Släcker namnen på kartan tillfälligt. | [Kartan](kartan.md) |
+| **Symbolhanteraren** (gul ruta, grön triangel, blå cirkel) | Ställer in planens färger och symboler. | [Kartan](kartan.md#symbolhanteraren) |
 | **Rita yta / linje / punkt** (orange) | Ritar geometri som sedan får innehåll. | [Rita och tilldela](rita-och-tilldela.md) |
 | **Importera geometri** (röd låda med pil ned) | Hämtar geometri från ett annat lager eller en fil. | [Rita och tilldela](rita-och-tilldela.md#importera-geometri) |
 | **Markanvändning från Topografi 10** | Skapar befintlig markanvändning ur Lantmäteriets data. | [Hämta underlag](hamta-underlag.md) |

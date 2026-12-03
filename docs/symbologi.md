@@ -5,8 +5,52 @@
 
 Boverkets föreskrifter om översiktsplan, ÖP-modellen och Lantmäteriets specifikation anger **inte** hur en
 översiktsplan ska visas. Det är upp till kommunen. Symbolerna i pluginet är alltså **pluginets eget förslag**, inte
-Boverkets. Du kan ändra dem fritt under lagrets egenskaper i QGIS. Symboltabellen finns i koden i
-`rita_oversiktsplan/core/styles.py`.
+Boverkets. Du ändrar dem för din plan i **Symbolhanteraren** (se nedan). Symboltabellen, alltså förvalen, finns i
+koden i `rita_oversiktsplan/core/styles.py`.
+
+## Symbolhanteraren: planens egna symboler
+
+Knappen **Symbolhanteraren** (gul ruta, grön triangel och blå cirkel) öppnar en dialog där du ställer in symbolerna
+för den plan som är vald. Pluginets symboler är förval, och bara det du ändrar sparas.
+
+- **Per värde:** färgen.
+- **Per grupp:** strecktypen (14 färdiga eller en egen, till exempel `6;2;1;2` = streck 6 mm, mellanrum 2, prick 1,
+  mellanrum 2), tjockleken, punktformen och punktstorleken, ihålig, bården innanför kanten (av = namnet står mitt i
+  ytan), fyllningens täckning i procent och, för markanvändningen, en kantlinje runt ytorna.
+- **Egen punktsymbol (SVG)** per grupp, se nedan.
+- **Utvecklingsinriktningens schema:** bandets bredd, ringens diameter och ytans kant för var och en av de tre
+  sambandsnivåerna, hur mycket band, ringar och ytor täcker, mjuk eller enkel kant på ytorna, bandens strecktyp
+  (strecken skalas med bandets bredd), pilspetsens storlek (0 = inga) och hur stort schemat är inzoomat. Per tema
+  väljs färgen och om linjerna som standard får pil där linjen slutar, i båda ändar eller inga pilar (valet i
+  *Tilldela innehåll* gäller fortfarande för den enskilda linjen). Noderna kan få en egen SVG-symbol i ringens
+  storlek.
+
+Bara val som går att skriva i SLD finns med, så att stilarna fortfarande fungerar i GeoServer. Inställningarna sparas i
+planens metadatatabell (nyckeln `symboler`, JSON) och följer med planen: till kollegor, vid ut- och incheckning i en
+databas och in i stilarna för GeoServer. En plan utan ändringar får nya förval när pluginet uppdateras. Med **Spara som
+fil…** och **Läs in fil…** flyttar du inställningarna till en annan plan, till exempel kommunens egen standard.
+
+### Egna punktsymboler (SVG)
+
+En grupp kan få en egen punktsymbol i stället för punktformen: **Välj SVG-fil…** under *Punktsymbol*. Symbolen
+sparas i planens inställningar (som text) och följer med planen. Med **Färga symbolen med värdets färg** byts alla
+fyllningsfärger utom vitt och genomskinligt mot värdets färg, så att en enfärgad ikon får gruppens färger per värde.
+
+För att symbolen ska fungera i webbkartor kontrolleras filen när den läses in:
+
+- tillåtet: banor, cirklar, ellipser, rektanglar, linjer, polygoner, grupper, toningar och urklipp,
+- avvisas med en förklaring: **text** (gör om texten till konturer i ritprogrammet, eftersom typsnittet ofta saknas
+  på servern), inbäddade bilder, skript, CSS-block, filter, masker, mönster och länkar till andra filer,
+- tas bort utan fråga: ritprogrammens egna tillägg (Inkscape, Illustrator), metadata och händelser som `onclick`,
+- högst 100 kB.
+
+I **Spara stilar för GeoServer (SLD)…** blir varje symbol en egen fil, `rita_<kontrollsumma>.svg`, bredvid stilfilerna,
+och SLD-filen pekar på den (`ExternalGraphic`). Efter den står gruppens enkla punktform som reserv för klienter som inte
+kan visa SVG. Färgade symboler får en fil per färg, så att det inte beror på SVG-parametrar som inte alla klienter
+förstår. Filerna ska ligga i samma mapp som stilfilerna i GeoServer. **Inte provat i en riktig GeoServer.**
+
+Ändringar som görs direkt under lagrets egenskaper i QGIS sparas bara i projektfilen och skrivs över när planen läggs
+till på nytt eller när du sparar i Symbolhanteraren.
 
 ## Gjord för webbkartor
 
@@ -20,8 +64,9 @@ finns i SLD (det stilformat GeoServer läser) och som alla webbkartor kan rita:
   känner GeoServer inte igen). Romb, nedåtvänd triangel och x är samma former vridna, och vridning finns i SLD.
 - klassning direkt på fältet, så att SLD-filtren blir vanliga jämförelser som GeoServer förstår.
 
-Det finns **inga mönsterfyllningar, skrafferingar, SVG-bilder eller typsnittssymboler**. Mönster har ett fast avstånd
-på skärmen och blir brus när man zoomar ut. De följer ofta inte heller med till webbens format.
+Det finns **inga mönsterfyllningar, skrafferingar eller typsnittssymboler**. Mönster har ett fast avstånd på skärmen
+och blir brus när man zoomar ut. De följer ofta inte heller med till webbens format. SVG-bilder används bara när du
+själv väljer en egen punktsymbol i Symbolhanteraren (se ovan).
 
 Ett undantag: **pilspetsarna** i utvecklingsinriktningens linjeändar (se nedan). QGIS skriver dem i SLD med en egen
 inställning som GeoServer inte förstår. Använd därför **Insticksprogram → Rita Översiktsplan → Spara stilar för

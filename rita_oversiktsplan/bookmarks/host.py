@@ -7,7 +7,7 @@ from typing import Optional
 
 from qgis.core import QgsGeometry, QgsWkbTypes
 
-from ..core import documents, model, styles
+from ..core import documents, model, styles, symbol_settings
 from ..core.content import plain
 from ..core.project import is_read_only, layer_in_group, plan_storage
 from . import session as ss
@@ -45,6 +45,10 @@ def plan_objects(group) -> list[ss.PlanObject]:
     if plan is not None and plain(plan["objektidentitet"]):
         found.append(ss.PlanObject(str(plan["objektidentitet"]), "Översiktsplan", "", plain(plan["planens_titel"]) or "",
                                    ss.PLAN_KIND))
+    try:
+        own_symbols = symbol_settings.read(group)
+    except Exception:  # noqa: BLE001 - bokmärkesprogrammet ska gå att använda även om planens metadata inte går att läsa
+        own_symbols = None
     for layer_def in model.CONTENT_LAYERS:
         layer = layer_in_group(group, layer_def.name)
         if layer is None:
@@ -57,7 +61,8 @@ def plan_objects(group) -> list[ss.PlanObject]:
                 continue
             value = plain(feature[field]) if layer.fields().indexOf(field) >= 0 else None
             value = value or plain(feature["innehallstyp_varde"]) or ""
-            style = styles.style_for(category.key, value)
+            with styles.overridden(own_symbols):  # samma färger som i kartan
+                style = styles.style_for(category.key, value)
             kind, parts = shape(feature.geometry() if feature.hasGeometry() else None)
             found.append(ss.PlanObject(
                 str(identity), category.alias, value, plain(feature["namn"]) or "", kind, parts,
