@@ -1,0 +1,39 @@
+/* Origo inne i textkartans kartdel */
+#app-wrapper { position: absolute; inset: 0; }
+/* textkartans knappar ser ut som Origos (vita, runda i mobilen, samma storlek, skugga och symbolfärg) och står i samma
+   linje som zoomknapparna, 16 px från kanten */
+#kartdel { --kartknapp: 34px; --kartknapp-skugga: 0 4px 6px rgba(0, 0, 0, .2); --kartknapp-ikon: #4a4a4a; }
+#kartdel #teckenforklaring { left: 16px; }
+#kartdel .info { right: 16px; }
+/* Origos knapp för stor karta behövs inte (kartan har redan sin del av skärmen); Hela planen tar dess plats under
+   zoomknapparna, som en rund knapp med symbol i Origos stil, i alla fönsterbredder (origo.js räknar ut läget) */
+#kartdel .o-fullscreen { display: none !important; }
+#kartdel #hela-planen {
+  width: var(--kartknapp); height: var(--kartknapp); padding: 0; gap: 0; justify-content: center; font-size: 0;
+  border-radius: 50%; background: #fff; box-shadow: var(--kartknapp-skugga); bottom: auto; right: auto;
+  top: var(--hela-topp, calc(.5rem + 2 * var(--kartknapp) + .5rem)); left: var(--hela-vanster, 16px);
+  --ikon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M15 3l2.3 2.3-2.89 2.87 1.42 1.42L18.7 6.7 21 9V3h-6zM3 9l2.3-2.3 2.87 2.89 1.42-1.42L6.7 5.3 9 3H3v6zm6 12l-2.3-2.3 2.89-2.87-1.42-1.42L5.3 17.3 3 15v6h6zm12-6l-2.3 2.3-2.87-2.89-1.42 1.42 2.89 2.87L15 21h6v-6z'/%3E%3C/svg%3E");
+}
+#kartdel #hela-planen::before {
+  content: ""; width: 1.1rem; height: 1.1rem; background: var(--kartknapp-ikon);
+  -webkit-mask: var(--ikon) center / contain no-repeat; mask: var(--ikon) center / contain no-repeat;
+}
+#kartdel #hela-planen:hover { text-decoration: none; background: #f2f2f2; }
+#kartdel #kartrubrik { right: 16px; }
+/* kartans källor (OpenStreetMap): i-tecknet nere till höger, lika litet som i webbkartan */
+#kartdel .ol-attribution { left: auto !important; right: 16px !important; bottom: .25rem !important; }
+#kartdel .ol-attribution.ol-collapsed button { width: 1.1rem !important; height: 1.1rem !important; font-size: .7rem !important;
+  line-height: 1 !important; padding: 0 !important; }
+/* skalstocken (Origos egen): alltid synlig (Origo döljer den annars i vissa fönsterbredder), liten, nere till vänster
+   under teckenförklaringen (som står 1,8rem upp), som i webbkartan */
+/* Origos ruta runt den står 16 px upp och in; den följer kartans kant i stället */
+#kartdel .box.bottom-center:has(> .o-tools-bottom) { bottom: 0 !important; left: 0 !important; right: auto !important;
+  transform: none !important; }
+#kartdel .o-tools-bottom { left: 16px !important; bottom: .2rem !important; width: auto !important; height: auto !important;
+  padding: 0 !important;
+  margin: 0 !important; }
+#kartdel .o-tools-bottom .ol-scale-line { display: block !important; position: static !important; margin: 0 !important;
+  padding: 1px 2px !important; background: rgba(255, 255, 255, .7) !important; border-radius: 3px; }
+#kartdel .o-tools-bottom .ol-scale-line-inner { display: block !important; font-size: .62rem !important;
+  line-height: 1.2 !important; margin: 1px !important; padding: 0 !important; border: 1px solid #5d6267 !important;
+  border-top: 0 !important; color: #16181a !important; text-align: center; }

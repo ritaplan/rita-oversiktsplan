@@ -1,0 +1,1140 @@
+// Webbkarta där texten styr kartan – Rita Översiktsplan (prov).
+//
+// Planhandlingens text visas till vänster och kartan till höger. Texten är gjord direkt ur Word-dokumentet
+// (planhandling.html); varje rubrik med ett bokmärke op_… är ett avsnitt (<section id="op_…">). Det avsnitt som ligger
+// vid läslinjen styr kartan: kartan zoomar till objekten som avsnittet är kopplat till, markerar dem, och
+// teckenförklaringen visar det som avsnittet handlar om. Ett klick i kartan visar objektet och länkar till avsnitten.
+//
+// Data: plan.json från Rita Översiktsplan (objekten i EPSG:3857 med symbolerna ur QGIS, avsnitten med rubrik och
+// kopplade objekt). Kartan är OpenLayers (global `ol`).
+//
+// Allt som rör en karta går genom `createTextMap(map, …)`, så att samma kod kan sättas in i Origo eller Hajk, som
+// också använder OpenLayers. `start({ createMap })` tar en annan karta (origo.js gör så: kartan i Origo, symbolerna
+// från GeoServer), och kartan får då vilken projektion som helst: objekten räknas om från EPSG:3857.
+//
+// Ett vanligt skript, inte en modul, så att sidan också går att öppna direkt från disken (file://): webbläsare kör
+// inga moduler och hämtar inga filer därifrån. Planens data och text finns därför också i plan.js
+// (window.RITA_DATA = { plan, text }); utan den hämtas plan.json och planhandling.html. Det som andra sidor behöver
+// finns i window.Textkarta.
+(() => {
+"use strict";
+
+
+const MM = 96 / 25.4; // pixlar per millimeter på skärmen
+const HIGHLIGHT = "#e2553a"; // Gummiband
+const READING_LINE = 0.25; // avsnittet som korsar den här höjden i textrutan (andel uppifrån) är det man läser
+const MAX_ZOOM = 15; // ungefär 1:17 000: en översiktsplan ska inte läsas som en detaljkarta
+const PREFIX = "op_";
+const BOUNDARY = "plangeometri"; // planens gräns, inget tema
+const WHOLE_PLAN = 0.9; // innehåll som är minst så här brett och högt som planen gäller hela planområdet
+// Kapitelrubriker som betyder ett tema fast kategorin i ÖP-katalogen heter något annat
+const THEME_HEADINGS = {
+  riksintressenop: ["Riksintressen", "Riksintresse"],
+  lis: ["Landsbygdsutveckling i strandnära lägen", "Landsbygdsutveckling i strandnära läge"],
+  klimatrelateradrisk: ["Klimatrelaterad risk"],
+  lansstyrelsensinvandning: ["Länsstyrelsens invändning"],
+};
+const DEFAULT_THEME = "markochvattenanvandning"; // vinner efter kapitlets tema när ett avsnitt har lika många i flera
+// Etiketter med objektets namn: utvecklingsinriktningen och det som avsnittet handlar om alltid, ytor när namnet
+// ryms i ytan, linjer och punkter från ungefär 1:100 000 (upplösning i meter per pixel i Web Mercator).
+const ALWAYS_LABELLED = "utvecklingsinriktning";
+const LABEL_RESOLUTION = 30;
+
+// Etiketten för ett objekt: vit gloria, fet när objektet hör till avsnittet. Linjer får texten längs linjen.
+function labelStyle(feature, resolution, highlighted) {
+  const name = feature.get("namn");
+  if (!name || feature.get("grupp") === BOUNDARY) return null;
+  const kind = feature.getGeometry().getType();
+  const line = kind.includes("LineString");
+  const point = kind.includes("Point");
+  // en yta får sitt namn när namnet ryms i ytan (overflow), linjer och punkter först inzoomat
+  const small = (line || point) && resolution > LABEL_RESOLUTION;
+  if (!highlighted && feature.get("grupp") !== ALWAYS_LABELLED && small) return null;
+  return new ol.style.Style({
+    zIndex: highlighted ? 200 : 100, // det markerade namnet vinner när etiketter krockar
+    text: new ol.style.Text({
+      text: name,
+      font: `${highlighted ? "600 " : ""}12px system-ui, "Segoe UI", sans-serif`,
+      fill: new ol.style.Fill({ color: "#16181a" }),
+      stroke: new ol.style.Stroke({ color: "rgba(255, 255, 255, .92)", width: 3.5 }),
+      placement: line ? "line" : "point",
+      overflow: highlighted || feature.get("grupp") === ALWAYS_LABELLED, // annars bara om namnet ryms i ytan
+      offsetY: point ? -14 : 0,
+      maxAngle: Math.PI / 5,
+    }),
+  });
+}
+const normalize = (text) => (text || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+// -- symbolerna ---------------------------------------------------------------------------------------------------
+function rgba(color, factor = 1) {
+  const [r, g, b, a] = color;
+  return `rgba(${r},${g},${b},${Math.round(a * factor * 1000) / 1000})`;
+}
+
+function svgUrl(text) {
+  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(text);
+}
+
+function pointImage(part, factor) {
+  const size = part.storlek * MM;
+  const radius = size / 2;
+  const fill = new ol.style.Fill({ color: rgba(part.farg, factor) });
+  const stroke = part.kantbredd > 0 ? new ol.style.Stroke({ color: rgba(part.kant, factor), width: part.kantbredd * MM })
+    : undefined;
+  const rotation = (part.vinkel || 0) * Math.PI / 180;
+  switch (part.form) {
+    case "square":
+      return new ol.style.RegularShape({ points: 4, radius: radius * Math.SQRT2, angle: Math.PI / 4, rotation, fill, stroke });
+    case "triangle":
+      return new ol.style.RegularShape({ points: 3, radius: radius * 1.15, rotation, fill, stroke });
+    case "star":
+      return new ol.style.RegularShape({ points: 5, radius: radius * 1.1, radius2: radius * 0.45, rotation, fill, stroke });
+    case "cross":
+      return new ol.style.RegularShape({ points: 4, radius, radius2: 0, rotation,
+        stroke: new ol.style.Stroke({ color: rgba(part.kant, factor), width: Math.max(part.kantbredd, 0.6) * MM }) });
+    default:
+      return new ol.style.Circle({ radius, fill, stroke });
+  }
+}
+
+// Bården innanför kanten (överläggens ytor): en bred linje som bara syns på insidan, som QGIS förskjutna linje.
+function bandStyle(part, factor) {
+  const width = part.bredd * MM;
+  const dash = part.streck.map((d) => d * MM);
+  return new ol.style.Style({
+    renderer(coordinates, state) {
+      const ctx = state.context;
+      const polygons = state.geometry.getType() === "MultiPolygon" ? coordinates : [coordinates];
+      ctx.save();
+      ctx.beginPath();
+      for (const polygon of polygons) {
+        for (const ring of polygon) {
+          ring.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+          ctx.closePath();
+        }
+      }
+      ctx.clip("evenodd");
+      ctx.strokeStyle = rgba(part.farg, factor);
+      ctx.lineWidth = 2 * width * state.pixelRatio;
+      ctx.setLineDash(dash.map((d) => d * state.pixelRatio));
+      ctx.lineJoin = "miter";
+      ctx.stroke();
+      ctx.restore();
+    },
+  });
+}
+
+// Pilspetsar i linjens början eller slut (utvecklingsinriktningen).
+function arrowStyles(part, geometry, factor) {
+  const lines = geometry.getType() === "MultiLineString" ? geometry.getLineStrings() : [geometry];
+  const styles = [];
+  for (const line of lines) {
+    const c = line.getCoordinates();
+    if (c.length < 2) continue;
+    const [tip, before] = part.ande === "slut" ? [c[c.length - 1], c[c.length - 2]] : [c[0], c[1]];
+    const direction = Math.atan2(tip[1] - before[1], tip[0] - before[0]);
+    styles.push(new ol.style.Style({
+      geometry: new ol.geom.Point(tip),
+      image: new ol.style.RegularShape({
+        points: 3, radius: part.storlek * MM / 2, rotation: Math.PI / 2 - direction,
+        fill: new ol.style.Fill({ color: rgba(part.farg, factor) }),
+      }),
+      zIndex: 3,
+    }));
+  }
+  return styles;
+}
+
+const LAYER_ORDER = { yta: 0, linje: 2, punkt: 3 };
+
+// När en annan tjänst ritar symbolerna: osynligt (men klickbart) och markeringen.
+const INVISIBLE = "rgba(255,255,255,0.01)";
+function hitStyles(geometry, highlighted) {
+  const kind = geometry.getType();
+  const styles = [kind.endsWith("Point")
+    ? new ol.style.Style({ image: new ol.style.Circle({ radius: 8, fill: new ol.style.Fill({ color: INVISIBLE }) }) })
+    : kind.endsWith("LineString")
+    ? new ol.style.Style({ stroke: new ol.style.Stroke({ color: INVISIBLE, width: 8 }) })
+    : new ol.style.Style({ fill: new ol.style.Fill({ color: INVISIBLE }) })];
+  if (highlighted) {
+    styles.push(new ol.style.Style(kind.endsWith("Point")
+      ? { image: new ol.style.Circle({ radius: 9, stroke: new ol.style.Stroke({ color: HIGHLIGHT, width: 2.5 }) }) }
+      : { stroke: new ol.style.Stroke({ color: HIGHLIGHT, width: 2.5 }) }));
+  }
+  return styles;
+}
+
+function featureStyles(props, geometry, { factor = 1, highlighted = false, legend = false, svgs = {} } = {}) {
+  const isArea = geometry.getType().endsWith("Polygon");
+  const base = (LAYER_ORDER[props.geometri] ?? 1) + (props.grupp === "markochvattenanvandning" ? 0 : 0.5);
+  const styles = [];
+  let hasFill = false;
+  for (const part of props.symbol) {
+    if (part.typ === "yta") {
+      hasFill = true;
+      styles.push(new ol.style.Style({ fill: new ol.style.Fill({ color: rgba(part.farg, factor) }), zIndex: base }));
+    } else if (part.typ === "linje") {
+      if (isArea && part.inat > 0 && !legend) {
+        const band = bandStyle(part, factor);
+        band.setZIndex(base);
+        styles.push(band);
+      } else {
+        styles.push(new ol.style.Style({
+          stroke: new ol.style.Stroke({ color: rgba(part.farg, factor), width: Math.max(part.bredd * MM, 0.5),
+            lineDash: part.streck.length ? part.streck.map((d) => d * MM) : undefined,
+            lineCap: part.streck.length ? "butt" : "round" }),
+          zIndex: base,
+        }));
+      }
+    } else if (part.typ === "punkt") {
+      styles.push(new ol.style.Style({ image: pointImage(part, factor), zIndex: base }));
+    } else if (part.typ === "svg" && svgs[part.svg]) {
+      styles.push(new ol.style.Style({
+        image: new ol.style.Icon({ src: svgUrl(svgs[part.svg]), width: part.storlek * MM, height: part.storlek * MM,
+          opacity: factor, rotation: (part.vinkel || 0) * Math.PI / 180 }),
+        zIndex: base,
+      }));
+    } else if (part.typ === "pil" && !legend) {
+      styles.push(...arrowStyles(part, geometry, factor));
+    }
+  }
+  if (isArea && !hasFill) {
+    // osynlig fyllning, så att man kan klicka inuti ytor som bara har kant
+    styles.push(new ol.style.Style({ fill: new ol.style.Fill({ color: "rgba(255,255,255,0.01)" }), zIndex: base }));
+  }
+  if (highlighted) {
+    const ring = geometry.getType().endsWith("Point")
+      ? { image: new ol.style.Circle({ radius: 9, stroke: new ol.style.Stroke({ color: HIGHLIGHT, width: 2.5 }) }) }
+      : { stroke: new ol.style.Stroke({ color: HIGHLIGHT, width: 2.5 }) };
+    styles.push(new ol.style.Style({ ...ring, zIndex: 10 }));
+  }
+  return styles;
+}
+
+// -- kartan -------------------------------------------------------------------------------------------------------
+// Med ``symbols: false`` ritar en annan tjänst symbolerna (GeoServer, via ``onTheme(tema)`` som tänder temats lager):
+// lagret här ritar då bara markeringen, och osynliga ytor så att objekten går att klicka på.
+function createTextMap(map, data, { onChoose = () => {}, onTheme = null, symbols = true, labels: withLabels = true } = {}) {
+  const projection = map.getView().getProjection();
+  const mercator = projection.getCode() === "EPSG:3857";
+  const format = new ol.format.GeoJSON();
+  const source = new ol.source.Vector({
+    features: format.readFeatures(data.objekt, { dataProjection: "EPSG:3857", featureProjection: projection }),
+  });
+  const state = { section: null, theme: undefined, ids: new Set() };
+  // Planens gräns syns i alla teman; annars syns bara temats innehåll (null = allt, när planen saknar teman).
+  const inTheme = (feature) => !state.theme || feature.get("grupp") === state.theme || feature.get("grupp") === BOUNDARY;
+  const layer = new ol.layer.Vector({
+    source,
+    style: (feature) => {
+      if (!inTheme(feature)) return null;
+      const id = feature.get("id");
+      const inSection = state.ids.has(id); // markeras; resten av temat ritas som vanligt
+      if (!symbols) return hitStyles(feature.getGeometry(), inSection);
+      return featureStyles(feature.getProperties(), feature.getGeometry(),
+        { highlighted: inSection, svgs: data.svg });
+    },
+  });
+  if (!symbols) layer.setZIndex(100); // ovanpå tjänstens lager
+  map.addLayer(layer);
+  // Etiketterna i ett eget lager som tar bort texter som krockar (declutter), så att symbolerna aldrig försvinner.
+  // Med ``labels: "markerade"`` (när tjänsten har egna etiketter) bara namnen på det avsnittet handlar om, i alla skalor
+  // och ovanpå markeringen: tjänstens etikett hamnar under markeringen och går inte att läsa. Bäst är att tjänsten
+  // ritar utan etiketter och att alla namn ritas här (``labels: true``), annars blir det markerade namnet dubbelt.
+  const onlyHighlighted = withLabels === "markerade";
+  const labels = new ol.layer.Vector({
+    source,
+    declutter: true,
+    style: (feature, resolution) => {
+      const highlighted = state.ids.has(feature.get("id"));
+      if (!inTheme(feature) || (onlyHighlighted && !highlighted)) return null;
+      return labelStyle(feature, resolution, highlighted);
+    },
+  });
+  if (onlyHighlighted || !symbols) labels.setZIndex(101); // ovanpå markeringen och tjänstens lager
+  if (withLabels) map.addLayer(labels);
+  const fullExtent = (mercator && data.utbredning) || source.getExtent();
+  // inte närmare än ungefär 1:17 000 (zoomnivå 15 i webbkartans egen karta, samma markavstånd i Sverige annars)
+  const limit = mercator ? { maxZoom: MAX_ZOOM } : { minResolution: 2.4 };
+
+  function fitFeatures(features) {
+    const extent = ol.extent.createEmpty();
+    features.forEach((f) => ol.extent.extend(extent, f.getGeometry().getExtent()));
+    return extent;
+  }
+
+  // Visar temat och markerar avsnittets objekt i temat. Returnerar de markerade objekten.
+  function show(section, theme = state.theme) {
+    if (section === state.section && theme === state.theme) return null;
+    if (onTheme && theme !== state.theme) onTheme(theme);
+    state.section = section;
+    state.theme = theme;
+    const wanted = new Set(section ? section.objekt : []);
+    const features = source.getFeatures().filter((f) => wanted.has(f.get("id")) && inTheme(f));
+    state.ids = new Set(features.map((f) => f.get("id")));
+    layer.changed();
+    labels.changed();
+    const extent = features.length ? fitFeatures(features) : fullExtent;
+    map.getView().fit(extent, { padding: [90, 40, 60, 40], ...limit, duration: 600 });
+    return features;
+  }
+
+  // Temat för ett avsnitt efter de kopplade objekten: den kategori som har flest av dem. Blir det lika (en plats som
+  // finns i flera kategorier, som Hamnen) vinner den första i ``preferred`` (kapitlets tema, sedan temanas ordning).
+  function themeOf(ids, preferred = []) {
+    const count = new Map();
+    for (const feature of source.getFeatures()) {
+      const group = feature.get("grupp");
+      if (group !== BOUNDARY && ids.includes(feature.get("id"))) count.set(group, (count.get(group) || 0) + 1);
+    }
+    if (!count.size) return null;
+    const most = Math.max(...count.values());
+    const tied = [...count.keys()].filter((group) => count.get(group) === most);
+    return preferred.find((group) => tied.includes(group)) || tied[0];
+  }
+
+  // Temat som avsnittet är kopplat till i sin helhet (allt i temat, minst två objekt, och inget annat), eller null.
+  // Ett sådant avsnitt visar hela temat, som en rubrik som heter som temat, i stället för att markera allt.
+  function wholeThemeOf(ids) {
+    const group = themeOf(ids);
+    if (!group) return null;
+    const members = source.getFeatures().filter((f) => f.get("grupp") === group).map((f) => f.get("id"));
+    const others = source.getFeatures().some((f) => f.get("grupp") !== group && f.get("grupp") !== BOUNDARY
+      && ids.includes(f.get("id")));
+    return members.length > 1 && !others && members.every((id) => ids.includes(id)) ? group : null;
+  }
+
+  // Det som gäller hela planområdet (planens gräns, och innehåll som täcker nästan hela planen) går inte att välja
+  // i kartan: ett klick var som helst skulle annars alltid träffa det.
+  const fullWidth = ol.extent.getWidth(fullExtent);
+  const fullHeight = ol.extent.getHeight(fullExtent);
+  const coversPlan = (feature) => {
+    const extent = feature.getGeometry().getExtent();
+    return ol.extent.getWidth(extent) >= WHOLE_PLAN * fullWidth && ol.extent.getHeight(extent) >= WHOLE_PLAN * fullHeight;
+  };
+  const choosable = (feature) => feature.get("grupp") !== BOUNDARY && !coversPlan(feature);
+  map.on("singleclick", (event) => {
+    const found = map.getFeaturesAtPixel(event.pixel, { hitTolerance: 4, layerFilter: (l) => l === layer })
+      .filter(choosable);
+    onChoose(found.map((f) => f.getProperties()), event.coordinate);
+  });
+  map.on("pointermove", (event) => {
+    if (event.dragging) return;
+    const hit = map.getFeaturesAtPixel(event.pixel, { hitTolerance: 4, layerFilter: (l) => l === layer })
+      .some(choosable);
+    map.getTargetElement().style.cursor = hit ? "pointer" : "";
+  });
+
+  // Hela planområdet i kartan.
+  function showAll() {
+    map.getView().fit(fullExtent, { padding: [90, 40, 60, 40], duration: 600 });
+  }
+
+  return { layer, source, show, showAll, themeOf, wholeThemeOf, fullExtent, theme: () => state.theme,
+    sectionsFor: (id) => data.avsnitt.filter((s) => s.objekt.includes(id)) };
+}
+
+// -- typsnitten -----------------------------------------------------------------------------------------------------
+// Dokumentets typsnitt (plan.json, typsnitt) används om de finns på läsarens dator. Annars ett typsnitt med samma
+// mått där det finns (Carlito för Calibri, Caladea för Cambria …), och sist ett vanligt typsnitt av samma slag.
+const FONT_SUBSTITUTES = {
+  "calibri": ["Carlito"], "calibri light": ["Calibri", "Carlito"], "cambria": ["Caladea"],
+  "arial": ["Arimo", "Liberation Sans"], "times new roman": ["Tinos", "Liberation Serif"],
+  "aptos display": ["Aptos"], "aptos": [], "georgia": ["Gelasio"], "segoe ui": [],
+};
+const SERIF = /times|cambria|georgia|garamond|book|serif|minion|palatino|baskerville|caslon|caladea/i;
+function fontStack(name) {
+  if (!name) return null;
+  const clean = name.replace(/[^\p{L}\p{N} -]/gu, "");
+  const generic = SERIF.test(clean) ? "Georgia, \"Times New Roman\", serif" : "\"Segoe UI\", system-ui, Roboto, Arial, sans-serif";
+  const fonts = [clean, ...(FONT_SUBSTITUTES[clean.toLowerCase()] || [])].map((f) => `"${f}"`);
+  return `${fonts.join(", ")}, ${generic}`;
+}
+function applyFonts(element, fonts = {}) {
+  const set = (variable, name) => { const stack = fontStack(name); if (stack) element.style.setProperty(variable, stack); };
+  set("--dokumenttypsnitt", fonts.text);
+  set("--rubriktypsnitt", fonts.rubrik || fonts.text);
+  set("--titeltypsnitt", fonts.titel || fonts.rubrik || fonts.text);
+}
+// Dokumentets formatering (plan.json, formatering): rubrikernas storlek och färg, radavstånd och avstånd efter stycke,
+// som förhållanden till brödtexten. Det som saknas behåller webbkartans eget värde.
+function applyFormatting(element, formatting = {}) {
+  const set = (variable, value) => { if (value !== undefined && value !== null) element.style.setProperty(variable, String(value)); };
+  set("--radavstand", formatting.radavstand);
+  if (formatting.styckeavstand !== undefined) set("--styckeavstand", `${formatting.styckeavstand}em`);
+  // Rubrik 1 är <h2> på webben (titeln är <h1>)
+  for (const [level, heading] of Object.entries(formatting.rubriker || {})) {
+    if (heading.storlek) set(`--rubrik${level}-storlek`, `${heading.storlek}em`);
+    set(`--rubrik${level}-farg`, heading.farg);
+  }
+  const title = formatting.titel || {};
+  if (title.storlek) set("--titel-storlek", `${title.storlek}em`);
+  set("--titel-farg", title.farg);
+}
+
+// -- planhandlingen (webbtext) -------------------------------------------------------------------------------------
+// Texten är pluginets egen HTML ur Word-dokumentet (rubriker, stycken, listor, tabeller, länkar och bilder; länkar bara
+// till webbadresser). Avsnitten är dess <section id="op_…">.
+async function loadText(url, container, { zoom = 1, fonts = {}, formatting = {} } = {}) {
+  let html = window.RITA_DATA && window.RITA_DATA.text;
+  if (typeof html !== "string") {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+    html = await response.text();
+  }
+  const article = document.createElement("article");
+  article.className = "dokument";
+  article.innerHTML = html;
+  container.textContent = "";
+  container.appendChild(article);
+  // avsnitten, och vilken sida i Word-dokumentet de börjar på (sidbrytningarna står mellan blocken)
+  const anchors = [];
+  const breaks = [];
+  let page = 1;
+  for (const element of article.querySelectorAll(`section[id^="${PREFIX}"], .sidbrytning`)) {
+    if (element.classList.contains("sidbrytning")) {
+      page = Number(element.dataset.nasta) || page + 1; // sidnumret som i Word (förteckningens sidor visas inte)
+      breaks.push(element);
+    } else {
+      anchors.push({ name: element.id, element, page });
+    }
+  }
+  const box = container.parentElement; // textrutan som rullar
+  const view = {
+    // textens storlek i procent av standardstorleken
+    get percent() { return Math.round(zoom * 100); },
+    setZoom(value) {
+      // läsningen stannar vid samma ställe i texten
+      const at = box.scrollHeight ? box.scrollTop / box.scrollHeight : 0;
+      zoom = value;
+      container.style.setProperty("--textstorlek", String(zoom));
+      box.scrollTop = at * box.scrollHeight;
+    },
+  };
+  container.style.setProperty("--textstorlek", String(zoom));
+  applyFonts(article, fonts);
+  applyFormatting(article, formatting);
+  return { anchors, view, breaks };
+}
+
+const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// -- sidan --------------------------------------------------------------------------------------------------------
+function legendSwatch(entry, svgs) {
+  const canvas = document.createElement("canvas");
+  const ratio = window.devicePixelRatio || 1;
+  canvas.width = 30 * ratio;
+  canvas.height = 18 * ratio;
+  canvas.style.width = "30px";
+  canvas.style.height = "18px";
+  const context = ol.render.toContext(canvas.getContext("2d"), { size: [30, 18], pixelRatio: ratio });
+  const geometry = entry.geometri === "yta" ? new ol.geom.Polygon([[[3, 3], [27, 3], [27, 15], [3, 15], [3, 3]]])
+    : entry.geometri === "linje" ? new ol.geom.LineString([[2, 13], [28, 5]]) : new ol.geom.Point([15, 9]);
+  for (const style of featureStyles(entry, geometry, { legend: true, svgs })) {
+    context.setStyle(style);
+    context.drawGeometry(geometry);
+  }
+  return canvas;
+}
+
+function describe(props) {
+  return `${props.gruppnamn}: ${props.varde || "innehållstyp ej vald"}${props.namn ? ` (${props.namn})` : ""}`;
+}
+
+// -- inställningar som webbläsaren minns till nästa besök ---------------------------------------------------------
+const STORE = "rita-webbkarta-";
+function remembered(key, fallback) {
+  try {
+    const value = localStorage.getItem(STORE + key);
+    return value === null ? fallback : JSON.parse(value);
+  } catch {
+    return fallback;
+  }
+}
+function remember(key, value) {
+  try { localStorage.setItem(STORE + key, JSON.stringify(value)); } catch { /* privat läge: glöms */ }
+}
+
+// -- innehållet som panel (mellanbred och smal skärm) -------------------------------------------------------------
+const toc = () => document.getElementById("innehall");
+function closeToc() {
+  toc().classList.remove("oppen");
+  document.getElementById("visa-innehall").setAttribute("aria-expanded", "false");
+}
+function setUpToc() {
+  const button = document.getElementById("visa-innehall");
+  button.addEventListener("click", () => {
+    const open = toc().classList.toggle("oppen");
+    button.setAttribute("aria-expanded", String(open));
+  });
+  document.addEventListener("pointerdown", (event) => {
+    if (toc().classList.contains("oppen") && !toc().contains(event.target) && !button.contains(event.target)) closeToc();
+  });
+  document.addEventListener("keydown", (event) => { if (event.key === "Escape") closeToc(); });
+}
+
+// -- avdelaren: textens bredd i andel av utrymmet för text och karta ------------------------------------------------
+// Från början får texten en bekväm radlängd (preferred, i pixlar), men mellan 40 och 60 % av utrymmet.
+function setUpDivider(preferred) {
+  const layout = document.querySelector(".sida");
+  const divider = document.getElementById("delare");
+  const room = () => layout.clientWidth - toc().offsetWidth - divider.offsetWidth;
+  let share = remembered("textandel", null);
+  function apply() {
+    const space = room();
+    if (space <= 0 || NARROW.matches) return; // på smal skärm styr listen kartans höjd i stället
+    const wanted = share === null ? Math.min(Math.max(preferred, space * 0.4), space * 0.6) : share * space;
+    const width = Math.round(Math.min(Math.max(wanted, 280), space - 280));
+    layout.style.setProperty("--textbredd", `${width}px`);
+    divider.setAttribute("aria-valuenow", String(Math.round(100 * width / space)));
+  }
+  function moveTo(x) {
+    const left = document.getElementById("text").getBoundingClientRect().left;
+    share = Math.min(Math.max((x - left) / room(), 0.2), 0.8);
+    apply();
+  }
+  divider.addEventListener("pointerdown", (event) => {
+    divider.setPointerCapture(event.pointerId);
+    divider.classList.add("drar");
+    document.body.classList.add("drar");
+  });
+  divider.addEventListener("pointermove", (event) => {
+    if (!NARROW.matches && divider.hasPointerCapture(event.pointerId)) moveTo(event.clientX);
+  });
+  const stop = () => {
+    divider.classList.remove("drar");
+    document.body.classList.remove("drar");
+    if (!NARROW.matches && share !== null) remember("textandel", share);
+  };
+  divider.addEventListener("pointerup", stop);
+  divider.addEventListener("pointercancel", stop);
+  divider.addEventListener("dblclick", () => { // tillbaka
+    if (NARROW.matches) return;
+    share = null;
+    remember("textandel", null);
+    apply();
+  });
+  divider.addEventListener("keydown", (event) => {
+    const step = event.key === "ArrowLeft" ? -40 : event.key === "ArrowRight" ? 40 : 0;
+    if (NARROW.matches || !step) return;
+    event.preventDefault();
+    moveTo(document.getElementById("text").getBoundingClientRect().right + step);
+    remember("textandel", share);
+  });
+  new ResizeObserver(apply).observe(layout);
+  apply();
+  setUpMobileDivider(layout, divider);
+}
+
+// På smal skärm (mobil) ligger kartan över texten, och samma avdelare är en list emellan som dras upp och ned:
+// kartans höjd i andel av sidans höjd (--karthojd), högst 75 %. Kartan blir aldrig lägre än att alla verktyg i den får
+// plats (zoomknapparna, Hela planen, teckenförklaringen, skalstocken); dras listen längre upp fälls kartan ihop helt
+// (andel 0), och den fälls ut igen när listen dras ned. Dubbelklick ger tillbaka standardhöjden.
+const NARROW = window.matchMedia("(max-width: 900px)");
+const MAP_SHARE = 0.35; // standardhöjden, som --karthojd i textkarta.css
+const MAX_SHARE = 0.75;
+// verktyg som sitter överst respektive nederst i kartan (webbkartans egna och Origos)
+const TOP_TOOLS = ".ol-zoom, .o-zoom-in, .o-zoom-out, #hela-planen, #kartrubrik";
+const BOTTOM_TOOLS = "#tecken-knapp, .ol-attribution, .o-tools-bottom, .ol-scale-line";
+function setUpMobileDivider(layout, divider) {
+  const mapPart = document.getElementById("kartdel");
+  let share = remembered("karthojd", null);
+  // den lägsta höjd där verktygen överst och nederst får plats utan att krocka (mätt från kartans kanter, så att det
+  // gäller vilken höjd kartan än har)
+  function smallest() {
+    const area = mapPart.getBoundingClientRect();
+    let top = 0;
+    let bottom = 0;
+    for (const tool of mapPart.querySelectorAll(TOP_TOOLS)) {
+      const box = tool.getBoundingClientRect();
+      if (box.height) top = Math.max(top, box.bottom - area.top);
+    }
+    for (const tool of mapPart.querySelectorAll(BOTTOM_TOOLS)) {
+      const box = tool.getBoundingClientRect();
+      if (box.height) bottom = Math.max(bottom, area.bottom - box.top);
+    }
+    return Math.ceil(top + bottom + 8);
+  }
+  function apply() {
+    if (NARROW.matches) {
+      divider.setAttribute("aria-orientation", "horizontal");
+      divider.setAttribute("aria-label", "Dra för att ändra höjden mellan kartan och texten");
+      const room = layout.clientHeight;
+      const closed = share === 0;
+      layout.classList.toggle("karta-hopfalld", closed);
+      const wanted = (share === null ? MAP_SHARE : share) * room;
+      const height = closed ? 0 : Math.max(smallest(), Math.min(wanted, MAX_SHARE * room));
+      layout.style.setProperty("--karthojd", `${Math.round(height)}px`);
+      const map = mapPart.offsetHeight;
+      divider.setAttribute("aria-valuenow", String(Math.round(100 * map / Math.max(layout.clientHeight, 1))));
+    } else {
+      divider.setAttribute("aria-orientation", "vertical");
+      divider.setAttribute("aria-label", "Dra för att ändra bredden mellan texten och kartan");
+      layout.style.removeProperty("--karthojd");
+      layout.classList.remove("karta-hopfalld");
+    }
+  }
+  function moveTo(y) {
+    const height = y - layout.getBoundingClientRect().top;
+    const least = smallest();
+    // under halva minsta höjden fälls kartan ihop; annars minst så hög att verktygen får plats
+    share = height < least / 2 ? 0 : Math.min(Math.max(height, least), MAX_SHARE * layout.clientHeight) / layout.clientHeight;
+    apply();
+  }
+  divider.addEventListener("pointermove", (event) => {
+    if (NARROW.matches && divider.hasPointerCapture(event.pointerId)) moveTo(event.clientY);
+  });
+  const stop = () => { if (NARROW.matches && share !== null) remember("karthojd", share); };
+  divider.addEventListener("pointerup", stop);
+  divider.addEventListener("pointercancel", stop);
+  divider.addEventListener("dblclick", () => {
+    if (!NARROW.matches) return;
+    share = null;
+    remember("karthojd", null);
+    apply();
+  });
+  divider.addEventListener("keydown", (event) => {
+    const step = event.key === "ArrowUp" ? -30 : event.key === "ArrowDown" ? 30 : 0;
+    if (!NARROW.matches || !step) return;
+    event.preventDefault();
+    moveTo(document.getElementById("kartdel").getBoundingClientRect().bottom + step);
+    remember("karthojd", share);
+  });
+  NARROW.addEventListener("change", apply);
+  new ResizeObserver(apply).observe(layout);
+  apply();
+}
+
+// -- textens storlek -----------------------------------------------------------------------------------------------
+const ZOOM_STEPS = [0.75, 0.85, 0.9, 1, 1.1, 1.25, 1.4, 1.6, 1.8, 2];
+function setUpZoom(view) {
+  const label = document.getElementById("forstoring-varde");
+  if (!view) {
+    document.querySelector(".forstoring").hidden = true;
+    return;
+  }
+  function show() {
+    label.textContent = `${view.percent}%`; // utan mellanslag: reglaget är smalt
+    label.setAttribute("aria-label", `Textens storlek ${view.percent} procent`);
+  }
+  function set(value) {
+    view.setZoom(value);
+    remember("textstorlek", value);
+    show();
+  }
+  function step(direction) {
+    const now = view.percent / 100;
+    const next = direction > 0 ? ZOOM_STEPS.find((z) => z > now + 0.01) : [...ZOOM_STEPS].reverse().find((z) => z < now - 0.01);
+    if (next) set(next);
+  }
+  document.getElementById("mindre").addEventListener("click", () => step(-1));
+  document.getElementById("storre").addEventListener("click", () => step(1));
+  label.addEventListener("click", () => set(1)); // tillbaka till standardstorleken
+  show();
+}
+
+// -- teckenförklaringen fälls ihop ----------------------------------------------------------------------------------
+// -- mjuk rullning med mushjulet ------------------------------------------------------------------------------------
+// Ett hack på mushjulet flyttar texten en bit i taget i stället för ett ryck: texten glider mot målet och bromsar in.
+// En pekplatta (små steg i pixlar) rullar redan mjukt och lämnas åt webbläsaren, liksom den som valt minskad rörelse.
+function setUpSmoothWheel(box) {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  let target = null;
+  let position = 0;
+  let frame = null;
+  const stop = () => {
+    if (frame) cancelAnimationFrame(frame);
+    frame = null;
+    target = null;
+  };
+  function tick() {
+    if (Math.abs(box.scrollTop - Math.round(position)) > 2) return stop(); // någon annan rullade (rullningslisten)
+    const left = target - position;
+    position = Math.abs(left) < 0.5 ? target : position + left * 0.16;
+    box.scrollTop = position;
+    if (position === target) return stop();
+    frame = requestAnimationFrame(tick);
+  }
+  box.addEventListener("wheel", (event) => {
+    if (event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+    if (event.deltaMode === 0 && Math.abs(event.deltaY) < 50 && target === null) return; // pekplatta
+    event.preventDefault();
+    const step = event.deltaMode === 1 ? event.deltaY * 40
+      : event.deltaMode === 2 ? event.deltaY * box.clientHeight : event.deltaY;
+    if (target === null) position = box.scrollTop;
+    const max = box.scrollHeight - box.clientHeight;
+    target = Math.max(0, Math.min(max, (target ?? box.scrollTop) + step));
+    if (!frame) frame = requestAnimationFrame(tick);
+  }, { passive: false });
+  for (const type of ["pointerdown", "keydown", "touchstart"]) box.addEventListener(type, stop, { passive: true });
+  return { stop };
+}
+
+// Sidnumret och textens storlek tonas bort när man inte rullar i texten, så att de inte ligger över texten man läser.
+const QUIET_AFTER = 1500; // millisekunder efter den senaste rullningen
+function setUpQuietTools(box) {
+  const tools = box.querySelector(".textverktyg");
+  if (!tools) return;
+  let timer = null;
+  const rest = () => tools.classList.add("vilar");
+  box.addEventListener("scroll", () => {
+    tools.classList.remove("vilar");
+    clearTimeout(timer);
+    timer = setTimeout(rest, QUIET_AFTER);
+  }, { passive: true });
+  timer = setTimeout(rest, QUIET_AFTER); // syns en stund när sidan öppnas, så att man ser att de finns
+}
+
+function setUpLegendToggle() {
+  const button = document.getElementById("tecken-knapp");
+  // från början infälld, så att den inte täcker kartan; bara ett eget val sparas
+  button.setAttribute("aria-expanded", String(remembered("teckenforklaring", false)));
+  button.addEventListener("click", () => {
+    const open = button.getAttribute("aria-expanded") !== "true";
+    button.setAttribute("aria-expanded", String(open));
+    remember("teckenforklaring", open);
+  });
+}
+
+// Webbkartans egen karta: OpenStreetMap under planens symboler.
+// OpenStreetMaps kartbilder kräver att sidan har en webbadress (deras regler: utan avsändare blir bilderna "Access
+// blocked"). Öppnad direkt från disken visas planen därför utan bakgrundskarta.
+const FROM_DISK = location.protocol === "file:";
+
+function ownMap() {
+  const map = new ol.Map({
+    target: "karta",
+    layers: FROM_DISK ? [] : [new ol.layer.Tile({ source: new ol.source.OSM(), className: "bakgrund" })],
+    view: new ol.View({ maxZoom: MAX_ZOOM + 2, minZoom: 5 }),
+    controls: ol.control.defaults.defaults({ rotate: false }).extend([new ol.control.ScaleLine()]),
+  });
+  return { map };
+}
+
+async function start({ createMap = ownMap } = {}) {
+  const data = window.RITA_DATA && window.RITA_DATA.plan ? window.RITA_DATA.plan : await loadPlan();
+  document.title = data.titel;
+  document.getElementById("titel").textContent = data.titel;
+  document.getElementById("kommun").textContent = data.kommun;
+  const sectionsByName = new Map(data.avsnitt.map((s) => [s.bokmarke, s]));
+
+  const { map, ...mapOptions } = await createMap(data);
+  const info = document.getElementById("info");
+  const textMap = createTextMap(map, data, { onChoose: showInfo, ...mapOptions });
+  map.getView().fit(textMap.fullExtent, { padding: [60, 40, 60, 40] });
+
+  const textBox = document.getElementById("text");
+  setUpDivider(46 * 16 + 48); // ungefär 75 tecken per rad
+  const pages = document.getElementById("sidor");
+  let anchors = [];
+  let view = null;
+  let breaks = [];
+  try {
+    ({ anchors, view, breaks } = await loadText(data.text, pages, { zoom: remembered("textstorlek", 1), fonts: data.typsnitt || {},
+      formatting: data.formatering || {} }));
+  } catch (error) {
+    pages.innerHTML = "";
+    const p = document.createElement("p");
+    p.className = "laddar";
+    p.textContent = `Planhandlingen kunde inte visas (${error.message}).`;
+    pages.appendChild(p);
+  }
+  // var avsnittet börjar i textrutan (från textens början)
+  const position = (anchor) => anchor.element.getBoundingClientRect().top - textBox.getBoundingClientRect().top
+    + textBox.scrollTop;
+
+  // innehållsförteckningen: avsnitten i läsordning, med rubriken ur planen
+  const list = document.getElementById("avsnittslista");
+  const buttons = new Map();
+  const top = Math.min(...anchors.map((a) => (sectionsByName.get(a.name) || {}).niva || 1));
+  // Kapitlen (översta rubriknivån) är utfällda; pilen framför ett kapitel fäller ihop eller ut det.
+  // Kapitlet man läser markeras.
+  const items = new Map(); // bokmärke -> li
+  const chapterOf = new Map(); // bokmärke -> kapitlets bokmärke
+  const folded = new Map(); // kapitlets bokmärke -> "open" | "closed" (valt med pilen)
+  let chapter = null;
+  let activeChapter = null;
+  function refreshTree() {
+    for (const [name, item] of items) {
+      const own = chapterOf.get(name);
+      if (own === name) {
+        const open = folded.get(name) !== "closed";
+        item.classList.toggle("oppen", open);
+        item.classList.toggle("aktivt-kapitel", name === activeChapter);
+        const toggle = item.querySelector(".fall");
+        if (toggle) toggle.setAttribute("aria-expanded", String(open));
+      } else if (own) {
+        item.classList.toggle("dold", !items.get(own).classList.contains("oppen"));
+      }
+    }
+  }
+  for (const anchor of anchors) {
+    const section = sectionsByName.get(anchor.name) || { bokmarke: anchor.name, rubrik: "", objekt: [] };
+    sectionsByName.set(anchor.name, section);
+    const item = document.createElement("li");
+    const level = Math.min(4, Math.max(1, (section.niva || 1) - top + 1));
+    item.className = `niva-${level}`;
+    if (level === 1) chapter = anchor.name;
+    if (chapter) chapterOf.set(anchor.name, chapter);
+    items.set(anchor.name, item);
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = section.rubrik || "Avsnitt utan rubrik";
+    button.title = section.rubrik || "";
+    if (section.objekt.length) {
+      const mark = document.createElement("span");
+      mark.className = "karttecken"; // röd prick: avsnittet har innehåll i kartan
+      mark.title = "Visas i kartan";
+      mark.setAttribute("role", "img");
+      mark.setAttribute("aria-label", "Visas i kartan");
+      button.appendChild(mark);
+    }
+    button.addEventListener("click", () => goTo(anchor.name));
+    item.appendChild(button);
+    list.appendChild(item);
+    buttons.set(anchor.name, button);
+  }
+  for (const [name, own] of chapterOf) {
+    if (own === name || items.get(own).classList.contains("kapitel")) continue;
+    const head = items.get(own);
+    head.classList.add("kapitel");
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "fall";
+    toggle.setAttribute("aria-label", `Visa eller dölj underrubrikerna i ${sectionsByName.get(own).rubrik || "kapitlet"}`);
+    toggle.addEventListener("click", () => {
+      folded.set(own, head.classList.contains("oppen") ? "closed" : "open");
+      refreshTree();
+    });
+    head.prepend(toggle);
+  }
+  refreshTree();
+
+  // hur långt man har läst, som en tunn linje under rubriken Innehåll
+  const progress = document.getElementById("lasframsteg");
+  function showProgress() {
+    const total = textBox.scrollHeight - textBox.clientHeight;
+    const share = total > 0 ? Math.min(100, Math.round(100 * textBox.scrollTop / total)) : 0;
+    progress.firstElementChild.style.width = `${share}%`;
+    progress.setAttribute("aria-valuenow", String(share));
+  }
+  textBox.addEventListener("scroll", showProgress, { passive: true });
+  showProgress();
+
+  // vilken sida i dokumentet man läser (vid läslinjen), som i Word
+  const pageLabel = document.getElementById("sida-nu");
+  const end = pages.querySelector(".sidslut");
+  const totalPages = Number(end && end.dataset.sida) || breaks.length + 1;
+  function showPage() {
+    if (!breaks.length) return;
+    const line = textBox.scrollTop + textBox.clientHeight * READING_LINE;
+    const top = textBox.getBoundingClientRect().top - textBox.scrollTop;
+    const passed = breaks.filter((b) => b.getBoundingClientRect().top - top <= line);
+    const last = passed[passed.length - 1];
+    const page = last ? Number(last.dataset.nasta) || passed.length + 1 : 1;
+    // smalt reglage: sidan som ett bråk, 1 över 42; skärmläsare får hela meningen
+    pageLabel.replaceChildren(String(page), Object.assign(document.createElement("small"), { textContent: String(totalPages) }));
+    pageLabel.setAttribute("aria-label", `Sida ${page} av ${totalPages}`);
+    pageLabel.title = `Sida ${page} av ${totalPages}`;
+  }
+  if (breaks.length) {
+    pageLabel.hidden = false;
+    textBox.addEventListener("scroll", showPage, { passive: true });
+    new ResizeObserver(showPage).observe(textBox);
+    showPage();
+  }
+  if (!anchors.length && data.avsnitt.length) {
+    const note = document.createElement("li");
+    note.textContent = "Planhandlingen saknar bokmärken (op_…).";
+    list.appendChild(note);
+  }
+
+  // Ett avsnitt som väljs i innehållsförteckningen eller kartan gäller tills man själv bläddrar: ett kort avsnitt
+  // kan annars inte komma ned till läslinjen, och avsnittet under skulle visas i stället.
+  let chosen = null;
+  function goTo(name) {
+    const anchor = anchors.find((a) => a.name === name);
+    if (anchor) {
+      chosen = name;
+      if (wheel) wheel.stop(); // mushjulets glidning får inte dra emot
+      textBox.scrollTo({ top: position(anchor) - 16, behavior: "smooth" });
+      update();
+    }
+    closeToc();
+  }
+  for (const type of ["wheel", "touchstart", "keydown", "pointerdown"]) {
+    textBox.addEventListener(type, () => { chosen = null; }, { passive: true });
+  }
+
+  // Ett klick i texten visar avsnittet som man klickade i (rubriken närmast ovanför), som ett klick i
+  // innehållsförteckningen men utan att texten flyttas. Den som markerar text för att kopiera den påverkar inget.
+  pages.addEventListener("click", (event) => {
+    if (String(window.getSelection() || "").trim() || event.target.closest("a, .namnlank")) return;
+    const y = event.clientY - textBox.getBoundingClientRect().top + textBox.scrollTop;
+    let hit = null;
+    for (const anchor of anchors) {
+      if (position(anchor) <= y + 4) hit = anchor;
+      else break;
+    }
+    if (!hit) return;
+    chosen = hit.name;
+    update();
+  });
+
+  // Namnen på planens objekt i texten (till exempel "Norrby") går att klicka på, men bara i avsnitt som är kopplade
+  // till objektet (bokmärket säger vad avsnittet handlar om): en ort som nämns i förbigående i kapitlet om
+  // riksintressen ska inte byta temakarta. Kartan visar objekten med namnet i avsnittets tema.
+  const named = new Map();
+  for (const feature of data.objekt.features) {
+    const name = (feature.properties.namn || "").trim();
+    if (name.length < 3 || feature.properties.grupp === "plangeometri") continue; // planens namn står överallt
+    if (!named.has(name)) named.set(name, []);
+    named.get(name).push(feature.properties.id);
+  }
+  const names = [...named.keys()].sort((a, b) => b.length - a.length); // längsta namnet först
+  const pattern = names.length
+    ? new RegExp("(^|[^\\p{L}\\p{N}])(" + names.map(escapeRegExp).join("|") + ")(?=$|[^\\p{L}\\p{N}])", "giu")
+    : null;
+  function chooseName(name, sectionName) {
+    const section = sectionsByName.get(sectionName) || { objekt: [] };
+    const linked = new Set(section.objekt);
+    const ids = named.get(name).filter((id) => linked.has(id));
+    const own = themeFor(section);
+    const key = `namn:${name}:${sectionName}`;
+    sectionsByName.set(key, { bokmarke: key, rubrik: name, objekt: ids, namn: true,
+      tema: textMap.themeOf(ids, [own, ...themes.map((t) => t.grupp)]) || own });
+    chosen = key;
+    update();
+  }
+  // Namnen blir knappar i själva texten (inte i rubriker, länkar eller tabellhuvuden).
+  function markNames(root) {
+    if (!pattern) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode: (node) => (node.parentElement.closest("h1, h2, h3, h4, h5, h6, a, button, th")
+        ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+    });
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    for (const node of nodes) {
+      const sectionElement = node.parentElement.closest(`section[id^="${PREFIX}"]`);
+      const section = sectionElement && sectionsByName.get(sectionElement.id);
+      if (!section || !section.objekt.length) continue;
+      const linked = new Set(section.objekt);
+      const text = node.nodeValue;
+      pattern.lastIndex = 0;
+      const matches = [...text.matchAll(pattern)];
+      if (!matches.length) continue;
+      const fragment = document.createDocumentFragment();
+      let at = 0;
+      for (const match of matches) {
+        const found = names.find((n) => n.toLowerCase() === match[2].toLowerCase());
+        const start = match.index + match[1].length;
+        if (!found || start < at || !named.get(found).some((id) => linked.has(id))) continue;
+        fragment.appendChild(document.createTextNode(text.slice(at, start)));
+        const link = document.createElement("button");
+        link.type = "button";
+        link.className = "namnlank";
+        link.textContent = match[2];
+        link.title = `Visa ${found} i kartan`;
+        link.addEventListener("click", (event) => { event.stopPropagation(); chooseName(found, sectionElement.id); });
+        fragment.appendChild(link);
+        at = start + match[2].length;
+      }
+      fragment.appendChild(document.createTextNode(text.slice(at)));
+      node.replaceWith(fragment);
+    }
+  }
+  markNames(pages);
+
+  // Temakartorna: en per kategori i ÖP-katalogen som planen har innehåll i, i teckenförklaringens ordning.
+  const themes = [];
+  for (const entry of data.teckenforklaring) {
+    if (entry.grupp !== BOUNDARY && !themes.some((t) => t.grupp === entry.grupp)) {
+      themes.push({ grupp: entry.grupp, namn: entry.gruppnamn });
+    }
+  }
+  const fallbackTheme = (themes.find((t) => t.grupp === DEFAULT_THEME) || themes[0] || {}).grupp || null;
+
+  // Temat som en rubrik heter som, till exempel "Klimatrelaterade risker" eller "Riksintressen".
+  function themeNamed(text) {
+    const heading = normalize(text);
+    return (heading && themes.find((t) => [t.namn, ...(THEME_HEADINGS[t.grupp] || [])].map(normalize)
+      .some((name) => heading === name || heading.startsWith(`${name} `)))) || null;
+  }
+
+  // Kapitlets tema: närmaste rubrik ovanför (eller avsnittet självt) som heter som en kategori, till exempel
+  // "Mark- och vattenanvändning" eller "Klimatrelaterade risker".
+  function chapterTheme(name) {
+    const index = anchors.findIndex((a) => a.name === name);
+    let limit = Infinity;
+    for (let i = index; i >= 0; i--) {
+      const section = sectionsByName.get(anchors[i].name) || {};
+      const level = section.niva || 1;
+      if (i !== index && level >= limit) continue;
+      limit = level;
+      const theme = themeNamed(section.rubrik);
+      if (theme) return theme.grupp;
+      if (level <= 1) break;
+    }
+    return null;
+  }
+  // Ett avsnitt som gäller hela planen (inga kopplade objekt, inget kapitel med tema) visar bara planens gräns.
+  // Utan teman i planen (null) visas allt.
+  const wholePlan = themes.length ? BOUNDARY : null;
+  function themeFor(section) {
+    if (!section) return wholePlan;
+    if (section.tema !== undefined) return section.tema; // ett namn i texten: avsnittets tema
+    const chapter = chapterTheme(section.bokmarke);
+    // Område (orternas namn) sist: en ort som också är en nod i utvecklingsinriktningen visar den
+    const order = [chapter, fallbackTheme, ...themes.map((t) => t.grupp).filter((g) => g !== "omrade"), "omrade"];
+    return textMap.themeOf(section.objekt || [], order) || (section.namn ? null : chapter) || wholePlan;
+  }
+
+  let current;
+  function update() {
+    let name = chosen;
+    if (!name) {
+      const line = textBox.scrollTop + textBox.clientHeight * READING_LINE;
+      let active = null;
+      for (const anchor of anchors) {
+        if (position(anchor) <= line) active = anchor;
+        else break;
+      }
+      name = active ? active.name : null;
+    }
+    if (name === current) return;
+    current = name;
+    buttons.forEach((button, key) => button.setAttribute("aria-current", String(key === name)));
+    items.forEach((item, key) => item.classList.toggle("last", key === name));
+    anchors.forEach((anchor) => anchor.element.classList.toggle("last", anchor.name === name));
+    if (name && chapterOf.has(name) && chapterOf.get(name) !== activeChapter) {
+      activeChapter = chapterOf.get(name);
+      refreshTree();
+      // innehållsförteckningen följer med utan att något annat på sidan rör sig (scrollIntoView kan flytta allt)
+      const nav = toc();
+      const button = buttons.get(name);
+      const top = button.getBoundingClientRect().top - nav.getBoundingClientRect().top;
+      if (top < 40 || top > nav.clientHeight - 40) {
+        nav.scrollTo({ top: nav.scrollTop + top - nav.clientHeight / 3, behavior: "smooth" });
+      }
+    }
+    const section = name ? sectionsByName.get(name) : null;
+    // en rubrik som heter som ett tema (kapitlet Mark- och vattenanvändning) visar hela temat i hela planen
+    // likaså ett avsnitt som är kopplat till hela temat (kryssat på temat i Skapa bokmärken i planhandling)
+    const wholeTheme = section && !section.namn ? textMap.wholeThemeOf(section.objekt || []) : null;
+    const themeHeading = section && !section.namn
+      ? themeNamed(section.rubrik) || (wholeTheme && { grupp: wholeTheme }) : null;
+    const theme = themeHeading ? themeHeading.grupp : themeFor(section);
+    document.getElementById("kartans-tema").textContent = theme === BOUNDARY ? "Planområdet"
+      : (themes.find((t) => t.grupp === theme) || {}).namn || "";
+    const shown = textMap.show(section && section.objekt.length && !themeHeading ? section : null, theme) || [];
+    const heading = section ? (section.rubrik || "Avsnitt utan rubrik") : "Hela planen";
+    document.getElementById("kartan-visar").textContent = themeHeading
+      ? "Kartan visar hela temat"
+      : section && section.namn
+      ? `Kartan visar: ${heading} (namnet i texten)`
+      : shown.length
+      ? `Kartan visar: ${heading} (${shown.length} objekt)`
+      : section && section.objekt.length
+      ? `${heading} har inget innehåll i den här temakartan`
+      : section && theme && theme !== BOUNDARY
+      ? "Kartan visar hela temat" // ett avsnitt i kapitlet som inte är kopplat till något
+      : `Kartan visar hela planen${section ? ` – ${heading} gäller inte ett visst område` : ""}`;
+    drawLegend(shown, theme);
+  }
+
+  // Teckenförklaringen: hela temat (utan teman: det markerade, annars allt).
+  function drawLegend(features, theme) {
+    const wanted = new Set(features.map((f) => `${f.get("grupp")}|${f.get("varde")}|${f.get("geometri")}`));
+    const entries = data.teckenforklaring.filter((e) => (theme ? e.grupp === theme
+      : !wanted.size || wanted.has(`${e.grupp}|${e.varde}|${e.geometri}`)));
+    const target = document.getElementById("teckenlista");
+    target.textContent = "";
+    let group = null;
+    for (const entry of entries) {
+      if (entry.gruppnamn !== group) {
+        group = entry.gruppnamn;
+        const heading = document.createElement("li");
+        heading.className = "grupp";
+        heading.textContent = group;
+        target.appendChild(heading);
+      }
+      const item = document.createElement("li");
+      item.appendChild(legendSwatch(entry, data.svg));
+      item.appendChild(document.createTextNode(entry.varde || "innehållstyp ej vald"));
+      target.appendChild(item);
+    }
+  }
+
+  function showInfo(found) {
+    info.textContent = "";
+    if (!found.length) {
+      info.hidden = true;
+      return;
+    }
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "stang";
+    close.textContent = "Stäng";
+    close.addEventListener("click", () => { info.hidden = true; });
+    info.appendChild(close);
+    for (const props of found.slice(0, 5)) {
+      const heading = document.createElement("h3");
+      heading.textContent = describe(props);
+      info.appendChild(heading);
+      const sections = textMap.sectionsFor(props.id).filter((s) => anchors.some((a) => a.name === s.bokmarke));
+      const list = document.createElement("ul");
+      if (!sections.length) {
+        const item = document.createElement("li");
+        item.textContent = "Inget avsnitt i planhandlingen är kopplat hit.";
+        list.appendChild(item);
+      }
+      for (const section of sections) {
+        const item = document.createElement("li");
+        const link = document.createElement("button");
+        link.type = "button";
+        link.className = "lank";
+        link.textContent = section.rubrik || "Avsnitt utan rubrik";
+        link.addEventListener("click", () => goTo(section.bokmarke));
+        item.appendChild(link);
+        list.appendChild(item);
+      }
+      info.appendChild(list);
+    }
+    info.hidden = false;
+  }
+
+  let pending = false;
+  textBox.addEventListener("scroll", () => {
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(() => { pending = false; update(); });
+  });
+  document.getElementById("hela-planen").addEventListener("click", () => textMap.showAll());
+  setUpToc();
+  setUpZoom(view);
+  setUpLegendToggle();
+  setUpQuietTools(textBox);
+  const wheel = setUpSmoothWheel(textBox);
+  current = undefined;
+  update();
+  window.textkarta = { map, textMap, anchors, data }; // för felsökning och prov
+}
+
+// plan.json, när plan.js saknas. Från disken går det inte att hämta filer: säg det i stället för att stanna.
+async function loadPlan() {
+  if (location.protocol === "file:") {
+    throw new Error("filen plan.js saknas. Exportera webbkartan igen med Rita Översiktsplan.");
+  }
+  return (await fetch("plan.json")).json();
+}
+
+function reportFailure(error) {
+  document.getElementById("sidor").textContent = `Webbkartan kunde inte startas: ${error.message}`;
+  console.error(error);
+}
+// En sida som har en egen karta (<html data-annan-karta>) startar själv, med sin karta.
+window.Textkarta = { start, createTextMap, featureStyles, reportFailure };
+if (!document.documentElement.hasAttribute("data-annan-karta")) start().catch(reportFailure);
+})();

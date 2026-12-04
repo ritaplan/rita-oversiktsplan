@@ -86,6 +86,8 @@ under [Issues](https://github.com/ritaplan/rita-oversiktsplan/issues).
   `beslut_op_dokumentreferens`) finns i planen men fylls inte i av pluginet än. Riksintressets id står som förut i
   `objektidentitet_ri`.
 
+- **Webbkartan är ett första prov** ([Webbkarta](handbok/webbkarta.md)). Bakgrundskartan är OpenStreetMap, innehåll utan geometri syns inte och skalberoende symboler följer inte med. Den är inte provad med en riktig planhandling eller i Hajk; Origo-paketet är provat med exempelplanen på en server, och Hajk-paketet finns inte än. Texten visas som webbtext ur Word-dokumentet, inte med Words exakta layout: sidindelningen och typsnitten är Words (typsnitten bara om de finns på läsarens dator), men sidornas höjd, sidhuvud och sidfot följer inte med, och textrutor, fotnoter och diagram saknas.
+
 ## Underlagen ändras fortfarande
 
 - **Lantmäteriets nationella specifikation för översiktsplan** har status *test* (test 4) under 2026 och är inte

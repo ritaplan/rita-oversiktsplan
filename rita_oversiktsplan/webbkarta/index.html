@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Översiktsplan</title>
+  <link rel="stylesheet" href="vendor/ol.css">
+  <link rel="stylesheet" href="textkarta.css">
+  <script src="vendor/ol.js"></script>
+  <script defer src="plan.js"></script>
+  <script defer src="textkarta.js"></script>
+</head>
+<body>
+  <header class="topp">
+    <h1 id="titel">Översiktsplan</h1>
+    <p id="kommun"></p>
+  </header>
+  <main class="sida">
+    <button type="button" id="visa-innehall" aria-expanded="false" aria-controls="innehall" title="Visa innehållet">Innehåll</button>
+    <nav id="innehall" aria-label="Innehåll i planhandlingen">
+      <div class="innehall-topp">
+        <h2>Innehåll</h2>
+        <div id="lasframsteg" role="progressbar" aria-label="Hur långt du har läst" aria-valuemin="0" aria-valuemax="100"><span></span></div>
+      </div>
+      <ol id="avsnittslista"></ol>
+    </nav>
+    <section id="text" aria-label="Planhandlingen">
+      <div class="textverktyg">
+        <div class="forstoring" role="group" aria-label="Textens storlek">
+          <span id="sida-nu" hidden></span>
+          <button type="button" id="mindre" aria-label="Mindre text" title="Mindre text">−</button>
+          <button type="button" id="forstoring-varde" aria-live="polite" title="Tillbaka till standardstorleken"></button>
+          <button type="button" id="storre" aria-label="Större text" title="Större text">+</button>
+        </div>
+      </div>
+      <div id="sidor"><p class="laddar">Läser planhandlingen …</p></div>
+    </section>
+    <div id="delare" role="separator" aria-orientation="vertical" aria-label="Dra för att ändra bredden mellan texten och kartan" tabindex="0"></div>
+    <section id="kartdel" aria-label="Kartan">
+      <div id="karta"></div>
+      <div id="kartrubrik">
+        <h2 id="kartans-tema"></h2>
+        <p id="kartan-visar" aria-live="polite"></p>
+      </div>
+      <button type="button" id="hela-planen" title="Zooma ut till hela planområdet">Hela planen</button>
+      <aside id="teckenforklaring" aria-label="Teckenförklaring">
+        <button type="button" id="tecken-knapp" aria-expanded="true" aria-controls="teckenlista">Teckenförklaring</button>
+        <ul id="teckenlista"></ul>
+      </aside>
+      <div id="info" class="info" hidden></div>
+    </section>
+  </main>
+  <noscript>Webbkartan behöver JavaScript. Planhandlingens text finns också som <a href="planhandling.html">en enkel sida</a>.</noscript>
+</body>
+</html>

@@ -2,10 +2,132 @@
 
 Formatet följer [Keep a Changelog](https://keepachangelog.com/sv/1.1.0/), versionsnumren [Semantic Versioning](https://semver.org/lang/sv/).
 
+## [0.1.29] – webbkarta och föreslagna kopplingar
+
+### Planhandlingen
+
+- **Föreslagna kopplingar** i *Skapa bokmärken i planhandling*. När planhandlingen öppnas kopplas avsnitt vars rubrik
+  heter som ett värde i ÖP-katalogen (*Bostadsbebyggelse*, *Risk för översvämning*) till innehållet med det värdet,
+  rubriker som nämner ett objekts namn (*Bostäder i Norrby*) till de objekten, och allmänna rubriker som
+  *Ställningstaganden* till samma innehåll som rubriken ovanför. Kapitelrubriken ovanför avgör kategorin, så att
+  *Grön- och blåstruktur* under *Utvecklingsinriktning* blir utvecklingsinriktningen och *Vatten* under
+  *Konsekvenser* inte blir mark- och vattenanvändningens vatten. Förslagen har en orange prick,
+  visar varför de föreslogs och godkänns med *Stämmer* eller ändras som vanligt. Kopplingar som redan finns ändras
+  aldrig. Med exemplet får 16 av 26 avsnitt förslag.
+- Fil för fil: `bookmarks/suggest.py` (ny), `bookmarks/session.py`, `bookmarks/pages.py`.
+
+### Webbkarta
+
+- **Nytt: Webbkarta** (menyval och knapp i verktygsfältet efter Skapa bokmärken i planhandling). Ett första prov på en webbkarta där texten styr kartan. Planhandlingens text
+  visas bredvid en karta. Medan man läser zoomar kartan till innehållet som hör till avsnittet och markerar det.
+  Symbolerna är planens egna, desamma som i QGIS.
+- **Texten tas direkt ur Word-dokumentet**, kopian med bokmärken från *Skapa bokmärken i planhandling*. Ingen PDF
+  behövs. Rubriker, stycken, fet och kursiv stil, listor, tabeller, länkar och bilder (PNG, JPEG, GIF och WebP; andra
+  format blir sin alternativtext) följer med. Texten bryts om efter fönstrets bredd. Dialogen kontrollerar att
+  dokumentet har bokmärkena och att de stämmer med planens kopplingar.
+- **Dokumentets typsnitt** (brödtext, rubriker och titel, även temats typsnitt) används när de finns på läsarens dator,
+  annars ett typsnitt med samma mått (Carlito för Calibri …) eller ett vanligt av samma slag. **Bilderna** tar lika stor
+  del av textbredden som i Word och skalar med sidan. Centrerade stycken (som bildtexter) är centrerade.
+- **Dokumentets formatering som förhållanden:** rubrikernas storlek och färg, titelns storlek och färg, radavståndet
+  och avståndet efter stycken läses ur formatmallarna i Word (Normal, Rubrik 1–5, Rubrik). Storlekarna gäller i
+  förhållande till brödtexten, så att texten fortfarande skalar med fönstret och förstoringen. Värden som skulle bli
+  svårlästa på en skärm begränsas (radavstånd 1,25–2,4, rubriker högst 3,5 gånger brödtexten). Teckenavstånd, indrag,
+  understrykning och formatering som satts direkt på enskilda stycken följer inte med.
+- **Planhandlingar med spalter:** webbkartan visar texten i en spalt, och en bilds bredd räknas mot spalten den står i.
+  En bild som fyller sin spalt i Word fyller texten på webben (förut blev den knappt halva textbredden). Exemplet har
+  ett avsnitt i två spalter (*Grön- och blåstruktur*).
+- **Samma sidindelning som i Word.** Texten visas som vita ark med sidnummer, och sidorna bryts där de bröts när
+  dokumentet senast sparades i Word (Word sparar det i filen), och vid manuella sidbrytningar.
+  Ett lodrätt reglage uppe till höger i texten, som zoomknapparna i kartan, visar sidan som ett bråk (1 över 42) och har knapparna
+  för textens storlek. Det syns bara medan man rullar i texten (och
+  en stund efter) eller har musen över det, så att det inte ligger över texten. Dokumentets titel står på första sidan. Ett dokument som aldrig sparats i Word
+  har bara de manuella brytningarna. Har dokumentet en innehållsförteckning visas den inte (innehållsförteckningen
+  står bredvid texten), men dess sidor räknas, så att sidnumren är desamma som i Word.
+  Sidorna har gott om vit yta upptill och nedtill, som sidhuvud och sidfot på ett papper, och mushjulet rullar
+  texten mjukt i stället för i ryck (en pekplatta rullar som vanligt).
+- **Temakartor:** kartan visar ett tema i taget, ett per kategori i ÖP-katalogen som planen har innehåll i
+  (Utvecklingsinriktning, Mark- och vattenanvändning, Klimatrelaterade risker …). Övriga teman är osynliga; planens
+  gräns syns alltid. Temat följer texten: ett avsnitt med kopplade objekt får den kategori som har flest av dem, annars
+  gäller kapitlet (rubriken ovanför som heter som en kategori). Ett avsnitt som gäller hela planen visar bara planens
+  gräns. En rubrik som heter som ett tema (*Mark- och vattenanvändning*, *Riksintressen*, *Landsbygdsutveckling i
+  strandnära lägen* …) visar hela temat i hela planen. Blir det lika (en
+  plats som finns i flera kategorier) vinner kapitlets tema, sedan Mark- och vattenanvändning. Temats namn står
+  överst i kartan (utan ruta, med vit kant runt bokstäverna), och en egen knapp **Hela planen** nere till höger zoomar ut till hela planområdet.
+- **Namn i kartan:** objektens namn står som etiketter, som i QGIS: utvecklingsinriktningens och det som avsnittet
+  handlar om alltid (i alla skalor, och före andra namn som skulle krocka), en yta när namnet ryms i den, linjer och punkter när man zoomat in (ungefär 1:100 000).
+  Etiketter som skulle krocka hoppas över.
+- **Det som gäller hela planområdet går inte att välja i kartan:** planens gräns och innehåll som täcker nästan hela
+  planen (till exempel skogsbygden) ger ingen ruta när man klickar, så att ett klick bara visar det man pekar på.
+- **Innehållsförteckningen** har underrubrikerna indragna (rubriknivån läses ur planhandlingen), huvudrubrikerna
+  fetmarkerade, en röd prick för avsnitt som har innehåll i kartan och pilar som fäller ihop och ut kapitlen. Kapitlet
+  man läser markeras, och en tunn linje under rubriken Innehåll visar hur långt man har läst.
+- **Klick i texten styr kartan:** ett klick i texten visar avsnittet man klickade i, och namnen på planens objekt är
+  diskret understrukna (en tunn prickad linje) i de avsnitt som är kopplade till objektet. Ett klick på ett namn zoomar
+  kartan till objektet i avsnittets tema och markerar det; ett namn som bara nämns i förbigående byter inte tema. Ett avsnitt som
+  väljs i innehållsförteckningen visas i kartan tills man själv bläddrar. Rubrikerna visar en hand och stryks under
+  när musen är över dem, så att det syns att de går att klicka på.
+- **Fördelningen av ytan:** innehållsförteckningen, texten och kartan bredvid varandra, med en avdelare som går att
+  dra. Knappar för textens storlek (+ och −). Teckenförklaringen
+  är ihopfälld från början och fälls ut med pilen. På mobilen ligger kartan överst (ungefär en tredjedel av
+  höjden), texten under (med en list emellan som går att dra upp och ned, som avdelaren på datorn; kartan blir aldrig lägre än att
+  verktygen får plats, och dras listen längre upp fälls kartan ihop helt) och innehållsförteckningen bakom fliken *Innehåll* vid textens vänsterkant (den glider fram över texten).
+  Teckenförklaringen och *Hela planen* är där runda symbolknappar som zoomknapparna (*Hela planen* under − ), och
+  rutan med temat är en rad. Webbläsaren minns bredden, kartans höjd i mobilen, textstorleken och teckenförklaringen.
+- **Ett avsnitt kan kopplas till ett helt tema eller en hel innehållstyp.** Listan över planens innehåll i steget
+  Koppling i *Skapa bokmärken i planhandling* har tre nivåer: tema (kategorin), innehållstyp (värdet i ÖP-katalogen)
+  och objekt. Kryssrutan på ett tema eller en innehållstyp kopplar avsnittet till allt under den. Kopplingen visas som
+  ett kort, *Hela temat …* eller *… alla …*, och tas bort med ett kryss. I webbkartan visar ett sådant avsnitt hela temat, som en
+  rubrik som heter som temat, utan att markera allt. Innehåll som ritas i temat senare blir inte kopplat av sig
+  självt (kopplingarna sparas per objekt, som i Boverkets modell).
+- Kryssrutorna i *Skapa bokmärken i planhandling* har programmets färger; i vissa QGIS-teman blev de svarta.
+- **Den exporterade webbkartan går att öppna direkt från disken** (dubbelklick på `index.html`). Förut stannade den på
+  *Läser planhandlingen …*, eftersom webbläsare inte hämtar filer eller kör moduler till en sida som öppnats så. Nu
+  skriver exporten också `plan.js` (planens data och texten som ett skript), och webbkartans skript är vanliga skript.
+  Från disken visas planen utan bakgrundskarta, eftersom OpenStreetMap bara lämnar ut kartbilder till sidor med en
+  webbadress.
+- **Klick i kartan** visar objektet med länkar till avsnitten som handlar om det.
+- **Webbkartan kan köras i Origo.** Textdelen (texten, innehållsförteckningen, temana, markeringen, namnen i texten,
+  klick i kartan, teckenförklaringen och sidnumren) kan läggas bredvid en Origo-karta i stället för webbkartans egen.
+  Kartbilden kommer då från GeoServer: texten väljer vilka av planens lager GeoServer ritar, och webbkartan ritar bara
+  markeringen och namnen ovanpå (GeoServer ritar stilarna utan etiketter, annars blir namnen dubbla; det man valt i
+  texten får sitt namn i alla skalor, ovanpå markeringen). Kartan får ha ett annat koordinatsystem (till exempel SWEREF 99 TM), objekten räknas om.
+  Provat med exempelplanen i PostGIS, GeoServer 3.0.2 och Origo 2.10.
+- **Förhandsvisa och exportera.** Dialogen har en knapp *Förhandsvisa i webbläsaren* (visas genom en liten webbserver
+  som bara den egna datorn når; dialogen är kvar, så att man kan ändra och visa igen) och en tydlig knapp *Exportera*
+  för det som ska läggas på webbservern, med tre paket. Efter exporten öppnas den fristående webbkartan i webbläsaren och
+  Origo-paketets mapp i Utforskaren:
+  - *Fristående webbkarta*: en mapp med statiska filer (HTML, JavaScript, planens data som JSON, texten och bilderna)
+    som läggs som den är på en webbserver.
+  - *Origo med GeoServer*: mappen `webb/` (webbkartan med Origo i kartdelen, Origos inställningar och vilka lager som
+    hör till vilket tema) och mappen `geoserver/` (en stil per lager, planens egna punktsymboler, lagerlistan och ett
+    skript som ställer in GeoServer genom REST-gränssnittet: arbetsyta, koppling till planens schema i PostGIS, lager
+    och stilar med och utan etiketter). `LASMIG.txt` beskriver stegen. WMS-adressen och arbetsytan anges i dialogen.
+    Lösenorden ligger aldrig i paketet.
+  - *Hajk*: platshållare, kommer senare.
+- **Exempel att prova med:** en påhittad, antagen översiktsplan för Exempelstads kommun i två delar som hör ihop.
+  `exempel/Exempel_planhandling_Exempelstad.docx` är planhandlingen som den kunde se ut på riktigt: 42 sidor med
+  försättsblad, innehållsförteckning, förord och ett kapitel för allt som Boverkets föreskrifter räknar upp, ett kapitel
+  per ort med utvecklingsområden (Exempelstad, Bergsjö, Tallnäs, Mossberga), punktlistor, elva tabeller, sju kartor,
+  tre diagram och tre illustrationer i olika bredder. `exempel/Exempelplan_Exempelstad.gpkg` är planen med ett hundratal
+  objekt i fjorton kategorier, med samma namn som i texten, och ett antagandebeslut; den klarar exportens kontroll.
+  Rubrikerna är valda så att *Skapa bokmärken i planhandling* föreslår rätt avsnittstyp och kopplingar (92 av 141
+  avsnitt får förslag). Allt är påhittat. Skapas med `tools/skapa_exempelplan.py`, `tools/skapa_exempelbilder.py`
+  (kartorna ritas ur planen med pluginets symboler), `tools/skapa_exempel_planhandling.py` (texten står i
+  `tools/exempeltext/`) och `tools/spara_i_word.ps1` (Word uppdaterar innehållsförteckningen och sparar
+  sidindelningen).
+- Med följer OpenLayers 10.11.0 (BSD 2-Clause), oförändrad och med sin licenstext. Bakgrundskartan är OpenStreetMap.
+- Fil för fil: `core/webbkarta.py` (ny), `core/planhandling_html.py` (bilder, sidbrytningar, typsnitt, `content`,
+  `fonts`), `core/preview_server.py` (ny), `gui/webbkarta_dialog.py` (ny), mappen `webbkarta/` (ny), `plugin.py`.
+
 ## [0.1.28] – symbolhanteraren
 
 ### Kartan
 
+- **Stilarna för GeoServer provade i en riktig GeoServer (3.0.2)** med exempelplanen i PostGIS: ytor, linjer,
+  punkter, utvecklingsinriktningens pilar och etiketterna ritas som i QGIS. Rättat: riksintressenas etikett
+  (*namn – värde*) använde funktionen `coalesce`, som GeoServer saknar, och GeoServer vägrade ta emot stilen. Den skrivs
+  nu som GeoServers `if_then_else(isNull(namn), …)`. Stilfilerna är SLD 1.1 och ska laddas upp i GeoServer som det
+  (REST: `application/vnd.ogc.se+xml`); som SLD 1.0 ritar GeoServer i stället sin grå standardstil.
 - **Ny knapp: Symbolhanteraren.** Ställ själv in hur planen ritas, med pluginets symboler som förval. Per värde ändras
   färgen; per grupp strecktypen (färdiga eller egen), tjockleken, punktformen, ihålig, bården innanför kanten och
   fyllningens täckning, och för markanvändningen en kantlinje runt ytorna. Utvecklingsinriktningen kan få nya färger.

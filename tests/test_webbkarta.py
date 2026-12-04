@@ -1,0 +1,514 @@
+"""Webbkarta: exporten (planhandlingens text och bilder, planens objekt med symboler, avsnitt och
+teckenförklaring), kontrollen av dokumentets bokmärken och förhandsvisningens webbserver.
+
+Testdokumentet görs här: tre rubriker med bokmärkena ``op_a1b2c3d4e5f6``, ``op_0f9e8d7c6b5a`` (Rubrik 2) och
+``op_112233445566``, en bild under den första och tre sidor (Words sidbrytningar)."""
+import json
+import sys
+import tempfile
+import unittest
+import urllib.error
+import urllib.request
+import zipfile
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from qgis_app import get_app  # noqa: E402
+
+get_app()
+
+from qgis.core import QgsFeature, QgsGeometry  # noqa: E402
+from qgis.PyQt.QtWidgets import QDialog  # noqa: E402
+
+from rita_oversiktsplan.core import documents, planhandling, styles, svg_symbols, symbol_settings, webbkarta  # noqa: E402
+from rita_oversiktsplan.core.preview_server import PreviewServer  # noqa: E402
+from rita_oversiktsplan.core.project import layer_in_group  # noqa: E402
+from rita_oversiktsplan.gui import webbkarta_dialog  # noqa: E402
+from rita_oversiktsplan.gui.webbkarta_dialog import WebbkartaDialog  # noqa: E402
+from test_tools import ToolCase  # noqa: E402
+
+NORRBY, GRONSTRAK, VAG = "op_a1b2c3d4e5f6", "op_0f9e8d7c6b5a", "op_112233445566"
+HOUSES = "aaaaaaaa-0000-0000-0000-000000000001"
+GREEN = "aaaaaaaa-0000-0000-0000-000000000002"
+ROAD = "aaaaaaaa-0000-0000-0000-000000000003"
+# Eskilstuna, SWEREF 99 TM
+AREA = "MULTIPOLYGON(((587000 6580000, 589000 6580000, 589000 6582000, 587000 6582000, 587000 6580000)))"
+FAR = "MULTIPOLYGON(((600000 6600000, 601000 6600000, 601000 6601000, 600000 6601000, 600000 6600000)))"
+LINE = "MULTILINESTRING((587500 6580500, 588500 6581500))"
+PNG = bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c63f8cf"
+                    "c0f01f0005000201a5f2d1c10000000049454e44ae426082")
+
+W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+R_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+WP_NS = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
+A_NS = "http://schemas.openxmlformats.org/drawingml/2006/main"
+
+
+def _heading(text, style):
+    return f'<w:p><w:pPr><w:pStyle w:val="{style}"/></w:pPr><w:r><w:t>{text}</w:t></w:r></w:p>'
+
+
+def _text(text):
+    return f'<w:p><w:r><w:t xml:space="preserve">{text}</w:t></w:r></w:p>'
+
+
+IMAGE = (f'<w:p><w:r><w:drawing><wp:inline><wp:extent cx="1905000" cy="952500"/>'
+         f'<wp:docPr id="1" name="Bild 1" descr="Karta över Norrby"/><a:graphic><a:graphicData>'
+         f'<a:blip r:embed="rIdBild"/></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>')
+
+
+def write_document(path: Path) -> Path:
+    """Ett litet Word-dokument utan bokmärken: tre rubriker, text med namnet Norrby och en bild."""
+    body = (_heading("Bostäder i Norrby", "Rubrik1") + _text("Norrby växer med 300 bostäder.") + IMAGE
+            + _heading("Grönstråket längs ån", "Rubrik2")
+            # Word bröt sidan mitt i stycket, och en manuell sidbrytning före nästa rubrik (som Word också markerar)
+            + '<w:p><w:r><w:t xml:space="preserve">Stråket hålls </w:t></w:r><w:r><w:lastRenderedPageBreak/>'
+              '<w:t>samman.</w:t></w:r></w:p>'
+            + '<w:p><w:r><w:br w:type="page"/></w:r></w:p>'
+            + '<w:p><w:pPr><w:pStyle w:val="Rubrik1"/></w:pPr><w:r><w:lastRenderedPageBreak/>'
+              '<w:t>Ny väg till hamnen</w:t></w:r></w:p>'
+            + _text("Vägen avlastar centrum.")
+            # A4 med 2,5 cm marginaler: textytan är 9072 twips = 5 760 720 EMU bred
+            + '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:left="1417" w:right="1417"/></w:sectPr>')
+    document = (f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="{W_NS}" '
+                f'xmlns:r="{R_NS}" xmlns:wp="{WP_NS}" xmlns:a="{A_NS}"><w:body>{body}</w:body></w:document>')
+    styles_xml = (f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="{W_NS}">'
+                  '<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:sz w:val="22"/>'
+                  '</w:rPr></w:rPrDefault></w:docDefaults>'
+                  '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/>'
+                  '<w:pPr><w:spacing w:after="160" w:line="276" w:lineRule="auto"/></w:pPr></w:style>'
+                  '<w:style w:type="paragraph" w:styleId="Rubrik1"><w:name w:val="heading 1"/>'
+                  '<w:basedOn w:val="Normal"/><w:pPr><w:outlineLvl w:val="0"/></w:pPr>'
+                  '<w:rPr><w:rFonts w:asciiTheme="majorHAnsi" w:hAnsiTheme="majorHAnsi"/><w:color w:val="2F5496"/>'
+                  '<w:sz w:val="32"/></w:rPr></w:style>'
+                  '<w:style w:type="paragraph" w:styleId="Rubrik2"><w:name w:val="heading 2"/>'
+                  '<w:pPr><w:outlineLvl w:val="1"/></w:pPr><w:rPr><w:sz w:val="26"/></w:rPr></w:style></w:styles>')
+    rels = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships '
+            'xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdBild" '
+            'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" '
+            'Target="media/bild.png"/></Relationships>')
+    types = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types '
+             'xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+             '<Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/>'
+             '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.'
+             'wordprocessingml.document.main+xml"/></Types>')
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("[Content_Types].xml", types)
+        archive.writestr("word/document.xml", document)
+        archive.writestr("word/styles.xml", styles_xml)
+        archive.writestr("word/_rels/document.xml.rels", rels)
+        archive.writestr("word/media/bild.png", PNG)
+        archive.writestr("word/theme/theme1.xml", f'<a:theme xmlns:a="{A_NS}"><a:themeElements><a:fontScheme>'
+                         '<a:majorFont><a:latin typeface="Cambria"/></a:majorFont>'
+                         '<a:minorFont><a:latin typeface="Calibri"/></a:minorFont>'
+                         '</a:fontScheme></a:themeElements></a:theme>')
+    return path
+
+
+def bookmarked_document(folder: Path) -> Path:
+    """Testdokumentet med bokmärkena, som Skapa bokmärken i planhandling sparar det."""
+    document = planhandling.read(write_document(folder / "planhandling.docx"), [])
+    names = dict(zip([s.index for s in document.sections], [NORRBY, GRONSTRAK, VAG]))
+    return planhandling.write(document, folder / "planhandling_bokmarken.docx", names)
+
+
+class PageNumberTests(unittest.TestCase):
+    """Sidnumren följer Word även när innehållsförteckningen (som inte visas) tar flera sidor."""
+
+    def test_the_pages_of_a_hidden_table_of_contents_are_counted(self):
+        from rita_oversiktsplan.core.planhandling_html import BREAK, HIDDEN, _number_pages
+        text = f"<p>Försättsblad</p>{BREAK}{HIDDEN}{BREAK}<p>Förord</p>{BREAK}<p>Sammanfattning</p>"
+        html = _number_pages(text, word_pages=6)  # Word: försättsblad, tre sidor förteckning, förord, sammanfattning
+        self.assertIn('data-sida="1" data-nasta="5"', html)
+        self.assertIn('data-sida="5" data-nasta="6"', html)
+        self.assertIn('<div class="sidslut" data-sida="6"', html)
+        self.assertNotIn(HIDDEN, html)
+
+    def test_without_words_page_count_the_pages_are_counted_as_shown(self):
+        from rita_oversiktsplan.core.planhandling_html import BREAK, HIDDEN, _number_pages
+        html = _number_pages(f"<p>a</p>{BREAK}{HIDDEN}<p>b</p>", word_pages=0)
+        self.assertIn('data-sida="1" data-nasta="2"', html)
+        self.assertIn('<div class="sidslut" data-sida="2"', html)
+
+    def test_words_page_count_is_only_trusted_with_words_own_page_breaks(self):
+        from rita_oversiktsplan.core.planhandling_html import _word_pages
+        app = b"<Properties><Pages>42</Pages></Properties>"
+        word = {"word/document.xml": b"<w:lastRenderedPageBreak/>", "docProps/app.xml": app}
+        other = {"word/document.xml": b"<w:p/>", "docProps/app.xml": app}  # till exempel sparad i LibreOffice
+        self.assertEqual(_word_pages(word), 42)
+        self.assertEqual(_word_pages(other), 0)
+
+
+class DocumentTests(unittest.TestCase):
+    def test_an_image_in_a_column_gets_the_same_share_of_the_column_as_in_word(self):
+        from rita_oversiktsplan.core.planhandling_html import content
+        # avsnittet med bilden har två spalter: (9072 − 708) / 2 = 4182 twips; bilden 1905000 EMU = 3000 twips
+        columns = ('<w:p><w:pPr><w:sectPr><w:type w:val="continuous"/><w:pgSz w:w="11906" w:h="16838"/>'
+                   '<w:pgMar w:left="1417" w:right="1417"/><w:cols w:num="2" w:space="708"/></w:sectPr></w:pPr></w:p>')
+        with tempfile.TemporaryDirectory() as folder:
+            path = write_document(Path(folder) / "a.docx")
+            with zipfile.ZipFile(path) as archive:
+                parts = {name: archive.read(name) for name in archive.namelist()}
+            parts["word/document.xml"] = parts["word/document.xml"].replace(
+                IMAGE.encode("utf-8"), (IMAGE + columns).encode("utf-8"))
+            with zipfile.ZipFile(path, "w") as archive:
+                for name, data in parts.items():
+                    archive.writestr(name, data)
+            _, text, _ = content(path, media={})
+        self.assertIn('style="width: 71.7%"', text)  # utan spalter: 33.1 % av hela textytan
+
+    def test_extreme_formatting_is_kept_readable_on_a_screen(self):
+        from rita_oversiktsplan.core.planhandling_html import formatting
+        with tempfile.TemporaryDirectory() as folder:
+            path = write_document(Path(folder) / "a.docx")
+            with zipfile.ZipFile(path) as archive:
+                parts = {name: archive.read(name) for name in archive.namelist()}
+            parts["word/styles.xml"] = (parts["word/styles.xml"].decode("utf-8")
+                                        .replace('w:line="276" w:lineRule="auto"', 'w:line="200" w:lineRule="exact"')
+                                        .replace('<w:sz w:val="32"/>', '<w:sz w:val="200"/>').encode("utf-8"))
+            with zipfile.ZipFile(path, "w") as archive:
+                for name, data in parts.items():
+                    archive.writestr(name, data)
+            found = formatting(path)
+        self.assertEqual(found["radavstand"], 1.25)  # 10 pt exakt för 11 pt text vore för tätt
+        self.assertEqual(found["rubriker"]["1"]["storlek"], 3.5)
+
+    def test_the_bookmarks_are_read_from_the_headings_in_order(self):
+        with tempfile.TemporaryDirectory() as folder:
+            self.assertEqual(webbkarta.document_bookmarks(bookmarked_document(Path(folder))), [NORRBY, GRONSTRAK, VAG])
+
+    def test_the_summary_says_what_to_do_when_the_bookmarks_are_missing(self):
+        check = webbkarta.DocumentCheck([], [NORRBY])
+        self.assertFalse(check.ok)
+        self.assertIn("Skapa bokmärken i planhandling", check.summary())
+        self.assertIn("går inte att läsa", webbkarta.DocumentCheck([], [], error="trasig").summary())
+
+
+class PreviewTests(unittest.TestCase):
+    def test_the_folder_is_served_on_this_computer_only_with_module_types(self):
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "index.html").write_text("<p>hej</p>", encoding="utf-8")
+            (Path(folder) / "a.mjs").write_text("export {}", encoding="utf-8")
+            (Path(folder) / "vendor").mkdir()
+            (Path(folder) / "vendor" / "b.js").write_text("", encoding="utf-8")
+            server = PreviewServer()
+            url = server.start(folder)
+            try:
+                self.assertTrue(url.startswith("http://127.0.0.1:"))
+                with urllib.request.urlopen(url) as answer:
+                    self.assertEqual(answer.read(), b"<p>hej</p>")
+                with urllib.request.urlopen(url.replace("index.html", "a.mjs")) as answer:
+                    self.assertTrue(answer.headers["Content-Type"].startswith("text/javascript"))
+                with self.assertRaises(urllib.error.HTTPError):  # ingen mapplistning
+                    urllib.request.urlopen(url.replace("index.html", "vendor/"))
+            finally:
+                server.stop()
+            self.assertFalse(server.running)
+
+
+
+class ExportTests(ToolCase):
+    def add(self, table, wkt, identity, value, name=""):
+        layer = layer_in_group(self.group, table)
+        layer.startEditing()
+        feature = QgsFeature(layer.fields())
+        feature.setGeometry(QgsGeometry.fromWkt(wkt))
+        feature["objektidentitet"] = identity
+        feature[styles.field_for(table.split("_")[2])] = value
+        feature["namn"] = name
+        layer.addFeature(feature)
+        self.assertTrue(layer.commitChanges(), layer.commitErrors())
+
+    def setUp(self):
+        super().setUp()
+        self.add("innehall_op_markochvattenanvandning_polygon", AREA, HOUSES, "Bostadsbebyggelse", "Norrby")
+        self.add("innehall_op_markochvattenanvandning_polygon", FAR, GREEN, "Grönområde", "Ån")
+        self.add("innehall_op_utvecklingsinriktning_line", LINE, ROAD, "Kommunikation")
+        self.docx = bookmarked_document(Path(self.tmp.name))
+        documents.save(self.group, self.docx, [
+            documents.SectionLinks(NORRBY, "Bostäder i Norrby", "Ställningstagande", {HOUSES}),
+            documents.SectionLinks(GRONSTRAK, "Grönstråket längs ån", "Ställningstagande", {GREEN}),
+            documents.SectionLinks(VAG, "Ny väg till hamnen", "Beskrivning", {ROAD, documents.plan_identity(self.group)}),
+        ])
+
+    def test_the_document_is_checked_against_the_plans_links(self):
+        check = webbkarta.check_document(self.group, self.docx)
+        self.assertTrue(check.ok)
+        self.assertEqual(check.missing, [])
+        self.assertIn("3 avsnitt med bokmärken", check.summary())
+        other = write_document(Path(self.tmp.name) / "utan_bokmarken.docx")
+        check = webbkarta.check_document(self.group, other)
+        self.assertFalse(check.ok)  # ett dokument utan bokmärken (kopplingarna gäller ett annat dokument)
+        self.assertEqual(check.bookmarks, [])
+
+    def test_the_export_has_the_viewer_the_text_the_images_and_the_plan(self):
+        folder = Path(self.tmp.name) / "webbkarta"
+        folder.mkdir()
+        (folder / "planhandling.pdf").write_bytes(b"%PDF")  # från en tidigare version: tas bort
+        (folder / "bilder").mkdir()
+        (folder / "bilder" / "bild7.png").write_bytes(b"gammal")
+        (folder / "bilder" / "egen.png").write_bytes(b"egen")  # inte pluginets: rörs inte
+        index = webbkarta.export(self.group, self.docx, folder)
+        self.assertEqual(index, folder / "index.html")
+        for name in webbkarta.VIEWER_FILES:
+            self.assertTrue((folder / name).is_file(), name)
+        self.assertFalse((folder / "planhandling.pdf").exists())
+        self.assertFalse((folder / "bilder" / "bild7.png").exists())
+        self.assertTrue((folder / "bilder" / "egen.png").exists())
+        self.assertEqual((folder / "bilder" / "bild1.png").read_bytes(), PNG)
+        # plan.js: samma data och text som ett skript, så att sidan går att öppna direkt från disken
+        script = (folder / "plan.js").read_text(encoding="utf-8")
+        self.assertTrue(script.startswith("window.RITA_DATA = "))
+        embedded = json.loads(script[len("window.RITA_DATA = "):].rstrip().rstrip(";"))
+        self.assertEqual(embedded["plan"], json.loads((folder / "plan.json").read_text(encoding="utf-8")))
+        self.assertEqual(embedded["text"], (folder / "planhandling.html").read_text(encoding="utf-8"))
+        page = index.read_text(encoding="utf-8")
+        self.assertNotIn('type="module"', page)  # moduler körs inte från disken
+        self.assertLess(page.index('src="plan.js"'), page.index('src="textkarta.js"'))
+        text = (folder / "planhandling.html").read_text(encoding="utf-8")
+        for bookmark in (NORRBY, GRONSTRAK, VAG):
+            self.assertIn(f'<section id="{bookmark}"', text)
+        self.assertIn('data-avsnittstyp="Ställningstagande"', text)
+        # bilden är 5 cm bred i Word, en tredjedel av textytan: lika stor andel av textens bredd på webben
+        self.assertIn('<img src="bilder/bild1.png" alt="Karta över Norrby" width="200" height="100" '
+                      'style="width: 33.1%"', text)
+        self.assertIn("Norrby växer med 300 bostäder.", text)
+        # samma sidindelning som i Word: stycket delas där sidan bröts, och två brytningar på samma ställe blir en
+        self.assertIn('<p>Stråket hålls</p><div class="sidbrytning" data-sida="1" data-nasta="2" aria-hidden="true"></div>'
+                      '<p>samman.</p>',
+                      text)
+        self.assertEqual(text.count('class="sidbrytning"'), 2)
+        self.assertLess(text.index('data-sida="2"'), text.index(f'<section id="{VAG}"'))
+        self.assertIn('<div class="sidslut" data-sida="3"', text)
+        data = json.loads((folder / "plan.json").read_text(encoding="utf-8"))
+        self.assertEqual(data["titel"], "ÖP 2040")
+        self.assertEqual(data["text"], "planhandling.html")
+        self.assertNotIn("pdf", data)
+        self.assertEqual(data["typsnitt"], {"text": "Calibri", "rubrik": "Cambria"})  # rubriken: temats typsnitt
+        # formateringen som förhållanden till brödtexten (11 pt): 1,15 radavstånd, 8 pt efter stycke, rubriker 16/13 pt
+        self.assertEqual(data["formatering"], {"radavstand": 1.38, "styckeavstand": 0.727, "rubriker": {
+            "1": {"storlek": 1.455, "farg": "#2f5496"}, "2": {"storlek": 1.182}}})
+        self.assertEqual([s["bokmarke"] for s in data["avsnitt"]], [NORRBY, GRONSTRAK, VAG])  # dokumentets ordning
+        self.assertEqual([s["niva"] for s in data["avsnitt"]], [1, 2, 1])
+        self.assertEqual(data["avsnitt"][0]["rubrik"], "Bostäder i Norrby")
+        road = data["avsnitt"][2]
+        self.assertEqual(road["objekt"], [ROAD])  # hela planen räknas inte som ett objekt i kartan
+        self.assertTrue(road["helaPlanen"])
+        features = {f["properties"]["id"]: f for f in data["objekt"]["features"]}
+        self.assertEqual(set(features), {HOUSES, GREEN, ROAD})
+        house = features[HOUSES]
+        self.assertEqual(house["geometry"]["type"], "MultiPolygon")
+        x, y = house["geometry"]["coordinates"][0][0][0]
+        self.assertTrue(1_000_000 < x < 2_000_000 and 7_000_000 < y < 9_000_000, (x, y))  # EPSG:3857
+        self.assertEqual(house["properties"]["varde"], "Bostadsbebyggelse")
+        fill = next(p for p in house["properties"]["symbol"] if p["typ"] == "yta")
+        self.assertEqual(fill["farg"][:3], list(styles.style_for("markochvattenanvandning", "Bostadsbebyggelse").color))
+        parts = [p["typ"] for p in features[ROAD]["properties"]["symbol"]]
+        self.assertIn("linje", parts)
+        self.assertIn("pil", parts)  # utvecklingsinriktningens pil i linjens slut
+        self.assertEqual(parts.count("linje"), 1, "bara kommunkartans band, inte det inzoomade")
+        legend = {(e["gruppnamn"], e["varde"]) for e in data["teckenforklaring"]}
+        self.assertIn(("Mark- och vattenanvändning", "Bostadsbebyggelse"), legend)
+        self.assertEqual(len(data["utbredning"]), 4)
+
+    def test_a_linked_section_missing_in_the_document_comes_last(self):
+        documents.save(self.group, self.docx, [
+            documents.SectionLinks(VAG, "Ny väg till hamnen", "Beskrivning", {ROAD}),
+            documents.SectionLinks("op_ffffffffffff", "Borttagen rubrik", "Beskrivning", {GREEN}),
+        ])
+        sections = webbkarta.plan_data(self.group, self.docx, planhandling_toc(self.docx))["avsnitt"]
+        self.assertEqual([s["bokmarke"] for s in sections], [NORRBY, GRONSTRAK, VAG, "op_ffffffffffff"])
+        self.assertEqual(sections[-1]["rubrik"], "Borttagen rubrik")
+        self.assertEqual(sections[0]["objekt"], [])
+
+    def test_the_plans_own_symbols_follow_to_the_web(self):
+        icon = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>'
+        overrides = styles.Overrides({"markochvattenanvandning": {"fill_alpha": 100}},
+                                     {"markochvattenanvandning": {"Bostadsbebyggelse": (10, 20, 30)}})
+        symbol_settings.write(self.group, overrides)
+        symbol_settings.refresh(self.group)
+        data = webbkarta.plan_data(self.group, self.docx)
+        house = next(f for f in data["objekt"]["features"] if f["properties"]["id"] == HOUSES)
+        fill = next(p for p in house["properties"]["symbol"] if p["typ"] == "yta")
+        self.assertEqual(fill["farg"], [10, 20, 30, round(100 / 255, 3)])
+        self.assertEqual(svg_symbols.file_name(icon)[:5], "rita_")
+
+    def test_the_preview_button_shows_the_map_in_the_browser_and_keeps_the_dialog_open(self):
+        def preview(dialog):
+            self.assertIn("3 avsnitt med bokmärken", dialog.status.text())
+            dialog.preview_button.click()
+            self.assertEqual(dialog.preview_result.text(), "Webbkartan visas i webbläsaren.")
+            return QDialog.DialogCode.Rejected
+        with mock.patch.object(WebbkartaDialog, "exec", new=preview), \
+                mock.patch("rita_oversiktsplan.plugin.QDesktopServices.openUrl") as opened, \
+                mock.patch.object(type(self.plugin), "_warn") as warned:
+            self.assertIsNone(self.plugin.open_webbkarta())
+        self.addCleanup(self.plugin.preview.stop)
+        warned.assert_not_called()
+        url = opened.call_args.args[0].toString()
+        with urllib.request.urlopen(url.replace("index.html", "plan.json")) as answer:
+            self.assertEqual(json.loads(answer.read())["titel"], "ÖP 2040")
+        with urllib.request.urlopen(url.replace("index.html", "planhandling.html")) as answer:
+            self.assertIn(NORRBY, answer.read().decode("utf-8"))
+
+    def _export(self, package, folder):
+        def accept(dialog):
+            dialog.radios[package].setChecked(True)
+            dialog.folder.setText(str(folder))
+            if package == webbkarta_dialog.ORIGO:
+                dialog.wms.setText("/geoserver/op/wms")
+                dialog.workspace.setText("op")
+            self.assertTrue(dialog.buttons.button(dialog.buttons.StandardButton.Ok).isEnabled())
+            return QDialog.DialogCode.Accepted
+        with mock.patch.object(WebbkartaDialog, "exec", new=accept), \
+                mock.patch("rita_oversiktsplan.plugin.QDesktopServices.openUrl") as opened, \
+                mock.patch("rita_oversiktsplan.plugin.QgsSettings", FakeSettings), \
+                mock.patch.object(type(self.plugin), "_info") as told, \
+                mock.patch.object(type(self.plugin), "_warn") as warned:
+            index = self.plugin.open_webbkarta()
+        warned.assert_not_called()
+        self.addCleanup(self.plugin.preview.stop)
+        opened.assert_called_once()  # exporten visas direkt
+        return index, told.call_args.args[0], opened.call_args.args[0]
+
+    def test_the_export_button_saves_a_standalone_web_map(self):
+        folder = Path(self.tmp.name) / "ut"
+        index, told, url = self._export(webbkarta_dialog.STANDALONE, folder)
+        self.assertEqual(index, folder / "index.html")
+        with urllib.request.urlopen(url.toString().replace("index.html", "plan.json")) as answer:  # visas i webbläsaren
+            self.assertEqual(json.loads(answer.read())["titel"], "ÖP 2040")
+        self.assertEqual(json.loads((folder / "plan.json").read_text(encoding="utf-8"))["titel"], "ÖP 2040")
+        self.assertIn(NORRBY, (folder / "planhandling.html").read_text(encoding="utf-8"))
+        self.assertIn("Lägg mappen på en webbserver", told)
+
+    def test_the_origo_package_has_the_page_and_what_geoserver_needs(self):
+        folder = Path(self.tmp.name) / "origo"
+        index, told, url = self._export(webbkarta_dialog.ORIGO, folder)
+        self.assertEqual(Path(url.toLocalFile()), folder)  # mappen visas i Utforskaren
+        web, config = folder / "webb", folder / "geoserver"
+        self.assertEqual(index, web / "index.html")
+        page = index.read_text(encoding="utf-8")
+        self.assertIn("data-annan-karta", page)
+        self.assertIn('src="js/origo.min.js"', page)
+        self.assertLess(page.index('src="textkarta.js"'), page.index('src="origo.js"'))  # origo.js efter textkartan
+        self.assertIn('<div id="app-wrapper">', page)
+        for name in ("origo.js", "origo.css", "textkarta.js", "plan.json", "planhandling.html"):
+            self.assertTrue((web / name).is_file(), name)
+        settings = json.loads((web / "index.json").read_text(encoding="utf-8"))
+        self.assertEqual(settings["source"], {"op": {"url": "/geoserver/op/wms"}})
+        self.assertEqual(settings["projectionCode"], "EPSG:3006")
+        layers = json.loads((config / "geoserver-lager.json").read_text(encoding="utf-8"))
+        self.assertTrue(layers)
+        for layer in layers:  # en stil per lager, och lagret heter som tabellen (planen ligger i en fil)
+            self.assertEqual(layer["lager"], layer["tabell"])
+            self.assertTrue((config / f"{layer['lager']}.sld").is_file(), layer["lager"])
+        themes = json.loads((web / "teman.json").read_text(encoding="utf-8"))
+        self.assertEqual(themes["ordning"], [f"op:{layer['lager']}" for layer in layers])
+        self.assertTrue((config / "konfigurera_geoserver.py").is_file())
+        readme = (folder / "LASMIG.txt").read_text(encoding="utf-8")
+        self.assertIn("GEOSERVER_ARBETSYTA=op", readme)
+        self.assertIn("GeoPackage", readme)  # planen behöver läggas i PostGIS först
+        self.assertFalse(any(path.suffix == ".sld" for path in web.rglob("*")))  # stilarna hör inte till webbsidan
+        self.assertIn("LASMIG.txt", told)
+        self.assertEqual(FakeSettings.values["rita_oversiktsplan/webbkarta_wms"], "/geoserver/op/wms")
+
+
+class FakeSettings:
+    """QgsSettings utan att röra användarens profil."""
+    values: dict = {}
+
+    def value(self, key, default=None, type=None):
+        return self.values.get(key, default)
+
+    def setValue(self, key, value):
+        self.values[key] = value
+
+
+def planhandling_toc(docx):
+    from rita_oversiktsplan.core import planhandling_html
+    return planhandling_html.content(docx)[2]
+
+
+class DialogTests(unittest.TestCase):
+    def test_the_folder_is_suggested_and_the_document_checked(self):
+        with tempfile.TemporaryDirectory() as folder:
+            docx = Path(folder) / "plan_bokmarken.docx"
+            docx.write_bytes(b"")
+            checked = []
+            dialog = WebbkartaDialog([docx], lambda d: checked.append(d) or "Allt stämmer.")
+            self.addCleanup(dialog.deleteLater)
+            self.assertEqual(checked[-1], docx)
+            self.assertEqual(dialog.folder_path(), Path(folder) / "webbkarta")
+            self.assertEqual(dialog.status.text(), "Allt stämmer.")
+            self.assertTrue(dialog.buttons.button(dialog.buttons.StandardButton.Ok).isEnabled())
+            dialog.folder.setText("")
+            self.assertFalse(dialog.buttons.button(dialog.buttons.StandardButton.Ok).isEnabled())
+
+    def test_the_packages_are_standalone_origo_and_hajk_later(self):
+        with tempfile.TemporaryDirectory() as folder:
+            docx = Path(folder) / "plan_bokmarken.docx"
+            docx.write_bytes(b"")
+            dialog = WebbkartaDialog([docx], lambda d: "")
+            self.addCleanup(dialog.deleteLater)
+            ok = dialog.buttons.button(dialog.buttons.StandardButton.Ok)
+            self.assertEqual(ok.text(), "Exportera")
+            self.assertEqual(dialog.package(), webbkarta_dialog.STANDALONE)
+            self.assertTrue(dialog.origo_fields.isHidden())
+            self.assertFalse(dialog.radios[webbkarta_dialog.HAJK].isEnabled())
+            dialog.radios[webbkarta_dialog.ORIGO].setChecked(True)
+            self.assertEqual(dialog.package(), webbkarta_dialog.ORIGO)
+            self.assertFalse(dialog.origo_fields.isHidden())
+            self.assertEqual(dialog.folder_path(), Path(folder) / "webbkarta_origo")  # följer paketet
+            self.assertEqual(dialog.wms_url(), "/geoserver/oversiktsplan/wms")
+            dialog.wms.setText("")
+            self.assertFalse(ok.isEnabled())  # Origo kräver en WMS-adress
+            dialog.wms.setText("https://karta.example/geoserver/op/wms")
+            self.assertTrue(ok.isEnabled())
+            dialog.folder.setText("C:/egen")
+            dialog.folder.textEdited.emit("C:/egen")
+            dialog.radios[webbkarta_dialog.STANDALONE].setChecked(True)
+            self.assertEqual(dialog.folder_path(), Path("C:/egen"))  # en egen mapp ändras inte
+
+    def test_the_preview_button_reports_errors_in_the_dialog(self):
+        with tempfile.TemporaryDirectory() as folder:
+            docx = Path(folder) / "plan_bokmarken.docx"
+            docx.write_bytes(b"")
+            dialog = WebbkartaDialog([docx], lambda d: "", preview=lambda d: "Kunde inte göra webbkartan: fel")
+            self.addCleanup(dialog.deleteLater)
+            self.assertTrue(dialog.preview_button.isEnabled())
+            dialog.preview_button.click()
+            self.assertEqual(dialog.preview_result.text(), "Kunde inte göra webbkartan: fel")
+            without = WebbkartaDialog([docx], lambda d: "")
+            self.addCleanup(without.deleteLater)
+            self.assertFalse(without.preview_button.isEnabled())  # utan förhandsvisning
+
+    def test_a_document_that_is_gone_cannot_be_used(self):
+        with tempfile.TemporaryDirectory() as folder:
+            dialog = WebbkartaDialog([Path(folder) / "borta.docx"], lambda d: "")
+            self.addCleanup(dialog.deleteLater)
+            self.assertIn("finns inte längre", dialog.status.text())
+            self.assertFalse(dialog.buttons.button(dialog.buttons.StandardButton.Ok).isEnabled())
+
+    def test_without_linked_documents_nothing_can_be_made(self):
+        dialog = WebbkartaDialog([], lambda d: "")
+        self.addCleanup(dialog.deleteLater)
+        self.assertIn("Skapa bokmärken", dialog.status.text())
+        self.assertFalse(dialog.buttons.button(dialog.buttons.StandardButton.Ok).isEnabled())
+
+    def test_the_note_says_to_link_the_document_first_and_its_link_opens_the_bookmark_tool(self):
+        opened = []
+        dialog = WebbkartaDialog([], lambda d: "", open_bookmarks=lambda: opened.append(True))
+        self.addCleanup(dialog.deleteLater)
+        self.assertIn("Koppla planhandlingen först", dialog.note.text())
+        self.assertIn("Skapa bokmärken i planhandling</a>", dialog.note.text())
+        dialog.note.linkActivated.emit("bokmarken")
+        self.assertEqual(opened, [True])
+        self.assertEqual(dialog.result(), dialog.DialogCode.Rejected)
+
+
+if __name__ == "__main__":
+    unittest.main()

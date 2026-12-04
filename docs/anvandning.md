@@ -19,12 +19,13 @@ Handboken går igenom arbetet steg för steg, i den ordning du normalt gör det.
 4. [Hämta underlag](handbok/hamta-underlag.md) – markanvändning från Topografi 10 och riksintressen
 5. [Kartan](handbok/kartan.md) – symbolerna, planens lager och stilar för GeoServer
 6. [Planhandlingen](handbok/planhandlingen.md) – bokmärken i Word och kopplingar till innehållet
+7. [Webbkarta](handbok/webbkarta.md) – planhandlingens text med en karta som följer läsningen
 7. [Ändring av planen](handbok/andring.md) – ett eget planärende för en del av planen
 8. [Leverera planen](handbok/leverera.md) – kontrollen, JSON-filen och leveransen till NGP
 9. [Arkivpaket](handbok/arkivpaket.md) – förbered planen för långtidsbevarande
-10. [Lagring och databaser](handbok/lagring.md) – GeoPackage, PostGIS och utcheckning
-11. [Sätta upp en databas](handbok/databas.md) – för databasansvariga: schema, rättigheter och användare
-12. [Under huven](handbok/teknik.md) – datamodellen, databasen, exporten och leveransen tekniskt
+11. [Lagring och databaser](handbok/lagring.md) – GeoPackage, PostGIS och utcheckning
+12. [Sätta upp en databas](handbok/databas.md) – för databasansvariga: schema, rättigheter och användare
+13. [Under huven](handbok/teknik.md) – datamodellen, databasen, exporten och leveransen tekniskt
 
 ## Arbetsgången i korthet
 

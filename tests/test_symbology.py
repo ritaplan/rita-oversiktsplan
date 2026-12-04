@@ -568,6 +568,10 @@ class ExportSldTests(unittest.TestCase):
         self.assertIn("endPoint", line)
         self.assertNotIn('name="placement"', line)
         self.assertTrue((folder / (MVA + ".sld")).is_file())
+        # GeoServer har ingen coalesce och vägrar ta emot en stil med den (riksintressenas etikett namn – värde)
+        for path in folder.glob("*.sld"):
+            self.assertNotIn('"coalesce"', path.read_text(encoding="utf-8"), path.name)
+        self.assertIn('"if_then_else"', (folder / "innehall_op_riksintressenop_polygon.sld").read_text(encoding="utf-8"))
 
 
 class DashPatternTests(unittest.TestCase):

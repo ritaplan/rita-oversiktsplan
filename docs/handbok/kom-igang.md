@@ -85,6 +85,7 @@ Rita Detaljplan.
 | **Planens uppgifter** (skrivplatta) | Planhändelse, beslut, underlag, etapper och standardvärden. | [Planens uppgifter](planens-uppgifter.md) |
 | **Leverans och export** (låda med pil upp) | Kontrollera, spara som JSON, leverera till NGP eller skapa arkivpaket. | [Leverera](leverera.md) |
 | **Skapa bokmärken i planhandling** (dokument med grön etikett) | Kopplar Word-texten till planens innehåll. | [Planhandlingen](planhandlingen.md) |
+| **Webbkarta** (webbläsare med text och karta) | Visar planhandlingens text bredvid en karta som följer läsningen, och exporterar den för webbservern (fristående eller Origo med GeoServer). | [Webbkarta](webbkarta.md) |
 | **Markera** / **Avmarkera alla** | Markerar planens innehåll. | [Rita och tilldela](rita-och-tilldela.md#markera) |
 | **Dölj texter** | Släcker namnen på kartan tillfälligt. | [Kartan](kartan.md) |
 | **Symbolhanteraren** (gul ruta, grön triangel, blå cirkel) | Ställer in planens färger och symboler. | [Kartan](kartan.md#symbolhanteraren) |

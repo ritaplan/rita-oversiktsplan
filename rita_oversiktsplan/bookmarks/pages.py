@@ -20,12 +20,16 @@ from .widgets import (Card, Facts, MapView, ObjectChip, ParagraphText, Pill, Typ
                       label, restyle, scrolled, tip_text)
 
 ROLE = Qt.ItemDataRole.UserRole
+GROUP_ROLE = Qt.ItemDataRole.UserRole + 1  # (tema, innehållstyp eller None): grupperna i listan över planens innehåll
+THEME_PREFIX = "tema:"  # kortet för ett helt tema eller en hel innehållstyp i mittendelen
+SEPARATOR = "\x1f"  # mellan tema och innehållstyp i kortets id
 
 
 def clear_layout(layout) -> None:
     while layout.count():
         item = layout.takeAt(0)
         if item.widget():
+            item.widget().hide()  # tas bort först när Qt hinner; dold så att den inte ligger kvar över annat
             item.widget().deleteLater()
 
 
@@ -530,8 +534,16 @@ class LinkPage(QWidget):
         self.text = ParagraphText("", lines=6)
         self.chips = QVBoxLayout()
         self.chips.setSpacing(6)
-        self.no_links = label("Inte kopplat än. Klicka på innehållet i kartan, kryssa i listan till höger eller hämta "
-                              f"det som är markerat i {session.host.name}.", "muted", wrap=True)
+        self.no_links = label("Inte kopplat än. Klicka på innehållet i kartan, kryssa i listan till höger (ett tema för "
+                              f"allt i temat) eller hämta det som är markerat i {session.host.name}.", "muted",
+                              wrap=True)
+        self.suggestion = label("", "hint", wrap=True)
+        self.btn_accept = button("Stämmer", "small", "Förslaget stämmer: kopplingarna räknas som dina. Du kan också "
+                                                     "ändra dem direkt i kartan eller listan.")
+        self.btn_accept.clicked.connect(self.accept_suggestion)
+        self.suggestion_row = QWidget()
+        self.suggestion_row.setLayout(box("h", self.suggestion, self.btn_accept, spacing=8))
+        self.suggestion_row.layout().setStretch(0, 1)
         self.btn_selected = button(f"Hämta markerat i {session.host.name}", "small",
                                    f"Kopplar avsnittet till planens innehåll som är markerat i {session.host.name}.")
         self.btn_selected.clicked.connect(self.link_selected)
@@ -554,7 +566,7 @@ class LinkPage(QWidget):
         actions.setColumnStretch(2, 1)
         paper = frame("docPage", box(
             "v", label("VALT AVSNITT", "eyebrow"), self.path, self.heading, box("h", self.chip, None), self.text, 10,
-            box("h", label("KOPPLAT TILL", "eyebrow"), None, self.btn_clear), self.chips, self.no_links, 6, actions,
+            box("h", label("KOPPLAT TILL", "eyebrow"), None, self.btn_clear), self.suggestion_row, self.chips, self.no_links, 6, actions,
             None, spacing=8, margins=(20, 20, 20, 24)))
         paper.setMaximumWidth(900)
         holder_layout = box("h", None, paper, None, margins=(6, 12, 6, 24))
@@ -583,7 +595,8 @@ class LinkPage(QWidget):
         right_splitter = QSplitter(Qt.Orientation.Vertical)
         map_box = QWidget()
         map_box.setLayout(box("v", box("h", label("KARTA", "eyebrow"), None, show_all), self.map,
-                              label("Klicka på innehåll för att koppla eller koppla loss.", "hint", wrap=True),
+                              label("Klicka på innehåll för att koppla eller koppla loss. Kryssa i ett tema eller en innehållstyp i "
+                                    "listan för att koppla allt under det.", "hint", wrap=True),
                               spacing=6))
         list_box = QWidget()
         list_box.setLayout(box("v", label("PLANENS INNEHÅLL", "eyebrow"), self.search, self.tree, spacing=6))
@@ -628,7 +641,9 @@ class LinkPage(QWidget):
         linked = session.linked_count()
         self.progress.setMaximum(max(1, len(tagged)))
         self.progress.setValue(linked)
-        self.summary.setText(f"{linked} av {len(tagged)} avsnitt är kopplade till planen.")
+        suggested = sum(1 for s in tagged if session.suggestion(s.index))
+        self.summary.setText(f"{linked} av {len(tagged)} avsnitt är kopplade till planen"
+                             + (f", {suggested} av dem är förslag (orange prick)." if suggested else "."))
         for b, (key, text) in zip(self.filter_buttons.buttons(), self.FILTERS):
             b.setText(f"{text}  {len(tagged) if key == 'alla' else len(tagged) - linked}")
         self.outline.clear()
@@ -637,11 +652,14 @@ class LinkPage(QWidget):
             count = len(session.links[section.index])
             if self.filter == "utan" and count:
                 continue
-            item = QListWidgetItem(dot_icon(c["accent"] if count else c["line"]),
+            proposed = bool(count and session.suggestion(section.index))
+            # förslag som ingen sett över har en egen färg på pricken (texten får inte plats i listan)
+            item = QListWidgetItem(dot_icon(c["warn"] if proposed else c["accent"] if count else c["line"]),
                                    ("   " * (section.level - 1)) + section.heading + (f"   · {count}" if count else ""))
             item.setData(ROLE, section.index)
             item.setToolTip(tip_text(" › ".join(section.path) + f"\n{session.types[section.index]}"
-                                     + (f"\nKopplat till {count} objekt" if count else "\nInte kopplat")))
+                                     + (f"\nKopplat till {count} objekt" if count else "\nInte kopplat")
+                                     + (f"\nFörslag: {session.suggestion(section.index)}" if proposed else "")))
             item.setSizeHint(QSize(0, 30))
             self.outline.addItem(item)
             if section.index == self.selected:
@@ -652,56 +670,85 @@ class LinkPage(QWidget):
             self.outline.addItem(empty)
 
     def _fill_tree(self) -> None:
+        """Planens innehåll i tre nivåer: tema (kategorin), innehållstyp (värdet i ÖP-katalogen) och objekt. Temat
+        och innehållstypen har kryssrutor som kopplar allt under dem."""
         self._loading = True
         self.tree.clear()
-        groups: dict[str, QTreeWidgetItem] = {}
+        groups: dict[tuple, QTreeWidgetItem] = {}
+
+        def group_item(key: tuple, text: str, parent: Optional[QTreeWidgetItem]) -> QTreeWidgetItem:
+            item = groups.get(key)
+            if item is None:
+                item = QTreeWidgetItem([text, ""])
+                item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsUserCheckable)
+                item.setData(0, GROUP_ROLE, key)
+                item.setCheckState(0, Qt.CheckState.Unchecked)
+                groups[key] = item
+                if parent is None:
+                    self.tree.addTopLevelItem(item)
+                else:
+                    parent.addChild(item)
+                item.setExpanded(parent is None)  # temana utfällda, innehållstyperna ihopfällda
+            return item
+
         for obj in self.session.plan.objects:
+            suffix = " · utan geometri" if obj.kind == ss.NONE_KIND else ""
             if obj.kind == ss.PLAN_KIND:
                 item = QTreeWidgetItem(["Hela planen", ""])
                 self.tree.addTopLevelItem(item)
             else:
-                parent = groups.get(obj.category)
-                if parent is None:
-                    parent = QTreeWidgetItem([obj.category, ""])
-                    parent.setFlags(Qt.ItemFlag.ItemIsEnabled)
-                    groups[obj.category] = parent
-                    self.tree.addTopLevelItem(parent)
-                    parent.setExpanded(True)
-                item = QTreeWidgetItem([obj.title() + (" · utan geometri" if obj.kind == ss.NONE_KIND else ""), ""])
+                parent = group_item((obj.category, None), obj.category, None)
+                # nivå 2: innehållstypen, utom när den heter som temat (Område, Plangeometri)
+                if obj.value and obj.value != obj.category:
+                    parent = group_item((obj.category, obj.value), obj.value, parent)
+                    text = (obj.name or obj.title()) + suffix
+                else:
+                    text = obj.title() + suffix
+                item = QTreeWidgetItem([text, ""])
                 parent.addChild(item)
             item.setIcon(0, dot_icon(theme.C["accent"] if obj.kind == ss.PLAN_KIND else obj.color, square=True))
             item.setData(0, ROLE, obj.identity)
             item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsUserCheckable)
             item.setCheckState(0, Qt.CheckState.Unchecked)
-        for parent in groups.values():
-            parent.setText(1, "")
+        for (category, value), item in groups.items():
+            if value is not None:
+                members = self.session.plan.group_objects(category, value)
+                item.setIcon(0, dot_icon(members[0].color, square=True))
         self._loading = False
         self._filter_tree(self.search.text())
 
-    def _object_items(self) -> list[QTreeWidgetItem]:
-        items = []
+    def _all_items(self) -> list[QTreeWidgetItem]:
+        items: list[QTreeWidgetItem] = []
+
+        def walk(item: QTreeWidgetItem) -> None:
+            items.append(item)
+            for m in range(item.childCount()):
+                walk(item.child(m))
         for n in range(self.tree.topLevelItemCount()):
-            top = self.tree.topLevelItem(n)
-            if top.data(0, ROLE):
-                items.append(top)
-            items += [top.child(m) for m in range(top.childCount())]
+            walk(self.tree.topLevelItem(n))
         return items
 
+    def _object_items(self) -> list[QTreeWidgetItem]:
+        return [item for item in self._all_items() if item.data(0, ROLE)]
+
+    def _group_items(self) -> list[QTreeWidgetItem]:
+        return [item for item in self._all_items() if item.data(0, GROUP_ROLE)]
+
     def _filter_tree(self, text: str) -> None:
+        """Ett objekt syns om det, eller något ovanför det, innehåller söktexten; en grupp om något under den syns."""
         text = text.strip().casefold()
+
+        def show(item: QTreeWidgetItem, parent_hit: bool) -> bool:
+            hit = parent_hit or not text or text in item.text(0).casefold()
+            if item.childCount():
+                visible = [show(item.child(m), hit) for m in range(item.childCount())]
+                hidden = not any(visible)
+            else:
+                hidden = not hit
+            item.setHidden(hidden)
+            return not hidden
         for n in range(self.tree.topLevelItemCount()):
-            top = self.tree.topLevelItem(n)
-            if top.data(0, ROLE):
-                top.setHidden(bool(text) and text not in top.text(0).casefold())
-                continue
-            group_hit = text in top.text(0).casefold()
-            visible = 0
-            for m in range(top.childCount()):
-                child = top.child(m)
-                hidden = bool(text) and not group_hit and text not in child.text(0).casefold()
-                child.setHidden(hidden)
-                visible += not hidden
-            top.setHidden(visible == 0)
+            show(self.tree.topLevelItem(n), False)
 
     def _update_tree(self) -> None:
         session = self.session
@@ -714,6 +761,17 @@ class LinkPage(QWidget):
             item.setText(1, str(len(sections)) if sections else "")
             item.setToolTip(0, tip_text("\n".join(session.sections[i].heading for i in sections)
                                         or "Inte kopplat till något avsnitt"))
+            item.setDisabled(self.selected is None)
+        for item in self._group_items():
+            category, value = item.data(0, GROUP_ROLE)
+            members = session.plan.group_objects(category, value)
+            count = sum(1 for o in members if o.identity in linked)
+            total = len(members)
+            item.setCheckState(0, Qt.CheckState.Unchecked if not count else Qt.CheckState.Checked if count == total
+                               else Qt.CheckState.PartiallyChecked)
+            what = f"allt med innehållstypen {value}" if value else "hela temat"
+            item.setToolTip(0, tip_text(f"Kryssa i för att koppla avsnittet till {what} ({total} objekt)."
+                                        + (f" Avsnittet är kopplat till {count} av dem." if count else "")))
             item.setDisabled(self.selected is None)
         self._loading = False
 
@@ -748,6 +806,10 @@ class LinkPage(QWidget):
         has = index is not None
         for b in (self.btn_selected, self.btn_plan, self.btn_new, self.btn_show, self.btn_clear):
             b.setEnabled(has)
+        reason = session.suggestion(index) if has else None
+        self.suggestion.setText(f"Förslag: {reason} Stämmer det inte, ändra i kartan eller listan, eller ta bort "
+                                "kopplingarna." if reason else "")
+        self.suggestion_row.setVisible(bool(reason))
         if not has:
             self.path.setText("")
             self.heading.setText("Inga avsnitt att koppla")
@@ -764,11 +826,28 @@ class LinkPage(QWidget):
         self.chip.set(session.types[index])
         self.text.set_text(section.text or "Ingen text under rubriken.")
         linked = session.links[index]
-        objects = [session.plan.object(i) or ss.PlanObject(i, "Saknas i planen", i[:8] + "…") for i in linked]
+        # ett helt tema, eller allt med en innehållstyp, (minst två objekt) visas som ett kort i stället för ett per objekt
+        covered: set[str] = set()
+        for category, value in session.whole_groups(index):
+            members = session.plan.group_objects(category, value)
+            if len(members) < 2 or members[0].identity in covered:
+                continue
+            covered.update(o.identity for o in members)
+            text = (f"{category}: alla {value} ({len(members)} objekt)" if value
+                    else f"Hela temat {category} ({len(members)} objekt)")
+            key = THEME_PREFIX + category + (SEPARATOR + value if value else "")
+            chip = ObjectChip(ss.PlanObject(key, category, value or "", color=members[0].color, kind=members[0].kind),
+                              text)
+            chip.removed.connect(self._remove)
+            chip.clicked.connect(self._zoom_chip)
+            self.chips.addWidget(chip)
+        in_themes = covered
+        objects = [session.plan.object(i) or ss.PlanObject(i, "Saknas i planen", i[:8] + "…")
+                   for i in linked if i not in in_themes]
         for obj in sorted(objects, key=lambda o: (o.kind != ss.PLAN_KIND, o.long_title())):
             chip = ObjectChip(obj)
             chip.removed.connect(self._remove)
-            chip.clicked.connect(lambda identity: self.map.zoom_to({identity}))
+            chip.clicked.connect(self._zoom_chip)
             self.chips.addWidget(chip)
         self.no_links.setVisible(not linked)
         self.btn_clear.setVisible(bool(linked))
@@ -797,6 +876,10 @@ class LinkPage(QWidget):
     def _tree_changed(self, item: QTreeWidgetItem, column: int) -> None:
         if self._loading or column != 0 or self.selected is None:
             return
+        group = item.data(0, GROUP_ROLE)
+        if group:
+            self.set_group(group[0], group[1], item.checkState(0) == Qt.CheckState.Checked)
+            return
         identity = item.data(0, ROLE)
         if not identity:
             return
@@ -806,15 +889,58 @@ class LinkPage(QWidget):
             self.session.unlink(self.selected, identity)
         self._after_change()
 
+    def set_group(self, category: str, value: Optional[str], linked: bool) -> None:
+        """Kopplar avsnittet till hela temat (``value`` None) eller allt med en innehållstyp i temat, eller tar bort
+        kopplingarna till det."""
+        if self.selected is None:
+            return
+        what = f"{category}: {value}" if value else f"hela temat {category}"
+        if linked:
+            self.session.link_group(self.selected, category, value)
+            count = len(self.session.plan.group_objects(category, value))
+            self._after_change(f"Kopplat till {what} ({count} objekt).")
+        else:
+            removed = self.session.unlink_group(self.selected, category, value)
+            self._after_change(f"Kopplingarna till {what} är borttagna ({removed} objekt).")
+
+    def set_category(self, category: str, linked: bool) -> None:
+        self.set_group(category, None, linked)
+
+    @staticmethod
+    def _chip_group(identity: str) -> Optional[tuple[str, Optional[str]]]:
+        """Temat och innehållstypen för ett gruppkort (``tema:…``), annars None."""
+        if not identity.startswith(THEME_PREFIX):
+            return None
+        category, _, value = identity[len(THEME_PREFIX):].partition(SEPARATOR)
+        return category, value or None
+
+    def _zoom_group(self, category: str, value: Optional[str]) -> None:
+        self.map.zoom_to({o.identity for o in self.session.plan.group_objects(category, value)})
+
     def _zoom_item(self, item: QTreeWidgetItem) -> None:
         identity = item.data(0, ROLE)
+        group = item.data(0, GROUP_ROLE)
         if identity:
             self.map.zoom_to({identity})
+        elif group:
+            self._zoom_group(*group)
 
     def _remove(self, identity: str) -> None:
-        if self.selected is not None:
-            self.session.unlink(self.selected, identity)
-            self._after_change("Kopplingen är borttagen.")
+        if self.selected is None:
+            return
+        group = self._chip_group(identity)
+        if group:
+            self.set_group(group[0], group[1], False)
+            return
+        self.session.unlink(self.selected, identity)
+        self._after_change("Kopplingen är borttagen.")
+
+    def _zoom_chip(self, identity: str) -> None:
+        group = self._chip_group(identity)
+        if group:
+            self._zoom_group(*group)
+        else:
+            self.map.zoom_to({identity})
 
     def link_selected(self) -> int:
         if self.selected is None:
@@ -858,6 +984,11 @@ class LinkPage(QWidget):
         self.toast(f"{count} objekt är markerade i {self.session.host.name}." if count else
                    f"Inget av avsnittets innehåll finns i {self.session.host.name}s karta (hela planen och innehåll "
                    "utan geometri syns inte där).")
+
+    def accept_suggestion(self) -> None:
+        if self.selected is not None:
+            self.session.accept_suggestion(self.selected)
+            self._after_change("Kopplingarna är godkända.")
 
     def clear_links(self) -> None:
         if self.selected is not None:
@@ -990,7 +1121,7 @@ class SavePage(QWidget):
     def _action_for(self, finding: ss.Finding):
         if finding.section is not None:
             index = finding.section
-            step = 2 if self.session.status(index) in ss.NEEDS_LOOK else 3
+            step = 3 if self.session.suggestion(index) or self.session.status(index) not in ss.NEEDS_LOOK else 2
             return lambda: self.open_section.emit(step, index)
         if finding.identity is not None:
             identity = finding.identity

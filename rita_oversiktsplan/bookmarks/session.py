@@ -11,6 +11,7 @@ from typing import Callable, Optional
 
 from ..core import planhandling as ph
 from ..core import planhandling_html as ph_html
+from . import suggest
 
 # avsnittens status i steget Avsnitt
 FORSLAG, ANDRAD, GRANSKAD, HOPPAS = "forslag", "andrad", "granskad", "hoppas"
@@ -68,6 +69,14 @@ class PlanData:
 
     def plan_object(self) -> Optional[PlanObject]:
         return next((o for o in self.objects if o.kind == PLAN_KIND), None)
+
+    def category_objects(self, category: str) -> list[PlanObject]:
+        """Allt innehåll i ett tema (en kategori, t.ex. "Mark- och vattenanvändning")."""
+        return [o for o in self.objects if o.kind != PLAN_KIND and o.category == category]
+
+    def group_objects(self, category: str, value: Optional[str] = None) -> list[PlanObject]:
+        """Allt innehåll i temat, eller bara det med innehållstypen ``value`` (t.ex. "Vatten")."""
+        return [o for o in self.category_objects(category) if value is None or o.value == value]
 
 
 @dataclass
@@ -154,6 +163,7 @@ class Session:
         self.changed_type: set[int] = set()
         self.skipped: set[int] = set()
         self.links: dict[int, set[str]] = {}
+        self.suggested: dict[int, str] = {}  # avsnitt vars kopplingar är programmets förslag → varför
         self.saved_from: set[int] = set()  # avsnitt vars typ och kopplingar lästes ur planen
         self.dirty = False
         self.saved_to: Optional[Path] = None
@@ -211,6 +221,10 @@ class Session:
                 self.links[section.index] = set()
                 if not section.bookmark and not section.text:
                     self.skipped.add(section.index)  # bara en rubrik: inget att koppla
+        self.suggested = {}
+        for index, found in suggest.suggest(document.sections, self.plan.objects, self.links, self.skipped).items():
+            self.links[index] = set(found.identities)
+            self.suggested[index] = found.reason
         self.dirty = False
         self.saved_to = None
         self.other_document = None
@@ -283,9 +297,19 @@ class Session:
         self.dirty = True
 
     # -- kopplingar -----------------------------------------------------------------------------------------------------
+    def suggestion(self, index: int) -> Optional[str]:
+        """Varför avsnittets kopplingar föreslogs, om de är programmets förslag som ingen har ändrat eller godkänt."""
+        return self.suggested.get(index)
+
+    def accept_suggestion(self, index: int) -> None:
+        """Förslaget stämmer: kopplingarna räknas som dina."""
+        if self.suggested.pop(index, None) is not None:
+            self.dirty = True
+
     def link(self, index: int, identities) -> int:
         """Kopplar avsnittet till objekten. Returnerar antalet nya kopplingar. Ett avsnitt markerat Inget bokmärke
-        får bokmärke nu."""
+        får bokmärke nu. Ett förslag blir ditt när du ändrar det."""
+        self.suggested.pop(index, None)
         before = len(self.links[index])
         self.links[index].update(identities)
         added = len(self.links[index]) - before
@@ -295,9 +319,40 @@ class Session:
         return added
 
     def unlink(self, index: int, identity: str) -> None:
+        self.suggested.pop(index, None)
         if identity in self.links[index]:
             self.links[index].discard(identity)
             self.dirty = True
+
+    def link_group(self, index: int, category: str, value: Optional[str] = None) -> int:
+        """Kopplar avsnittet till hela temat, eller allt med en innehållstyp i det. Returnerar antalet nya kopplingar.
+        Innehåll som läggs till senare blir inte kopplat av sig självt."""
+        return self.link(index, [o.identity for o in self.plan.group_objects(category, value)])
+
+    def unlink_group(self, index: int, category: str, value: Optional[str] = None) -> int:
+        """Tar bort avsnittets kopplingar till temat eller innehållstypen. Returnerar antalet borttagna."""
+        removed = [o.identity for o in self.plan.group_objects(category, value) if o.identity in self.links[index]]
+        for identity in removed:
+            self.unlink(index, identity)
+        return len(removed)
+
+    def link_category(self, index: int, category: str) -> int:
+        return self.link_group(index, category)
+
+    def unlink_category(self, index: int, category: str) -> int:
+        return self.unlink_group(index, category)
+
+    def whole_groups(self, index: int) -> list[tuple[str, Optional[str]]]:
+        """Temana och innehållstyperna som avsnittet är kopplat till i sin helhet: först hela teman (värde None),
+        sedan innehållstyper."""
+        linked = self.links.get(index, set())
+        groups = dict.fromkeys([(o.category, None) for o in self.plan.objects if o.kind != PLAN_KIND]
+                               + [(o.category, o.value) for o in self.plan.objects if o.kind != PLAN_KIND and o.value])
+        return [g for g in groups if all(o.identity in linked for o in self.plan.group_objects(*g))]
+
+    def whole_categories(self, index: int) -> list[str]:
+        """Temana som avsnittet är kopplat till i sin helhet (allt innehåll i kategorin)."""
+        return [category for category, value in self.whole_groups(index) if value is None]
 
     def toggle(self, index: int, identity: str) -> bool:
         """Kopplar eller kopplar loss ett objekt. Returnerar True om det blev kopplat."""
@@ -308,6 +363,7 @@ class Session:
         return True
 
     def clear_links(self, index: int) -> None:
+        self.suggested.pop(index, None)
         if self.links[index]:
             self.links[index] = set()
             self.dirty = True
@@ -337,6 +393,11 @@ class Session:
         if review:
             found.append(Finding(VARNING, f"{len(review)} avsnitt har en föreslagen avsnittstyp som inte är granskad.",
                                  review[0].heading, section=review[0].index))
+        unseen = [s for s in tagged if s.index in self.suggested]
+        if unseen:
+            found.append(Finding(VARNING, f"{len(unseen)} avsnitt har föreslagna kopplingar som du inte har sett över. "
+                                          "De sparas som de är om du inte ändrar dem.",
+                                 unseen[0].heading, section=unseen[0].index))
         land_use = [o for o in self.plan.objects if o.required_text and o.identity not in linked]
         if land_use:
             found.append(Finding(VARNING, f"{len(land_use)} objekt med mark- och vattenanvändning är inte kopplade till "

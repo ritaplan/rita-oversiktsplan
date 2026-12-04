@@ -1,6 +1,7 @@
 __pycache__/
 *.pyc
 *.gpkg
+!exempel/*.gpkg
 *.gpkg-wal
 *.gpkg-shm
 *.qgz~

@@ -47,7 +47,11 @@ För att symbolen ska fungera i webbkartor kontrolleras filen när den läses in
 I **Spara stilar för GeoServer (SLD)…** blir varje symbol en egen fil, `rita_<kontrollsumma>.svg`, bredvid stilfilerna,
 och SLD-filen pekar på den (`ExternalGraphic`). Efter den står gruppens enkla punktform som reserv för klienter som inte
 kan visa SVG. Färgade symboler får en fil per färg, så att det inte beror på SVG-parametrar som inte alla klienter
-förstår. Filerna ska ligga i samma mapp som stilfilerna i GeoServer. **Inte provat i en riktig GeoServer.**
+förstår. Filerna ska ligga i samma mapp som stilfilerna i GeoServer. Egna SVG-symboler är inte provade i en riktig
+GeoServer; övriga stilar är provade i GeoServer 3.0.2 (december 2026).
+
+Stilfilerna är SLD 1.1. Ladda upp dem i GeoServer som SLD 1.1 (i webbgränssnittet väljer GeoServer själv; via REST
+med `Content-Type: application/vnd.ogc.se+xml`). Skickas de som SLD 1.0 ritar GeoServer sin grå standardstil.
 
 Ändringar som görs direkt under lagrets egenskaper i QGIS sparas bara i projektfilen och skrivs över när planen läggs
 till på nytt eller när du sparar i Symbolhanteraren.

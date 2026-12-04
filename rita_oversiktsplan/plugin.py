@@ -12,17 +12,20 @@ from pathlib import Path
 from typing import Optional
 
 import json
+import tempfile
 
 from qgis.core import (Qgis, QgsApplication, QgsCoordinateTransform, QgsCsException, QgsPointXY, QgsProject,
-                       QgsProviderRegistry, QgsRectangle, QgsTask, QgsVectorLayer)
-from qgis.PyQt.QtCore import Qt, QTimer
-from qgis.PyQt.QtGui import QCursor, QIcon
+                       QgsProviderRegistry, QgsRectangle, QgsSettings, QgsTask, QgsVectorLayer)
+from qgis.PyQt.QtCore import Qt, QTimer, QUrl
+from qgis.PyQt.QtGui import QCursor, QDesktopServices, QIcon
 from qgis.PyQt.QtWidgets import QAction, QApplication, QFileDialog, QMenu, QMessageBox
 from qgis.PyQt import sip
 
 from .core import (archive, checkout, content, editing, export_lm, geopackage, importer, model, relations, settings,
                    kommunyta, riksintressen, sld, storage, styles, symbol_settings, underlag, utbyggnad)
+from .core import documents, origo, webbkarta
 from .core import ngp_client as ngp
+from .core.preview_server import PreviewServer
 from .core.project import (PlanError, active_plan_group, draft_layers, find_plan_group, is_read_only, layer_in_group,
                            load_plan, plan_groups, plan_storage)
 from .gui.about_dialog import AboutDialog
@@ -45,6 +48,7 @@ from .gui.database_manager_dialog import DatabaseManagerDialog
 from .gui.select_tool import SelectTool
 from .gui.settings_dialog import SettingsDialog
 from .gui.symbol_dialog import SymbolDialog
+from .gui.webbkarta_dialog import ORIGO, WebbkartaDialog
 from .gui.toolbar import PlanToolBar, icon
 
 MENU = "&Rita Översiktsplan"
@@ -71,6 +75,8 @@ class OpenResult:
         return self.outcome is not Outcome.ERROR
 TITLE = "Rita Översiktsplan"
 BRAND_ICON = Path(__file__).parent / "icon.svg"
+WEBBKARTA_WMS = "rita_oversiktsplan/webbkarta_wms"  # förra Origo-exportens WMS-adress och arbetsyta
+WEBBKARTA_WORKSPACE = "rita_oversiktsplan/webbkarta_arbetsyta"
 NO_PLAN = "Ingen översiktsplan är öppen. Skapa en med Ny översiktsplan eller öppna en befintlig."
 
 
@@ -84,6 +90,7 @@ class OversiktsplanPlugin:
         self.copy_assignment: Optional[content.Assignment] = None
         self.relate_source: Optional[content.Candidate] = None  # Berör annat innehåll: innehållet man utgår från
         self.document_window = None  # programmet Skapa bokmärken i planhandling, om det är öppet
+        self.preview = PreviewServer()  # förhandsvisningen av webbkartan (bara på den egna datorn)
         self._tasks: list = []  # leveranser till NGP som pågår i bakgrunden
         self._commit_slots: dict[str, partial] = {}  # lager-id -> åtgärd vid sparande, för checkpointen
         self._checkpoint_paths: set[str] = set()  # GeoPackage-filer som väntar på checkpoint
@@ -123,6 +130,7 @@ class OversiktsplanPlugin:
         self._add_action("Symbolhanteraren…", self.open_symbols, icon("symbols.svg"))
         self._add_action("Spara stilar för GeoServer (SLD)…", self.export_sld)
         self._add_action("Skapa bokmärken i planhandling…", self.open_document, icon("planhandling.svg"))
+        self._add_action("Webbkarta…", self.open_webbkarta)
         self._add_action("Spara alla redigeringar", self.save_all, icon("save.svg"))
         self.iface.addPluginToMenu(MENU, self._separator())
         toggle = self.toolbar.toggleViewAction()  # visa eller dölj verktygsfältet, som i QGIS lista över verktygsfält
@@ -133,6 +141,7 @@ class OversiktsplanPlugin:
         self._brand_menu()
 
     def unload(self):
+        self.preview.stop()
         project = QgsProject.instance()
         for signal, slot in ((project.readProject, self.project_read), (project.layersAdded, self._watch_layers),
                              (project.layersRemoved, self._refresh_later)):
@@ -462,6 +471,61 @@ class OversiktsplanPlugin:
         group.setName(f"Översiktsplan – {dialog.plan_info().titel or plan_storage(group).name}")
         self._info("Sparade planens uppgifter." + (f" {changed} objekt fick planens planhändelse." if changed else ""))
 
+    def open_webbkarta(self) -> Optional[Path]:
+        """Webbkarta: planhandlingens text bredvid en karta som följer läsningen (se core.webbkarta). Dialogen
+        förhandsvisar i webbläsaren och exporterar ett paket för webbservern: fristående eller Origo med GeoServer
+        (core.origo). Returnerar exportens index.html."""
+        group = self._group()
+        if group is None:
+            return None
+        try:
+            linked = documents.linked_documents(group)
+        except ValueError as exc:
+            self._warn(str(exc))
+            return None
+        stored = QgsSettings()
+        dialog = WebbkartaDialog(linked, lambda doc: webbkarta.check_document(group, doc).summary(),
+                                 self.iface.mainWindow(), open_bookmarks=self.open_document,
+                                 preview=partial(self.preview_webbkarta, group),
+                                 wms=stored.value(WEBBKARTA_WMS, "", type=str),
+                                 workspace=stored.value(WEBBKARTA_WORKSPACE, "", type=str))
+        if not dialog.exec():
+            return None
+        package, folder = dialog.package(), dialog.folder_path()
+        try:
+            if package == ORIGO:
+                stored.setValue(WEBBKARTA_WMS, dialog.wms_url())
+                stored.setValue(WEBBKARTA_WORKSPACE, dialog.workspace_name())
+                index = origo.export(group, dialog.document_path(), folder, dialog.wms_url(), dialog.workspace_name())
+            else:
+                index = webbkarta.export(group, dialog.document_path(), folder)
+        except (OSError, ValueError) as exc:
+            self._warn(f"Kunde inte exportera webbkartan: {exc}")
+            return None
+        if package == ORIGO:
+            # Origo-sidan behöver Origos egna filer och GeoServer, så den kan inte visas här: visa mappen i stället.
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
+            self._info(f"Origo-paketet är sparat i {folder}. Lägg mappen webb på webbservern och ställ in GeoServer "
+                       f"med skriptet i mappen geoserver; stegen står i {origo.README}.")
+        else:
+            # Genom den lilla webbservern på den här datorn, så att bakgrundskartan syns (inte från disken).
+            QDesktopServices.openUrl(QUrl(self.preview.start(index.parent)))
+            self._info(f"Webbkartan är sparad i {folder} och visas i webbläsaren. Lägg mappen på en webbserver "
+                       f"för att visa den för andra.")
+        return index
+
+    def preview_webbkarta(self, group, document: Path) -> Optional[str]:
+        """Förhandsvisningen: en fristående webbkarta i en tillfällig mapp, visad i webbläsaren genom en liten
+        webbserver på den här datorn. Ger ett felmeddelande eller None."""
+        folder = Path(tempfile.gettempdir()) / "rita_oversiktsplan_webbkarta"
+        try:
+            index = webbkarta.export(group, document, folder)
+        except (OSError, ValueError) as exc:
+            return f"Kunde inte göra webbkartan: {exc}"
+        url = self.preview.start(index.parent)
+        QDesktopServices.openUrl(QUrl(url))
+        return None
+
     def open_symbols(self) -> Optional[SymbolDialog]:
         """Symbolhanteraren: planens egna symboler, med pluginets som förval. Sparas i planen och ritas om direkt."""
         group = self._group()
@@ -736,39 +800,20 @@ class OversiktsplanPlugin:
     def export_sld(self, group=None) -> Optional[list[Path]]:
         """Sparar en stilfil (SLD) per innehållslager, anpassad för GeoServer: pilspetsarna i utvecklingsinriktningens
         linjeändar görs om till GeoServers form (se ``core.sld``). Filen heter som tabellen."""
-        from qgis.core import QgsSldExportContext
         group = group or self._group()
         if group is None:
             return None
         chosen = self._ask_folder("Välj mapp för stilfilerna (SLD)")
         if not chosen:
             return None
-        written = []
-        images: dict[str, bytes] = {}  # egna punktsymboler (SVG), sparas bredvid stilfilerna
-        for layer_def in model.CONTENT_LAYERS:
-            layer = layer_in_group(group, layer_def.name)
-            if layer is None:
-                continue
-            context = QgsSldExportContext()
-            text = sld.for_geoserver(layer.exportSldStyleV3(context).toString(), files=images)
-            target = Path(chosen) / f"{layer_def.name}.sld"
-            try:
-                target.write_text(text, encoding="utf-8")
-            except OSError as exc:
-                self._warn(f"Kunde inte spara {target.name}: {exc}")
-                return None
-            written.append(target)
-        for name, data in sorted(images.items()):
-            target = Path(chosen) / name
-            try:
-                target.write_bytes(data)
-            except OSError as exc:
-                self._warn(f"Kunde inte spara {target.name}: {exc}")
-                return None
-            written.append(target)
-        symbols = (f" De {len(images)} SVG-filerna (rita_….svg) är planens egna punktsymboler och ska ligga i samma "
-                   "mapp som stilfilerna i GeoServer." if images else "")
-        self._info(f"Sparade {len(written) - len(images)} stilfiler (SLD) för GeoServer i {chosen}. Lagrens namn i "
+        try:
+            written, count = origo.write_styles(group, Path(chosen))
+        except OSError as exc:
+            self._warn(f"Kunde inte spara stilfilerna: {exc}")
+            return None
+        symbols = (f" De {count} SVG-filerna (rita_….svg) är planens egna punktsymboler och ska ligga i samma "
+                   "mapp som stilfilerna i GeoServer." if count else "")
+        self._info(f"Sparade {len(written) - count} stilfiler (SLD) för GeoServer i {chosen}. Lagrens namn i "
                    f"GeoServer ska vara tabellernas namn, och geometrikolumnen heter geom.{symbols}")
         return written
 

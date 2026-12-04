@@ -1,6 +1,6 @@
 """Verktygsfältet Rita Översiktsplan, i samma ordning som i Rita Detaljplan: ny och öppna plan, checka ut eller in
 (planer i en databas); pennan (börja och avsluta redigeringen), planens uppgifter, export och Skapa bokmärken i
-planhandling; markera och avmarkera, dölj texter och symbolhanteraren; rita yta, linje och punkt och importera
+planhandling och webbkartan; markera och avmarkera, dölj texter och symbolhanteraren; rita yta, linje och punkt och importera
 geometri; tilldela och kopiera innehåll."""
 from __future__ import annotations
 
@@ -27,6 +27,8 @@ INFO_TIP = "Planens uppgifter: planen, planhändelse, beslut och standardvärden
 EXPORT_TIP = ("Leverans och export: kontrollera planen mot Lantmäteriets format för översiktsplan, spara den som "
               "JSON-fil, leverera den till Nationella geodataplattformen (kräver producentbehörighet) eller samla den i "
               "ett arkivpaket")
+WEBBKARTA_TIP = ("Webbkarta: planhandlingens text bredvid en karta som följer läsningen. Förhandsvisa "
+                 "i webbläsaren, eller exportera ett paket för webbservern (fristående eller Origo med GeoServer).")
 DOCUMENT_TIP = ("Skapa bokmärken i planhandling: öppnar programmet som ger planhandlingens textavsnitt (Word) "
                 "bokmärken i en kopia av dokumentet och kopplar dem till planens innehåll")
 SELECT_TIP = ("Markera: klicka eller dra en rektangel för att markera planens innehåll (välj objekt om flera ligger på "
@@ -84,6 +86,8 @@ class PlanToolBar(QToolBar):
         self.act_export = self._action("export.svg", "Leverans och export", h.export_plan, EXPORT_TIP)
         self.act_document = self._action("planhandling.svg", "Skapa bokmärken i planhandling", h.open_document,
                                          DOCUMENT_TIP)
+        self.act_webbkarta = self._action("webbkarta.svg", "Webbkarta", h.open_webbkarta,
+                                          WEBBKARTA_TIP)
         self.addSeparator()
         self.act_select = self._toggle("select.svg", "Markera", h.set_selecting, SELECT_TIP)
         self.act_deselect = self._action("deselect.svg", "Avmarkera alla", h.deselect_all, DESELECT_TIP)
@@ -111,7 +115,7 @@ class PlanToolBar(QToolBar):
         self.set_checkout_state(checkout_state if has_plan else "none")
         self.act_start.setEnabled(has_plan and not editing)
         self.act_stop.setEnabled(has_plan and editing)
-        for action in (self.act_info, self.act_export, self.act_document, self.act_select, self.act_deselect,
+        for action in (self.act_info, self.act_export, self.act_document, self.act_webbkarta, self.act_select, self.act_deselect,
                        self.act_hide_labels, self.act_symbols, self.act_riksintressen, self.act_topografi):
             action.setEnabled(has_plan)
         for action in (*self.act_draw.values(), self.act_import, self.act_assign, self.act_copy, self.act_relate):

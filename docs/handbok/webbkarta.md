@@ -1,0 +1,210 @@
+# Webbkarta
+
+> **Första prov.** Webbkartan är en första version för att pröva idén. Den kan ändras helt innan den blir en del
+> av Origo eller Hajk.
+
+I en översiktsplan är texten det viktiga och kartan ett stöd. Webbkartan visar därför **planhandlingens text**,
+tagen direkt ur Word-dokumentet, och bredvid den en karta som följer med när man läser:
+
+- **Texten som ett dokument.** Texten visas som vita ark med **samma sidindelning som i Word** och sidnummer längst
+  ner på varje sida, i dokumentets egna **typsnitt** (till exempel Calibri i brödtexten och Aptos Display i
+  rubrikerna). Rubrikernas storlek och färg, radavståndet och avståndet mellan stycken följer Words formatmallar,
+  räknat i förhållande till brödtexten, så att texten fortfarande går att förstora. Dokumentets titel står på första
+  sidan. Rubriker, listor, tabeller, länkar och centrerade stycken
+  följer med. Texten bryts om efter fönstrets bredd, så den går att läsa utan att förstora. Ingen PDF behövs.
+  Dokumentets innehållsförteckning visas inte, eftersom innehållsförteckningen står bredvid texten, men dess sidor
+  räknas: sidnumren är desamma som i Word.
+  Sidorna har vit yta upptill och nedtill, som ett papper, och mushjulet rullar texten mjukt.
+- **Bilderna** tar lika stor del av textens bredd som i Word: en bild som fyller halva textbredden i Word fyller
+  halva bredden på webben. De följer med när fönstret eller textstorleken ändras.
+- **Temakartor.** Kartan visar ett tema i taget, ett per kategori i ÖP-katalogen som planen har innehåll i, till
+  exempel *Utvecklingsinriktning* eller *Mark- och vattenanvändning*. Allt annat är dolt; planens gräns syns alltid.
+  Temat följer texten:
+  - ett avsnitt som är kopplat till objekt visar den kategori som har flest av objekten;
+  - annars gäller kapitlet: rubriken ovanför som heter som en kategori (skriv alltså kapitelrubrikerna som
+    kategorierna, till exempel *Klimatrelaterade risker*);
+  - annars gäller avsnittet hela planen, och kartan visar bara planens gräns (överst i kartan står *Planområdet*).
+
+  Själva kapitelrubriken, till exempel *Mark- och vattenanvändning* eller *Riksintressen*, visar hela temat i hela
+  planen. Det gör också ett avsnitt som är kopplat till ett helt tema (temat ikryssat i *Skapa bokmärken i
+  planhandling*), vad rubriken än heter: kartan visar temat utan att markera allt i det.
+
+  Temats namn står överst i kartan.
+- **Medan man bläddrar** i texten zoomar kartan till det innehåll som hör till avsnittet man läser och markerar det.
+  Övrigt innehåll i temat syns som vanligt. Överst i kartan står vilket avsnitt kartan visar, och avsnittet har en
+  röd linje i marginalen.
+- **Innehållsförteckningen** hoppar till ett avsnitt. Huvudrubrikerna är fetmarkerade
+  och underrubrikerna indragna, som i Word. En liten röd prick betyder att avsnittet har innehåll i kartan. Pilen
+  framför ett kapitel fäller ihop eller ut det, och kapitlet du läser har röd rubrik. Den röda linjen under
+  *Innehåll* visar hur långt du har läst, och verktygsraden ovanför texten visar *Sida N av M*.
+- **Klickar man i texten** visar kartan avsnittet som man klickade i, utan att texten flyttas. Det gäller tills man
+  bläddrar igen. Rubrikerna visar en hand och stryks under när musen är över dem.
+- **Namnen på planens objekt** (till exempel *Norrby* eller *Ågrönstråket*) har en tunn prickad linje under sig i de
+  avsnitt som är kopplade till objektet (i avsnittet man läser är linjen röd). Klickar man på ett namn zoomar kartan
+  till objektet, i avsnittets tema. Ett namn som bara nämns i förbigående, till exempel en ort i kapitlet om
+  riksintressen, är vanlig text: det är bokmärket (hela avsnittet) som säger vad texten handlar om, inte enstaka
+  ord. Planens eget namn är aldrig en länk, eftersom det står överallt.
+- **Klickar man i kartan** visas vad objektet är och länkar till de avsnitt som handlar om det. Planens gräns och
+  innehåll som täcker nästan hela planen går inte att välja, eftersom ett klick var som helst annars skulle träffa dem.
+- **Namnen** står som etiketter i kartan: utvecklingsinriktningens och det som avsnittet handlar om alltid, en yta när
+  namnet ryms i den, linjer och punkter när du har zoomat in. Etiketter som skulle krocka med andra visas inte.
+- **Textens storlek** ändras med **+** och **−** uppe till höger i texten. Överst i samma reglage står sidan du
+  läser, som ett bråk (6 över 42 betyder sida 6 av 42). Knapparna och sidnumret syns medan du rullar i texten och tonas sedan bort; för musen
+  till övre högra hörnet av texten för att få fram dem.
+- **Avdelaren** mellan texten och kartan går att dra åt sidan (eller flytta med piltangenterna). Dubbelklick ger
+  tillbaka utgångsläget. Webbläsaren minns bredden, textstorleken och om teckenförklaringen är ihopfälld till nästa
+  besök.
+- **Teckenförklaringen** är ihopfälld från början, så att den inte täcker kartan. Den visar temat som syns och
+  fälls ut och ihop med pilen. Knappen **Hela planen** nere till höger i
+  kartan zoomar ut till hela planområdet.
+- Symbolerna är planens egna, desamma som i QGIS (även de du ändrat i Symbolhanteraren).
+- På en smal skärm (mobil) ligger kartan överst och texten under, innehållsförteckningen bakom fliken *Innehåll* vid textens
+  vänsterkant; ett tryck på pilen drar fram den över texten. Teckenförklaringen och *Hela planen* är runda symbolknappar
+  (en lista och fyra pilar) för att ta mindre plats; *Hela planen* står under zoomknapparna. Listen mellan kartan
+  och texten är avdelaren där: dra den upp eller ned för att ge kartan eller texten mer plats (dubbelklick ger
+  tillbaka utgångsläget, och webbläsaren minns höjden). Kartan blir aldrig lägre än att alla dess verktyg får plats;
+  drar man listen längre upp fälls kartan ihop helt, och man drar ned den igen med samma list.
+
+## Så gör du
+
+1. Skapa bokmärken i planhandlingen och koppla avsnitten till planens innehåll, se [Planhandlingen](planhandlingen.md).
+2. Klicka på knappen **Webbkarta** i verktygsfältet (eller välj den i menyn Rita Översiktsplan).
+   Välj planhandlingen (kopian med bokmärken). Dialogen kontrollerar att dokumentet har bokmärkena och att de stämmer
+   med planens kopplingar. Har du inte kopplat planhandlingen än öppnar länken i den blå rutan *Skapa bokmärken i
+   planhandling*.
+3. Klicka **Förhandsvisa i webbläsaren**. Webbkartan öppnas i din webbläsare, och dialogen är kvar: ändra i planen
+   eller dokumentet och klicka igen för att se ändringen. Förhandsvisningen fungerar bara på din dator, så länge QGIS
+   är öppet, och sparar inget i mappen du väljer.
+4. När den ser ut som du vill: välj ett paket under **Exportera för webbservern**, välj mapp och klicka
+   **Exportera**. Se [Exportera för webbservern](#exportera-för-webbservern).
+
+**Sidindelningen.** Word sparar i dokumentet var sidorna bröts när det senast sparades i Word, och webbkartan bryter
+sidorna på samma ställen. Öppna och spara därför kopian med bokmärken i Word innan du gör webbkartan, om du har
+ändrat i den. Ett dokument som bara sparats i LibreOffice, eller av ett program, har bara de manuella sidbrytningarna
+(*Infoga → Sidbrytning*). Sidorna blir olika höga på skärmen, eftersom texten bryts om efter fönstret, men varje sida
+innehåller samma text som i Word.
+
+## Prova med exemplet
+
+I mappen `exempel/` finns en påhittad plan i två delar som hör ihop:
+
+- [`Exempel_planhandling_Exempelstad.docx`](../../exempel/Exempel_planhandling_Exempelstad.docx): planhandlingen
+  till en antagen översiktsplan, så som den kunde se ut på riktigt: 42 sidor med försättsblad, innehållsförteckning,
+  förord, ett kapitel för allt som Boverkets föreskrifter räknar upp och ett kapitel per ort med kommunens
+  utvecklingsområden. Där finns punktlistor, tabeller, kartor, diagram och illustrationer i olika bredder, så att du
+  ser hur bilder skalar.
+- [`Exempelplan_Exempelstad.gpkg`](../../exempel/Exempelplan_Exempelstad.gpkg): planen med ett hundratal objekt som
+  heter som i texten: orterna Exempelstad, Bergsjö, Tallnäs och Mossberga, utvecklingsområdena (Norrby,
+  Stationsområdet, Centrum, Hamnen, Västra Åsen, Bergsjö strand, Skolbacken, Tallnäs udde), sjöarna, Åsbanan och
+  vägarna, riksintressena, LIS-områdena, kulturmiljöerna, klimatriskerna och länsstyrelsens invändning. Kommunen (kod
+  9999) är påhittad och ligger i ett skogsområde i Dalarna, så bakgrundskartan stämmer inte med texten.
+
+Gör så här:
+
+1. Kopiera båda filerna till en egen mapp, så att exemplen i `exempel/` förblir orörda.
+2. Öppna planen med **Öppna översiktsplan**.
+3. Öppna planhandlingen i **Skapa bokmärken i planhandling**. Rubrikerna heter som planens objekt och som värdena i
+   ÖP-katalogen, så de flesta avsnitt får föreslagna kopplingar (en orange prick). Se över förslagen och klicka
+   *Stämmer*.
+4. Klicka på **Webbkarta** och **Förhandsvisa i webbläsaren**. Exemplet är sparat i Word, så sidindelningen och sidnumren är desamma som i Word.
+
+## Exportera för webbservern
+
+Dialogen har tre paket. Välj det som passar kommunens webbkarta:
+
+| Paket | Vad det är | Mappens namn från början |
+|---|---|---|
+| **Fristående webbkarta** | En mapp som läggs som den är på webbservern. Kartan ritas i webbläsaren ur planens data, med OpenStreetMap som bakgrund. Inget annat behövs. | `webbkarta` |
+| **Origo med GeoServer** | Kartdelen är [Origo](https://github.com/origo-map/origo) och planens lager kommer från GeoServer. Kräver att planen ligger i PostGIS. | `webbkarta_origo` |
+| **Hajk** | Kommer senare (går inte att välja än). | |
+
+Mappen föreslås bredvid dokumentet och byter namn med paketet, tills du skriver eller väljer en egen. Exporterar du
+igen till samma mapp skrivs filerna över.
+
+När exporten är klar visas den direkt: den fristående webbkartan öppnas i webbläsaren (genom samma lilla webbserver som
+förhandsvisningen, så bakgrundskartan syns), och för Origo öppnas den exporterade mappen i Utforskaren. Origo-sidan
+behöver Origos egna filer och GeoServer och kan därför inte visas förrän den ligger på webbservern.
+
+### Fristående webbkarta
+
+| Fil | Vad |
+|---|---|
+| `index.html`, `textkarta.js`, `textkarta.css` | Själva webbkartan |
+| `planhandling.html` | Planhandlingens text, med ett avsnitt per bokmärke |
+| `bilder/` | Dokumentets bilder (bara om det har bilder) |
+| `plan.json` | Planens innehåll med symboler, avsnitten och kopplingarna |
+| `plan.js` | Samma data och texten som ett skript, så att sidan går att öppna direkt från disken |
+| `vendor/` | OpenLayers (kartan), med licenstext |
+
+Mappen kan läggas på en vanlig webbserver. Den går också att öppna direkt från disken genom att dubbelklicka på
+`index.html`, till exempel för att visa den för någon eller skicka mappen vidare. Då saknas **bakgrundskartan**:
+OpenStreetMap lämnar bara ut kartbilder till sidor som har en webbadress, så kartan visar planen på vit bakgrund.
+Allt annat fungerar som vanligt.
+En PDF från en tidigare version av webbkartan tas bort.
+
+### Origo med GeoServer
+
+Fyll i två uppgifter i dialogen (pluginet minns dem till nästa gång):
+
+- **WMS-adress**: GeoServers WMS för arbetsytan, så som webbsidan når den. En adress på samma server som sidan, till
+  exempel `/geoserver/oversiktsplan/wms`, fungerar utan extra inställningar i GeoServer.
+- **Arbetsyta i GeoServer**: där planens lager ska ligga, från början `oversiktsplan`.
+
+Paketet har två mappar och en instruktion:
+
+| Del | Vad | Vart |
+|---|---|---|
+| `webb/` | Webbkartan (som den fristående) med Origo i kartdelen: `index.html`, Origos inställningar `index.json`, `teman.json` (vilka lager i GeoServer som hör till vilket tema) och `origo.js`, `origo.css` | Webbservern, tillsammans med Origos egna mappar `css/`, `js/` och `img/` ur en [Origo-utgåva](https://github.com/origo-map/origo/releases) |
+| `geoserver/` | En stil (SLD) per lager i planen, planens egna punktsymboler (SVG), lagerlistan `geoserver-lager.json` och skriptet `konfigurera_geoserver.py` | Används en gång för att ställa in GeoServer; läggs **inte** på webbservern |
+| `LASMIG.txt` | Stegen, med planens schema i PostGIS ifyllt | |
+
+Skriptet `konfigurera_geoserver.py` behöver bara Python 3.9 eller senare. Det ställer in GeoServer genom dess
+REST-gränssnitt (GeoServers gränssnitt för program): arbetsytan, kopplingen till planens schema i PostGIS, ett lager
+per tabell som planen har innehåll i, och två stilar per lager, planens och samma utan etiketter. Uppgifterna om
+servrarna och lösenorden läses ur en fil som du skriver själv (se `LASMIG.txt`); lösenorden skrivs aldrig ut och
+finns inte i paketet. Skriptet kan köras om när planen eller symbolerna ändrats.
+
+Lagrens namn är tabellernas namn i PostGIS (ett par långa namn förkortas där, som pluginet gör när planen läggs i
+databasen). Ligger planen i en GeoPackage-fil säger `LASMIG.txt` att den först ska läggas i PostGIS.
+
+Så fungerar sidan:
+
+- Sidan är webbkartans `index.html` med Origo i kartdelen: `<html data-annan-karta>` (då startar inte webbkartans egen
+  karta), Origos `css/style.css` och `js/origo.min.js`, och `origo.js`, som startar textkartan med Origos karta:
+  `start({ createMap })` i `textkarta.js`, där `createMap` ger `{ map, onTheme, symbols: false, labels: true }`.
+- Planens lager är **ett** WMS-lager i Origo, ritat som en enda bild. När temat byts ändrar `origo.js` vilka tabeller
+  GeoServer ska rita (`LAYERS`), så att bara temat och planens gräns syns.
+- Webbkartan ritar markeringen (den röda kanten), osynliga ytor som gör objekten klickbara och alla namn i kartan,
+  ovanpå markeringen. Sidan ber därför GeoServer om stilarna utan etiketter (`<lager>_utan_text`, `STYLES`); annars
+  skriver både GeoServer och webbkartan namnen och de blir dubbla. Det du valt i texten får sitt namn i alla skalor.
+- Origos egen lagerlista och objektinfo används inte (lagren är inte *queryable*), eftersom webbkartan har sin egen
+  teckenförklaring och sin egen info med länkar till texten.
+- Origos knapp *Visa stor karta* döljs, eftersom kartan redan har sin del av sidan. *Hela planen* står i stället som en
+  rund knapp med symbol under zoomknapparna, i samma stil som Origos knappar.
+
+## Begränsningar i provet
+
+- Texten är webbtext, inte Words exakta layout. Sidindelningen och typsnitten är Words, men marginaler, sidhuvud och
+  sidfot följer inte med. Typsnitten följer inte med som filer: finns de inte på läsarens dator används ett typsnitt
+  med samma mått om det finns (Carlito för Calibri, Caladea för Cambria), annars ett vanligt typsnitt av samma slag.
+  Bara brödtextens, rubrikernas och titelns typsnitt läses, inte typsnitt som satts direkt på enskilda ord. På samma
+  sätt läses storlekar, färger och avstånd bara ur formatmallarna, inte ur formatering på enskilda stycken eller ord.
+  Teckenavstånd, indrag och understrykning följer inte med, och ett mycket tätt radavstånd eller en mycket stor
+  rubrik begränsas så att texten går att läsa på en skärm. Textrutor, fotnoter, diagram och bilder i andra format än PNG, JPEG, GIF och WebP (till exempel EMF
+  från Office) saknas; en sådan bild visas som sin alternativtext. Skriv därför alternativtext till bilderna i Word.
+- En sidbrytning inne i en tabell hamnar efter tabellen, och en inne i en punktlista före punkten.
+- Spalter i Word blir en spalt på webben (det går att läsa även i en mobil). En bild tar lika stor del av texten som
+  den tar av sin spalt i Word, så en bild som fyller spalten fyller texten. Text i textrutor följer inte med, så en
+  planhandling vars layout är gjord med textrutor blir ofullständig.
+- Bakgrundskartan är OpenStreetMap (nedtonad). Kommunens egen bakgrundskarta går inte att välja än.
+- Innehåll som saknar geometri, och avsnitt som gäller hela planen, syns inte i kartan.
+- Kartan läser planens symboler i skala 1:100 000; skalberoende symboler och texter i kartan följer inte med.
+- Ett namn som också är ett vanligt ord (till exempel *Hamnen*) blir en länk överallt där ordet står i ett avsnitt
+  som är kopplat till objektet.
+- Provat i den inbyggda webbläsaren i utvecklingsmiljön med en påhittad plan, inte med en riktig planhandling eller i
+  QGIS. Origo-paketet är provat på en server med exempelplanen (PostGIS, GeoServer 3.0.2 och Origo 2.10), gjort med
+  pluginets kod utanför QGIS. Hajk-paketet finns inte än.
+
+## Nästa steg
+
+Fortsätt med [Leverera planen](leverera.md).

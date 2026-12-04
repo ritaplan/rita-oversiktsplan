@@ -113,7 +113,8 @@ class PluginTests(unittest.TestCase):
                                  "Leverans och export…", "Skapa arkivpaket…", "Kontrollera arkivpaket…",
                                  "Inställning anslutning NGP…", "Symbolhanteraren…",
                                  "Spara stilar för GeoServer (SLD)…",
-                                 "Skapa bokmärken i planhandling…", "Spara alla redigeringar", "Rita Översiktsplan",
+                                 "Skapa bokmärken i planhandling…", "Webbkarta…",
+                                 "Spara alla redigeringar", "Rita Översiktsplan",
                                  "Om Rita Översiktsplan…"])
 
     def test_the_toolbar_has_plan_draw_assign_info_and_save_buttons(self):
@@ -122,7 +123,8 @@ class PluginTests(unittest.TestCase):
         texts = [a.text() for a in toolbar.actions() if not a.isSeparator()]
         self.assertEqual(texts, ["Ny översiktsplan…", "Öppna översiktsplan…", "Databashanteraren", "Checka ut", "Börja redigera",
                                  "Avsluta redigering",
-                                 "Planens uppgifter", "Leverans och export", "Skapa bokmärken i planhandling", "Markera",
+                                 "Planens uppgifter", "Leverans och export", "Skapa bokmärken i planhandling",
+                                 "Webbkarta", "Markera",
                                  "Avmarkera alla", "Dölj texter", "Symbolhanteraren", "Rita yta", "Rita linje", "Rita punkt", "Importera geometri",
                                  "Hämta riksintressen", "Markanvändning från Topografi 10",
                                  "Tilldela innehåll", "Kopiera innehåll", "Berör annat innehåll"])

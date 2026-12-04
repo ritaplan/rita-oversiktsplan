@@ -17,6 +17,12 @@ textavsnitten till planens innehåll, så som Boverkets ÖP-modell och Lantmäte
 planhandling med en rubrik för allt innehåll i ÖP-katalogen, katalogens vägledning i grått och plats för kommunens
 text. Ta bort de rubriker planen inte behöver. Rubrikerna är valda så att programmet föreslår rätt avsnittstyp.
 
+Vill du bara prova finns också ett kort, ifyllt exempel:
+[`exempel/Exempel_planhandling_Exempelstad.docx`](../../exempel/Exempel_planhandling_Exempelstad.docx) (tio sidor,
+påhittad kommun). Det har rubriker i tre nivåer, ställningstaganden och en tabell. Planen som texten handlar om finns i
+[`exempel/Exempelplan_Exempelstad.gpkg`](../../exempel/Exempelplan_Exempelstad.gpkg), se
+[Webbkarta](webbkarta.md#prova-med-exemplet).
+
 ## Öppna programmet
 
 Klicka på **Skapa bokmärken i planhandling** (dokumentet med grön etikett). Programmet öppnas i ett eget fönster med
@@ -56,6 +62,11 @@ Välj ett avsnitt till vänster. I mitten syns texten och det avsnittet är kopp
 
 - **klicka på innehållet i kartan** till höger (klicka igen för att ta bort kopplingen),
 - **kryssa i listan** under kartan, som också visar hur många avsnitt varje objekt redan är kopplat till,
+- **kryssa i ett tema eller en innehållstyp** i listan. Listan har tre nivåer: tema (till exempel *Mark- och
+  vattenanvändning*), innehållstyp (till exempel *Vatten* eller *Bostadsbebyggelse*) och objekt. Kryssar du i ett tema
+  kopplas avsnittet till allt i temat, och kryssar du i en innehållstyp till allt av den typen. I mitten står det då
+  som ett kort, *Hela temat …* eller *… alla Vatten*, och krysset på kortet tar bort det. En ruta med ett streck
+  betyder att bara en del är kopplat. Innehåll som du ritar senare blir inte kopplat av sig självt: kryssa i igen,
 - klicka på **Hämta markerat i QGIS** för det som är markerat i QGIS karta,
 - klicka på **Gäller hela planen**, till exempel för syftet och sammanfattningen,
 - klicka på **Nytt innehåll utan geometri…** för innehåll som bara beskrivs i text, till exempel bostadsförsörjning
@@ -63,6 +74,26 @@ Välj ett avsnitt till vänster. I mitten syns texten och det avsnittet är kopp
 
 I kartan zoomar du med rullhjulet, flyttar genom att dra och ser allt genom att dubbelklicka. **Visa i QGIS** markerar
 avsnittets innehåll i QGIS karta, och krysset på en koppling tar bort den.
+
+**Föreslagna kopplingar.** När du öppnar planhandlingen föreslår programmet kopplingar utifrån rubrikerna, så att
+du slipper koppla allt för hand. Förslagen har en **orange prick** i listan till vänster, och i mitten står varför de
+föreslogs. Klicka **Stämmer** om förslaget är rätt, eller ändra det i kartan eller listan. Förslag som ingen har sett
+över sparas som de är, men kontrollen i steg 4 påpekar dem. Så här föreslår programmet:
+
+| Rubriken … | Kopplas till |
+|---|---|
+| heter som ett värde i ÖP-katalogen, till exempel *Bostadsbebyggelse* eller *Risk för översvämning* (även böjt: *Grönområden*) | allt innehåll med det värdet |
+| nämner ett objekts namn, till exempel *Bostäder i Norrby* | objekten med det namnet |
+| innehåller ett längre värde, till exempel *Risk för översvämning längs ån* | allt innehåll med det värdet |
+| är en allmän rubrik som *Ställningstaganden* eller *Riktlinjer* | samma innehåll som rubriken ovanför |
+
+- Står rubriken under en kapitelrubrik som heter som en kategori (*Utvecklingsinriktning*, *Konsekvenser*) väljs bara
+  innehåll i den kategorin. *Vatten* under *Konsekvenser* kopplas alltså inte till mark- och vattenanvändningens
+  vatten.
+- Kapitelrubriker som *Mark- och vattenanvändning* får inga förslag, eftersom de annars skulle kopplas till nästan
+  allt.
+- Bara rubrikerna används, inte brödtexten. Avsnitt som redan har kopplingar ändras aldrig.
+- Heter rubrikerna något annat än planens innehåll, till exempel *Så vill vi bo*, kopplar du dem själv.
 
 > Mark- och vattenanvändning måste ha en geometri enligt föreskrifterna, och kan därför inte läggas in utan geometri.
 
@@ -110,4 +141,4 @@ i stället. Stänger du fönstret med ändringar som inte är sparade frågar pr
 
 ## Nästa steg
 
-Fortsätt med [Leverera planen](leverera.md).
+Fortsätt med [Webbkarta](webbkarta.md) eller [Leverera planen](leverera.md).

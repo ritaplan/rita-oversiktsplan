@@ -16,8 +16,8 @@ get_app()
 
 from docx_case import TYPES, write_docx  # noqa: E402
 from qgis.core import QgsFeature, QgsGeometry, QgsProject  # noqa: E402
-from qgis.PyQt.QtCore import QPointF  # noqa: E402
-from qgis.PyQt.QtWidgets import QMessageBox  # noqa: E402
+from qgis.PyQt.QtCore import QPointF, Qt  # noqa: E402
+from qgis.PyQt.QtWidgets import QLabel, QMessageBox  # noqa: E402
 
 from rita_oversiktsplan.core import documents, geopackage  # noqa: E402
 from rita_oversiktsplan.core.project import active_plan_group, load_plan  # noqa: E402
@@ -95,6 +95,34 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(s.sections_for(RISK), [5, 6])
         self.assertFalse(s.toggle(5, RISK))
         self.assertEqual(s.sections_for(RISK), [6])
+
+    def test_a_section_can_be_linked_to_a_whole_theme(self):
+        s = self.session
+        second = ss.PlanObject("33333333-4444-5555-6666-777777777777", "Klimatrelaterade risker", "Risk för ras", "",
+                               "polygon", SQUARE)
+        s.plan.objects.append(second)
+        self.assertEqual(s.link_category(5, "Klimatrelaterade risker"), 2)
+        self.assertEqual(s.links[5], {RISK, second.identity})
+        self.assertEqual(s.whole_categories(5), ["Klimatrelaterade risker"])
+        s.unlink(5, RISK)
+        self.assertEqual(s.whole_categories(5), [])  # inte längre hela temat
+        s.link(5, [HOUSING])
+        self.assertEqual(s.unlink_category(5, "Klimatrelaterade risker"), 1)
+        self.assertEqual(s.links[5], {HOUSING})  # annat tema rörs inte
+        self.assertTrue(s.dirty)
+
+    def test_a_section_can_be_linked_to_everything_with_a_content_type(self):
+        s = self.session
+        ras = [ss.PlanObject(f"3333333{n}-4444-5555-6666-777777777777", "Klimatrelaterade risker", "Risk för ras",
+                             f"Ras {n}", "polygon", SQUARE) for n in (1, 2)]
+        s.plan.objects += ras
+        self.assertEqual(s.link_group(5, "Klimatrelaterade risker", "Risk för ras"), 2)
+        self.assertEqual(s.links[5], {o.identity for o in ras})  # inte översvämningen
+        self.assertEqual(s.whole_groups(5), [("Klimatrelaterade risker", "Risk för ras")])
+        s.link(5, [RISK])
+        self.assertEqual(s.whole_groups(5)[0], ("Klimatrelaterade risker", None))  # hela temat först
+        self.assertEqual(s.unlink_group(5, "Klimatrelaterade risker", "Risk för ras"), 2)
+        self.assertEqual(s.links[5], {RISK})
 
     def test_linking_a_skipped_section_tags_it_again(self):
         s = self.session
@@ -277,6 +305,57 @@ class WindowTests(WindowCase):
         item = next(i for i in page._object_items() if i.data(0, 256) == RISK)
         self.assertEqual(item.text(1), "1")  # antalet avsnitt, åt andra hållet
         page._map_clicked(hit)
+        self.assertEqual(window.session.links[5], set())
+
+    def test_ticking_a_theme_in_the_list_links_everything_in_it(self):
+        self.add_content()
+        other = "33333333-4444-5555-6666-777777777777"
+        self.add_content(value="Risk för ras", identity=other, wkt="MULTIPOLYGON(((40 0, 50 0, 50 10, 40 10, 40 0)))")
+        window = self.loaded()
+        window.open_section(3, 5)
+        page = window.link
+        top = next(page.tree.topLevelItem(n) for n in range(page.tree.topLevelItemCount())
+                   if page.tree.topLevelItem(n).text(0) == "Klimatrelaterade risker")
+        self.assertEqual(top.checkState(0), Qt.CheckState.Unchecked)
+        top.setCheckState(0, Qt.CheckState.Checked)
+        self.assertEqual(window.session.links[5], {RISK, other})
+        self.assertEqual(page.chips.count(), 1)  # ett kort för hela temat
+        chip = page.chips.itemAt(0).widget()
+        self.assertIn("Hela temat Klimatrelaterade risker (2 objekt)", [w.text() for w in chip.findChildren(QLabel)])
+        page._map_clicked(other)  # ett objekt loss: temat är bara delvis kopplat
+        self.assertEqual(top.checkState(0), Qt.CheckState.PartiallyChecked)
+        self.assertEqual(page.chips.count(), 1)
+        page._map_clicked(other)
+        chip = page.chips.itemAt(0).widget()
+        chip.removed.emit(chip.identity)  # krysset på temakortet tar bort hela temat
+        self.assertEqual(window.session.links[5], set())
+        self.assertEqual(top.checkState(0), Qt.CheckState.Unchecked)
+
+    def test_ticking_a_content_type_in_the_list_links_everything_with_it(self):
+        self.add_content()
+        ras = ["33333331-4444-5555-6666-777777777777", "33333332-4444-5555-6666-777777777777"]
+        for n, identity in enumerate(ras):
+            self.add_content(value="Risk för ras", identity=identity,
+                             wkt=f"MULTIPOLYGON((({40 + n * 20} 0, {50 + n * 20} 0, {50 + n * 20} 10, {40 + n * 20} 10, "
+                                 f"{40 + n * 20} 0)))")
+        window = self.loaded()
+        window.open_section(3, 5)
+        page = window.link
+        top = next(page.tree.topLevelItem(n) for n in range(page.tree.topLevelItemCount())
+                   if page.tree.topLevelItem(n).text(0) == "Klimatrelaterade risker")
+        types = {top.child(m).text(0): top.child(m) for m in range(top.childCount())}
+        self.assertEqual(set(types), {"Risk för översvämning", "Risk för ras"})  # nivå 2: innehållstyperna
+        self.assertEqual(types["Risk för ras"].childCount(), 2)
+        types["Risk för ras"].setCheckState(0, Qt.CheckState.Checked)
+        self.assertEqual(window.session.links[5], set(ras))
+        self.assertEqual(top.checkState(0), Qt.CheckState.PartiallyChecked)
+        chip = page.chips.itemAt(0).widget()
+        self.assertIn("Klimatrelaterade risker: alla Risk för ras (2 objekt)",
+                      [w.text() for w in chip.findChildren(QLabel)])
+        page.search.setText("ras")  # sökningen visar innehållstypen med allt under den
+        self.assertFalse(types["Risk för ras"].isHidden() or types["Risk för ras"].child(0).isHidden())
+        self.assertTrue(types["Risk för översvämning"].isHidden())
+        chip.removed.emit(chip.identity)
         self.assertEqual(window.session.links[5], set())
 
     def test_what_is_selected_in_qgis_and_the_whole_plan_can_be_linked(self):

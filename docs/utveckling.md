@@ -26,6 +26,11 @@ Skriptet skriver `rita_oversiktsplan/data/opkatalog.json`. Kör testerna efterå
 
 ```
 python tools/skapa_planhandling_mall.py   # skriver exempel/Planhandling_mall_ÖP-katalogen_<version>.docx
+# det påhittade exemplet, i den här ordningen (bilderna ritas ur planen, texten står i tools/exempeltext/):
+& "C:\Program Files\QGIS 4.2.2\bin\python-qgis.bat" tools/skapa_exempelplan.py  # exempel/Exempelplan_Exempelstad.gpkg
+& "C:\Program Files\QGIS 4.2.2\bin\python-qgis.bat" tools/skapa_exempelbilder.py  # tools/exempelbilder/ (QT_QPA_PLATFORM=windows)
+python tools/skapa_exempel_planhandling.py  # exempel/Exempel_planhandling_Exempelstad.docx
+powershell -File tools/spara_i_word.ps1 -In exempel/Exempel_planhandling_Exempelstad.docx  # Word: förteckning och sidor
 ```
 
 Ett Word-dokument med en rubrik för allt innehåll i den medföljande ÖP-katalogen. Kör skriptet igen när katalogen
@@ -67,7 +72,9 @@ rita_oversiktsplan/    pluginet (det som installeras)
                        geopackage (GDAL), project, symbology, content (rita, tilldela, planens uppgifter) och
                        documents (kopplingar till planhandlingen), relations (berör annat innehåll) (QGIS),
                        kommuner, archive (arkivpaket med PREMIS, ren Python), ngp_client och settings (leverans
-                       till NGP; kopierade från Rita Detaljplan), sld (stilfiler för GeoServer, ren Python)
+                       till NGP; kopierade från Rita Detaljplan), sld (stilfiler för GeoServer, ren Python),
+                       webbkarta (webbkartans data och export), origo (Origo-paketet: sidan och det GeoServer
+                       behöver), preview_server (förhandsvisningen på den egna datorn)
   gui/                 verktygsfältet, kartverktyget Tilldela innehåll och dialogerna: Ny översiktsplan,
                        Tilldela innehåll, Planens uppgifter, Leverans och export, arkivpaket, NGP-leverans och
                        inställningar, Om-dialogen, kommunlistan, meddelanderaden

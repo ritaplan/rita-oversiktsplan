@@ -2,6 +2,10 @@
 Stilmallen sätts bara på programmets eget fönster, så att QGIS inte påverkas."""
 from __future__ import annotations
 
+import hashlib
+import tempfile
+from pathlib import Path
+
 from qgis.PyQt.QtGui import QGuiApplication, QPalette
 
 from . import session as ss
@@ -66,9 +70,51 @@ def mix(color: str, alpha: float, base: str | None = None) -> str:
     return "#" + "".join(f"{round(x * alpha + y * (1 - alpha)):02x}" for x, y in zip(a, b))
 
 
+CHECK_SVG = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" fill="none" '
+             'stroke="{color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>')
+PARTIAL_SVG = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M4 8h8" fill="none" '
+               'stroke="{color}" stroke-width="2" stroke-linecap="round"/></svg>')
+
+
+def _indicator_image(template: str, color: str) -> str:
+    """Bocken eller strecket i en kryssruta som SVG-fil (stilmallar kan bara visa bilder ur filer). Läggs i den
+    tillfälliga mappen, en fil per färg. Ger sökvägen med snedstreck, som stilmallen vill ha."""
+    text = template.format(color=color)
+    folder = Path(tempfile.gettempdir()) / "rita_oversiktsplan_stil"
+    path = folder / f"{hashlib.sha1(text.encode()).hexdigest()[:12]}.svg"
+    try:
+        if not path.is_file():
+            folder.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+    except OSError:
+        return ""
+    return path.as_posix()
+
+
+def indicators() -> str:
+    """Kryssrutorna i listorna och kryssrutor i programmet: egna färger, annars ritar Qt dem ur QGIS palett och de
+    kan bli svarta."""
+    c = C
+    check = _indicator_image(CHECK_SVG, c["accent_fg"])
+    partial = _indicator_image(PARTIAL_SVG, c["accent_fg"])
+    check_rule = f"image: url({check});" if check else ""
+    partial_rule = f"image: url({partial});" if partial else ""
+    rules = []
+    for widget in ("QTreeWidget", "QListWidget", "QCheckBox", "QTableWidget"):
+        rules.append(f"""{widget}::indicator {{ width: 14px; height: 14px; border: 1px solid {c['muted']};
+    border-radius: 4px; background: {c['surface']}; }}
+{widget}::indicator:hover {{ border-color: {c['accent']}; }}
+{widget}::indicator:checked {{ background: {c['accent']}; border-color: {c['accent']};
+    {check_rule} }}
+{widget}::indicator:indeterminate {{ background: {c['accent']}; border-color: {c['accent']};
+    {partial_rule} }}
+{widget}::indicator:disabled {{ background: {c['surface2']}; border-color: {c['line']}; }}""")
+    return "\n".join(rules)
+
+
 def stylesheet() -> str:
     c = C
-    return f"""
+    return indicators() + f"""
 * {{ font-family: {UI_FONT}; font-size: 10pt; color: {c['fg']}; }}
 QMainWindow, #page {{ background: {c['bg']}; }}
 QToolTip {{ background: {c['fg']}; color: {c['bg']}; border: 0; padding: 4px 8px; }}

@@ -12,9 +12,13 @@ adressen (``base64:…``), en gång med QGIS egna SVG-parametrar och en gång ut
 (``rita_<kontrollsumma>.svg``) och lämnar QGIS reserv, en enkel punktform, kvar efter den. Filerna lämnas tillbaka så
 att de kan sparas tillsammans med stilfilen.
 
+QGIS skriver uttrycksfunktionen ``coalesce`` (till exempel i etiketten *namn – värde*) som en ``ogc:Function`` med
+samma namn, men den funktionen finns inte i GeoServer, som då vägrar ta emot stilen. Den görs om till GeoServers
+``if_then_else(isNull(x), reserv, uttrycket)``, där ``x`` är det första fältet i uttrycket.
+
 Allt annat i filen lämnas orört.
 
-Inte provat i en riktig GeoServer. Vridningen bygger på att GeoServers vinkel räknas så att en symbol som pekar åt
+Provat i GeoServer 3.0.2 (december 2026, pilarna och etiketterna; egna SVG-symboler inte). Vridningen bygger på att GeoServers vinkel räknas så att en symbol som pekar åt
 höger följer linjen; QGIS triangel pekar uppåt och vrids därför 90° (eller 270° för pilen i linjens början, som
 pekar bakåt), samma vridning som QGIS själv använder."""
 from __future__ import annotations
@@ -98,12 +102,30 @@ def _external_files(root: ET.Element, files: dict[str, bytes]) -> None:
             graphic.remove(comment)
 
 
+def _without_coalesce(root: ET.Element) -> None:
+    """``coalesce(a, b)`` → ``if_then_else(isNull(fältet i a), b, a)`` (se modulens beskrivning)."""
+    for function in list(root.iter(_q(OGC, "Function"))):
+        if function.get("name", "").lower() != "coalesce" or len(function) < 2:
+            continue
+        first, fallback = function[0], function[1]
+        field = first if first.tag == _q(OGC, "PropertyName") else first.find(f".//{_q(OGC, 'PropertyName')}")
+        if field is None:
+            continue
+        test = ET.Element(_q(OGC, "Function"), {"name": "isNull"})
+        ET.SubElement(test, _q(OGC, "PropertyName")).text = field.text
+        for child in list(function):
+            function.remove(child)
+        function.set("name", "if_then_else")
+        function.extend([test, fallback, first])
+
+
 def for_geoserver(sld: str, geometry: str = "geom", files: Optional[dict[str, bytes]] = None) -> str:
     """Gör om pilspetsar i linjeändar och egna punktsymboler till GeoServers form. ``geometry`` är
     geometrikolumnens namn i tjänsten (``geom`` i pluginets GeoPackage och PostGIS-schema). Bilderna till de egna
     punktsymbolerna läggs i ``files`` (filnamn → innehåll) och ska sparas bredvid stilfilen."""
     root = ET.fromstring(sld)
     _external_files(root, files if files is not None else {})
+    _without_coalesce(root)
     for rule in root.iter(_q(SE, "Rule")):
         for index, symbolizer in enumerate(list(rule)):
             if symbolizer.tag != _q(SE, "LineSymbolizer"):

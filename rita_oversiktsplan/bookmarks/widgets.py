@@ -159,14 +159,14 @@ class ObjectChip(QFrame):
     removed = pyqtSignal(str)
     clicked = pyqtSignal(str)
 
-    def __init__(self, obj: ss.PlanObject):
+    def __init__(self, obj: ss.PlanObject, text: Optional[str] = None):
         super().__init__()
         self.identity = obj.identity
         c = theme.C
         swatch = QLabel()
         swatch.setPixmap(dot_icon(c["accent"] if obj.kind == ss.PLAN_KIND else obj.color, square=True).pixmap(12, 12))
         swatch.setFixedSize(14, 14)
-        text = label(obj.long_title(), wrap=True)
+        text = label(text or obj.long_title(), wrap=True)
         text.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         text.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Minimum)
         remove = button("×", "ghost", "Ta bort kopplingen")
