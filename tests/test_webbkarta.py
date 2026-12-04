@@ -384,6 +384,10 @@ class ExportTests(ToolCase):
         self.assertEqual(json.loads((folder / "plan.json").read_text(encoding="utf-8"))["titel"], "ÖP 2040")
         self.assertIn(NORRBY, (folder / "planhandling.html").read_text(encoding="utf-8"))
         self.assertIn("Lägg mappen på en webbserver", told)
+        page = index.read_text(encoding="utf-8")  # sökrutan högst upp i innehållsförteckningen
+        self.assertLess(page.index('id="sokruta"'), page.index('id="avsnittslista"'))
+        self.assertIn('id="sokresultat"', page)
+        self.assertIn("function setUpSearch", (folder / "textkarta.js").read_text(encoding="utf-8"))
 
     def test_the_origo_package_has_the_page_and_what_geoserver_needs(self):
         folder = Path(self.tmp.name) / "origo"
@@ -396,6 +400,7 @@ class ExportTests(ToolCase):
         self.assertIn('src="js/origo.min.js"', page)
         self.assertLess(page.index('src="textkarta.js"'), page.index('src="origo.js"'))  # origo.js efter textkartan
         self.assertIn('<div id="app-wrapper">', page)
+        self.assertIn('id="sokruta"', page)  # sökningen finns också i Origo-sidan
         for name in ("origo.js", "origo.css", "textkarta.js", "plan.json", "planhandling.html"):
             self.assertTrue((web / name).is_file(), name)
         settings = json.loads((web / "index.json").read_text(encoding="utf-8"))

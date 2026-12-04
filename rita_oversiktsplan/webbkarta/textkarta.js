@@ -712,6 +712,205 @@ function ownMap() {
   return { map };
 }
 
+// -- sökning ------------------------------------------------------------------------------------------------------
+// Sökrutan högst upp i innehållsförteckningen. Medan man skriver visas förslag i stället för förteckningen: först
+// rubrikerna som innehåller ordet, sedan stycken i löptexten med en bit av texten runt träffen. Förslagen väljs med
+// klick eller piltangenterna och Enter; Esc tömmer rutan och visar förteckningen igen. Ett valt stycke visas i texten
+// med träffarna markerade, och kartan visar avsnittet det står i.
+const SEARCH_MIN = 2; // så många tecken innan förslagen visas
+const SEARCH_MAX_TEXT = 60; // högst så många stycken i listan
+const TEXT_BLOCKS = "p, li, td, th, figcaption, caption";
+const lower = (text) => text.toLocaleLowerCase("sv");
+
+function snippet(text, at, length, before = 40, after = 90) {
+  const start = Math.max(0, at - before);
+  const end = Math.min(text.length, at + length + after);
+  // börja och sluta helst mellan ord
+  const space = text.indexOf(" ", start);
+  const from = start > 0 && space >= 0 && space < at ? space + 1 : start;
+  const last = text.lastIndexOf(" ", end);
+  const to = end < text.length && last >= at + length ? last : end;
+  return { text: text.slice(from, to), cut: [from > 0, to < text.length] };
+}
+
+// Texten med det sökta markerat, som DOM-noder (aldrig innerHTML: texten kommer ur dokumentet).
+function highlighted(text, query, { cut = [false, false] } = {}) {
+  const fragment = document.createDocumentFragment();
+  if (cut[0]) fragment.append("… ");
+  const haystack = lower(text);
+  let at = 0;
+  for (let found = haystack.indexOf(query); found >= 0; found = haystack.indexOf(query, at)) {
+    fragment.append(text.slice(at, found));
+    fragment.append(Object.assign(document.createElement("mark"), { textContent: text.slice(found, found + query.length) }));
+    at = found + query.length;
+  }
+  fragment.append(text.slice(at));
+  if (cut[1]) fragment.append(" …");
+  return fragment;
+}
+
+// Markerar träffarna i ett stycke i texten (bara inom en textnod) och tar bort förra markeringen.
+function markInText(block, query) {
+  for (const old of document.querySelectorAll("mark.soktraff")) {
+    const parent = old.parentNode;
+    old.replaceWith(document.createTextNode(old.textContent));
+    parent.normalize();
+  }
+  if (!block) return;
+  const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+  for (const node of nodes) {
+    const text = node.nodeValue;
+    const haystack = lower(text);
+    if (!haystack.includes(query)) continue;
+    const fragment = document.createDocumentFragment();
+    let at = 0;
+    for (let found = haystack.indexOf(query); found >= 0; found = haystack.indexOf(query, at)) {
+      fragment.append(text.slice(at, found));
+      fragment.append(Object.assign(document.createElement("mark"),
+        { className: "soktraff", textContent: text.slice(found, found + query.length) }));
+      at = found + query.length;
+    }
+    fragment.append(text.slice(at));
+    node.replaceWith(fragment);
+  }
+}
+
+function setUpSearch({ anchors, sectionsByName, pages, goTo, showBlock }) {
+  const input = document.getElementById("sokruta");
+  const results = document.getElementById("sokresultat");
+  const list = document.getElementById("avsnittslista");
+  if (!input || !results) return;
+  // styckena i löptexten (inte stycken inne i andra, som ett stycke i en punkt eller tabellruta)
+  const blocks = [...pages.querySelectorAll(TEXT_BLOCKS)].filter((b) => !b.querySelector(TEXT_BLOCKS)
+    && !b.closest("h1, h2, h3, h4, h5, h6"));
+  const sectionOf = (block) => {
+    const element = block.closest(`section[id^="${PREFIX}"]`);
+    return element ? sectionsByName.get(element.id) : null;
+  };
+  let options = []; // [{ element, choose }]
+  let active = -1;
+  let query = "";
+
+  function setActive(index) {
+    active = index;
+    options.forEach((option, i) => option.element.setAttribute("aria-selected", String(i === index)));
+    if (index >= 0) {
+      input.setAttribute("aria-activedescendant", options[index].element.id);
+      options[index].element.scrollIntoView({ block: "nearest" });
+    } else {
+      input.removeAttribute("aria-activedescendant");
+    }
+  }
+
+  function addOption(content, choose, className) {
+    const element = document.createElement("div");
+    element.id = `sokforslag-${options.length}`;
+    element.className = `forslag ${className}`;
+    element.setAttribute("role", "option");
+    element.setAttribute("aria-selected", "false");
+    element.append(content);
+    element.addEventListener("mousedown", (event) => event.preventDefault()); // rutan behåller fokus
+    const index = options.length;
+    element.addEventListener("click", () => { setActive(index); choose(); });
+    options.push({ element, choose });
+    return element;
+  }
+
+  function group(title, count) {
+    const heading = document.createElement("div");
+    heading.className = "forslagsgrupp";
+    heading.setAttribute("role", "presentation");
+    heading.textContent = `${title} (${count})`;
+    return heading;
+  }
+
+  function search() {
+    query = lower(input.value.trim());
+    results.textContent = "";
+    options = [];
+    active = -1;
+    input.removeAttribute("aria-activedescendant");
+    const searching = query.length >= SEARCH_MIN;
+    results.hidden = !searching;
+    list.hidden = searching;
+    input.setAttribute("aria-expanded", String(searching));
+    if (!searching) {
+      markInText(null, query);
+      return;
+    }
+    // 1. rubriker
+    const headings = anchors.map((a) => sectionsByName.get(a.name)).filter((s) => s && lower(s.rubrik || "").includes(query));
+    if (headings.length) {
+      results.append(group("Rubriker", headings.length));
+      for (const section of headings) {
+        const content = highlighted(section.rubrik, query);
+        results.append(addOption(content, () => { markInText(null, query); goTo(section.bokmarke); }, "rubrik"));
+      }
+    }
+    // 2. löptext
+    const hits = [];
+    for (const block of blocks) {
+      const text = block.textContent.replace(/\s+/g, " ").trim();
+      const at = lower(text).indexOf(query);
+      if (at >= 0) hits.push({ block, text, at });
+    }
+    if (hits.length) {
+      results.append(group("I texten", hits.length));
+      for (const hit of hits.slice(0, SEARCH_MAX_TEXT)) {
+        const content = document.createDocumentFragment();
+        const section = sectionOf(hit.block);
+        if (section && section.rubrik) {
+          content.append(Object.assign(document.createElement("span"), { className: "avsnitt", textContent: section.rubrik }));
+        }
+        const part = snippet(hit.text, hit.at, query.length);
+        const line = document.createElement("span");
+        line.className = "utdrag";
+        line.append(highlighted(part.text, query, { cut: part.cut }));
+        content.append(line);
+        results.append(addOption(content, () => { markInText(hit.block, query); showBlock(hit.block); }, "stycke"));
+      }
+      if (hits.length > SEARCH_MAX_TEXT) {
+        const more = document.createElement("p");
+        more.className = "fler";
+        more.textContent = `Visar de första ${SEARCH_MAX_TEXT}. Skriv fler ord för att hitta rätt.`;
+        results.append(more);
+      }
+    }
+    if (!options.length) {
+      const none = document.createElement("p");
+      none.className = "fler";
+      none.textContent = `Inget i planen innehåller ”${input.value.trim()}”.`;
+      results.append(none);
+    }
+  }
+
+  let timer = null;
+  input.addEventListener("input", () => {
+    clearTimeout(timer);
+    timer = setTimeout(search, 120);
+  });
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      if (!options.length) return;
+      event.preventDefault();
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      setActive((active + step + options.length) % options.length);
+    } else if (event.key === "Enter") {
+      clearTimeout(timer);
+      if (lower(input.value.trim()) !== query) search();
+      if (options.length) options[Math.max(active, 0)].choose();
+      event.preventDefault();
+    } else if (event.key === "Escape") {
+      input.value = "";
+      search();
+    }
+  });
+  // webbläsarens eget kryss i sökrutan
+  input.addEventListener("search", () => { if (!input.value) search(); });
+}
+
 async function start({ createMap = ownMap } = {}) {
   const data = window.RITA_DATA && window.RITA_DATA.plan ? window.RITA_DATA.plan : await loadPlan();
   document.title = data.titel;
@@ -1104,6 +1303,18 @@ async function start({ createMap = ownMap } = {}) {
     }
     info.hidden = false;
   }
+
+  setUpSearch({ anchors, sectionsByName, pages, goTo,
+    showBlock(block) {
+      // stycket strax ovanför läslinjen, och avsnittet det står i visas i kartan
+      const sectionElement = block.closest(`section[id^="${PREFIX}"]`);
+      chosen = sectionElement && anchors.some((a) => a.name === sectionElement.id) ? sectionElement.id : null;
+      if (wheel) wheel.stop();
+      const top = block.getBoundingClientRect().top - textBox.getBoundingClientRect().top + textBox.scrollTop;
+      textBox.scrollTo({ top: Math.max(0, top - textBox.clientHeight * 0.2), behavior: "smooth" });
+      update();
+      closeToc();
+    } });
 
   let pending = false;
   textBox.addEventListener("scroll", () => {

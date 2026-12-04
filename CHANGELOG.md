@@ -2,6 +2,15 @@
 
 Formatet följer [Keep a Changelog](https://keepachangelog.com/sv/1.1.0/), versionsnumren [Semantic Versioning](https://semver.org/lang/sv/).
 
+## [0.1.30] – sökning i webbkartan
+
+### Webbkarta
+
+- **Sökning i webbkartan.** En sökruta högst upp i innehållsförteckningen. Förslagen visas medan man skriver, först
+  rubrikerna och sedan stycken i löptexten (med avsnittets rubrik och en bit av texten runt träffen), och väljs med
+  musen eller piltangenterna och Enter. Ett valt stycke rullas fram i texten med ordet markerat, och kartan visar
+  avsnittet. Finns också i Origo-sidan.
+
 ## [0.1.29] – webbkarta och föreslagna kopplingar
 
 ### Planhandlingen

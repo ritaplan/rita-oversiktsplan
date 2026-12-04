@@ -44,6 +44,12 @@ tagen direkt ur Word-dokumentet, och bredvid den en karta som följer med när m
   till objektet, i avsnittets tema. Ett namn som bara nämns i förbigående, till exempel en ort i kapitlet om
   riksintressen, är vanlig text: det är bokmärket (hela avsnittet) som säger vad texten handlar om, inte enstaka
   ord. Planens eget namn är aldrig en länk, eftersom det står överallt.
+- **Sökrutan** högst upp i innehållsförteckningen söker i hela planhandlingen. Medan du skriver (minst två tecken)
+  visas förslag i stället för förteckningen: först **rubrikerna** som innehåller ordet, sedan **stycken i texten**,
+  med avsnittets rubrik och en bit av texten runt träffen. Välj ett förslag med musen, eller med piltangenterna och
+  Enter (Enter direkt väljer det första). En rubrik tar dig till avsnittet; ett stycke rullas fram i texten med
+  ordet markerat, och kartan visar avsnittet det står i. Esc eller krysset i rutan tömmer den och visar
+  förteckningen igen. Sökningen skiljer inte på stora och små bokstäver men på å, ä och ö och a och o.
 - **Klickar man i kartan** visas vad objektet är och länkar till de avsnitt som handlar om det. Planens gräns och
   innehåll som täcker nästan hela planen går inte att välja, eftersom ett klick var som helst annars skulle träffa dem.
 - **Namnen** står som etiketter i kartan: utvecklingsinriktningens och det som avsnittet handlar om alltid, en yta när

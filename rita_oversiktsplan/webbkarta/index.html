@@ -20,8 +20,13 @@
     <nav id="innehall" aria-label="Innehåll i planhandlingen">
       <div class="innehall-topp">
         <h2>Innehåll</h2>
+        <div class="sok" role="search">
+          <input id="sokruta" type="search" placeholder="Sök i planen" aria-label="Sök i översiktsplanen" autocomplete="off"
+                 spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sokresultat">
+        </div>
         <div id="lasframsteg" role="progressbar" aria-label="Hur långt du har läst" aria-valuemin="0" aria-valuemax="100"><span></span></div>
       </div>
+      <div id="sokresultat" role="listbox" aria-label="Sökträffar" hidden></div>
       <ol id="avsnittslista"></ol>
     </nav>
     <section id="text" aria-label="Planhandlingen">
