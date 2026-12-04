@@ -47,13 +47,74 @@ En översiktsplan som påbörjas 1 januari 2027 eller senare ska kunna tillgäng
   som JSON-fil.
 - **Skapar bokmärken i planhandlingen** (Word): ett eget fönster där textavsnitten granskas och kopplas till planens
   innehåll genom att klicka i en karta. Avsnitten får bokmärken enligt Boverkets instruktion för texthantering.
-  Innehåll som bara beskrivs i text kan läggas in utan geometri.
+  Innehåll som bara beskrivs i text kan läggas in utan geometri. Pluginet **föreslår kopplingar** utifrån rubrikerna
+  (en rubrik som heter som ett värde i ÖP-katalogen eller som ett objekt), och ett helt tema eller en hel innehållstyp
+  kan kopplas med ett kryss.
+- **Gör en webbkarta** där texten styr kartan: planhandlingen bredvid en karta som visar det du läser. Den exporteras
+  för webbservern, fristående eller med [Origo](https://github.com/origo-map/origo) och GeoServer. Se
+  [Webbkarta](#webbkarta) nedan.
 - **Förbereder för arkivering:** arkivpaket med bevarandemetadata enligt Boverkets specifikation för
   långtidsbevarande (PREMIS), och en kontroll av att paketet inte ändrats.
 - **Lagrar planen** i en lokal GeoPackage eller i en PostGIS-databas där flera kan arbeta, med **utcheckning och
   incheckning** som i Rita Detaljplan.
 - **Databashanteraren** visar planerna i databasen: öppna, importera, exportera, kopiera, ta bort och **skrivskydda**
   planer.
+
+## Webbkarta
+
+I en översiktsplan är texten det viktiga och kartan ett stöd. Webbkartan visar därför **planhandlingens text** med en
+**karta bredvid som följer läsningen**: när du läser ett avsnitt visar kartan temat och markerar det som avsnittet
+handlar om. Kopplingen mellan text och karta är bokmärkena som du sätter med *Skapa bokmärken i planhandling*.
+
+**Prova testkartan:** <https://31.70.120.92/oversiktsplan/> – en påhittad översiktsplan för Exempelstads kommun,
+publicerad med Origo och GeoServer.
+
+<p align="center">
+  <img src="docs/images/webbkarta-avsnitt.png" alt="Webbkartan: avsnittet om Norrby i texten, och kartan zoomad till utvecklingsområdet Norrby som är markerat" width="720">
+  <br><em>Ett avsnitt om ett område: kartan zoomar dit och markerar det. Namnet i texten är en länk till objektet.</em>
+</p>
+
+<p align="center">
+  <img src="docs/images/webbkarta-tema.png" alt="Webbkartan: avsnittet Grön- och blåstruktur, och kartan med temat utvecklingsinriktning för hela kommunen" width="720">
+  <br><em>Ett avsnitt om ett tema: kartan byter till temat, här utvecklingsinriktningen.</em>
+</p>
+
+<p align="center">
+  <img src="docs/images/webbkarta-sok.png" alt="Webbkartan: sökning på Tallnäs med förslag bland rubriker och i texten, stycket markerat i texten och Tallnäs udde i kartan" width="720">
+  <br><em>Sökningen högst upp i innehållsförteckningen: först rubriker, sedan stycken i texten.</em>
+</p>
+
+Det här finns i webbkartan:
+
+- **Texten som i Word:** sidindelning, typsnitt, bilder och tabeller ur planhandlingen, med en innehållsförteckning
+  vid sidan och en linje som visar hur långt du har läst.
+- **Kartan följer läsningen.** Den byter temakarta (mark- och vattenanvändning, utvecklingsinriktning, riksintressen
+  …) efter kapitlet och markerar det som avsnittet är kopplat till. Ett klick i kartan visar objektet och länkar till
+  avsnitten som handlar om det.
+- **Sökning** i rubriker och löptext.
+- **Planens egna symboler,** desamma som i QGIS, med teckenförklaring per tema.
+- **Fungerar på mobilen:** kartan överst och texten under, med en list emellan att dra i.
+
+**Så gör du** (utförligt i handboken: [Webbkarta](docs/handbok/webbkarta.md)):
+
+1. Koppla planhandlingens avsnitt till planens innehåll med *Skapa bokmärken i planhandling*.
+2. Klicka **Webbkarta** i verktygsfältet, välj dokumentet och klicka **Förhandsvisa i webbläsaren**.
+3. Välj ett paket och klicka **Exportera**:
+   - **Fristående webbkarta:** en mapp som läggs som den är på en webbserver. Kartan ritas i webbläsaren, med
+     OpenStreetMap som bakgrund.
+   - **Origo med GeoServer:** sidan med [Origo](https://github.com/origo-map/origo) i kartdelen, planens lager från
+     GeoServer (planen i PostGIS) och ett skript som ställer in GeoServer.
+   - **Hajk** kommer senare.
+
+Har du bara en fristående export och vill göra Origo-sidan på servern finns verktygen i det separata arkivet
+[rita-oversiktsplan-origomap](https://github.com/ritaplan/rita-oversiktsplan-origomap).
+
+**Exempel att prova med** finns i [`exempel/`](exempel/): en planhandling på 42 sidor
+([`Exempel_planhandling_Exempelstad.docx`](exempel/Exempel_planhandling_Exempelstad.docx)) och planen som hör till den
+([`Exempelplan_Exempelstad.gpkg`](exempel/Exempelplan_Exempelstad.gpkg)). Det är samma plan som i testkartan.
+
+Webbkartan är ett **första prov** och kan ändras mycket. Vad den inte klarar än står i
+[Kända begränsningar](docs/kanda-begransningar.md).
 
 ## Installera
 
@@ -89,6 +150,9 @@ Fler detaljer, steg för steg: [Användarhandbok](docs/anvandning.md), även på
 
 - [ritaplan.xyz](https://ritaplan.xyz): webbsidan om Rita-pluginen
 - [Användarhandbok](docs/anvandning.md): steg för steg genom alla moment och verktyg
+- [Webbkarta](docs/handbok/webbkarta.md): texten som styr kartan, och exporten för webbservern
+- [rita-oversiktsplan-origomap](https://github.com/ritaplan/rita-oversiktsplan-origomap): Origo-sidan och
+  GeoServer-skriptet som eget verktyg
 - [Datamodell](docs/datamodell.md): tabellerna och var de avviker från Boverkets mall
 - [Symbologi](docs/symbologi.md): symbolerna per innehållstyp och varför de ser ut som de gör
 - [Kända begränsningar](docs/kanda-begransningar.md): vad som inte är provat eller saknas
