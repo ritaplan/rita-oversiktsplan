@@ -2,6 +2,16 @@
 
 Formatet följer [Keep a Changelog](https://keepachangelog.com/sv/1.1.0/), versionsnumren [Semantic Versioning](https://semver.org/lang/sv/).
 
+## [Ej utgiven]
+
+### Stilar för GeoServer
+
+- **Etiketterna följer med i stilfilerna igen med QGIS 4.4.** Etiketten *namn – värde* (till exempel riksintressena)
+  och *namn* med etappen på en egen rad var skrivna med `coalesce` och `trim`, som QGIS 4.4 inte kan skriva i en SLD:
+  etiketten hoppades över, och lagret i GeoServer fick inga namn. Uttrycken skrivs nu med `if(… IS NULL, …)`, med
+  samma text i kartan, och stilfilen får GeoServers `if_then_else(isNull(namn), …)` som förut.
+- Fil för fil: `core/symbology.py`, `core/sld.py`.
+
 ## [0.1.31] – webbkartan i Hajk
 
 ### Webbkarta

@@ -302,14 +302,18 @@ def apply_labels(layer: QgsVectorLayer, category: model.Category, stages=()) -> 
     buffer.setColor(QColor(255, 255, 255))
     text.setBuffer(buffer)
     settings = QgsPalLayerSettings()
+    # Uttrycken skrivs med if(… IS NULL, …) och ||: det är vad QGIS kan skriva i en stilfil (SLD) för GeoServer.
+    # coalesce, trim och CASE hoppar QGIS 4.4 över där, och då får lagret i GeoServer ingen etikett alls.
+    name = QgsExpression.quotedColumnRef(NAME_FIELD)
     if stages and category.key == LAND_USE and layer.fields().indexOf(STAGE_FIELD) >= 0:
         # namnet och etappen på var sin rad, så att utbyggnadsordningen går att läsa i kartan
-        name, stage = QgsExpression.quotedColumnRef(NAME_FIELD), QgsExpression.quotedColumnRef(STAGE_FIELD)
-        settings.fieldName = f"trim(coalesce({name}, '') || if({stage} IS NULL, '', '\n' || {stage}))"
+        stage = QgsExpression.quotedColumnRef(STAGE_FIELD)
+        settings.fieldName = (f"if({name} IS NULL, if({stage} IS NULL, '', {stage}), "
+                              f"if({stage} IS NULL, {name}, {name} || '\n' || {stage}))")
         settings.isExpression = True
     elif group is not None and group.value_in_label:  # "Vänern – Turism och rörligt friluftsliv", eller bara värdet
         field = QgsExpression.quotedColumnRef(styles.field_for(category.key))
-        settings.fieldName = f"coalesce({QgsExpression.quotedColumnRef(NAME_FIELD)} || ' – ', '') || {field}"
+        settings.fieldName = f"if({name} IS NULL, {field}, {name} || ' – ' || {field})"
         settings.isExpression = True
     else:
         settings.fieldName = NAME_FIELD

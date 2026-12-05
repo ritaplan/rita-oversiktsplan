@@ -517,6 +517,18 @@ class GeoServerTests(unittest.TestCase):
         root = ET.fromstring(sld.for_geoserver(plain))
         self.assertEqual([c.tag for c in next(root.iter(SE + "Rule"))], [SE + "LineSymbolizer"])
 
+    def test_a_null_test_in_a_label_becomes_geoservers_isnull_function(self):
+        label = ('<se:Label><ogc:Function name="if_then_else"><ogc:PropertyIsNull><ogc:PropertyName>namn'
+                 '</ogc:PropertyName></ogc:PropertyIsNull><ogc:PropertyName>varde</ogc:PropertyName>'
+                 '<ogc:PropertyName>namn</ogc:PropertyName></ogc:Function></se:Label>')
+        text = self.QGIS_SLD.replace("</se:Rule>", f"<se:TextSymbolizer>{label}</se:TextSymbolizer></se:Rule>")
+        function = next(f for f in ET.fromstring(sld.for_geoserver(text)).iter(OGC + "Function")
+                        if f.get("name") == "if_then_else")
+        self.assertEqual([child.tag for child in function], [OGC + "Function", OGC + "PropertyName",
+                                                              OGC + "PropertyName"])
+        self.assertEqual(function[0].get("name"), "isNull")
+        self.assertEqual(function[0].find(OGC + "PropertyName").text, "namn")
+
 
 class HideLabelsTests(unittest.TestCase):
     def setUp(self):
@@ -571,7 +583,10 @@ class ExportSldTests(unittest.TestCase):
         # GeoServer har ingen coalesce och vägrar ta emot en stil med den (riksintressenas etikett namn – värde)
         for path in folder.glob("*.sld"):
             self.assertNotIn('"coalesce"', path.read_text(encoding="utf-8"), path.name)
-        self.assertIn('"if_then_else"', (folder / "innehall_op_riksintressenop_polygon.sld").read_text(encoding="utf-8"))
+        label = (folder / "innehall_op_riksintressenop_polygon.sld").read_text(encoding="utf-8")
+        self.assertIn('"if_then_else"', label)
+        self.assertIn('"isNull"', label)  # GeoServers funktion, inte filtret PropertyIsNull
+        self.assertNotIn("PropertyIsNull", label.split("<se:Label>", 1)[1].split("</se:Label>", 1)[0])
 
 
 class DashPatternTests(unittest.TestCase):

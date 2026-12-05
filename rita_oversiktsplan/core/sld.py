@@ -16,6 +16,10 @@ QGIS skriver uttrycksfunktionen ``coalesce`` (till exempel i etiketten *namn –
 samma namn, men den funktionen finns inte i GeoServer, som då vägrar ta emot stilen. Den görs om till GeoServers
 ``if_then_else(isNull(x), reserv, uttrycket)``, där ``x`` är det första fältet i uttrycket.
 
+Pluginets etiketter skrivs i stället med ``if(x IS NULL, …)``, som QGIS skriver som ``if_then_else`` med ett
+``ogc:PropertyIsNull`` som första argument. Det är ett filter, inte ett uttryck, och görs om till GeoServers funktion
+``isNull(x)``: samma form som ovan, som är provad i GeoServer.
+
 Allt annat i filen lämnas orört.
 
 Provat i GeoServer 3.0.2 (december 2026, pilarna och etiketterna; egna SVG-symboler inte). Vridningen bygger på att GeoServers vinkel räknas så att en symbol som pekar åt
@@ -119,6 +123,18 @@ def _without_coalesce(root: ET.Element) -> None:
         function.extend([test, fallback, first])
 
 
+def _null_tests_as_functions(root: ET.Element) -> None:
+    """``ogc:PropertyIsNull`` som argument till en funktion → ``isNull(fältet)`` (se modulens beskrivning)."""
+    for function in list(root.iter(_q(OGC, "Function"))):
+        for index, argument in enumerate(list(function)):
+            if argument.tag != _q(OGC, "PropertyIsNull"):
+                continue
+            test = ET.Element(_q(OGC, "Function"), {"name": "isNull"})
+            test.extend(list(argument))
+            function.remove(argument)
+            function.insert(index, test)
+
+
 def for_geoserver(sld: str, geometry: str = "geom", files: Optional[dict[str, bytes]] = None) -> str:
     """Gör om pilspetsar i linjeändar och egna punktsymboler till GeoServers form. ``geometry`` är
     geometrikolumnens namn i tjänsten (``geom`` i pluginets GeoPackage och PostGIS-schema). Bilderna till de egna
@@ -126,6 +142,7 @@ def for_geoserver(sld: str, geometry: str = "geom", files: Optional[dict[str, by
     root = ET.fromstring(sld)
     _external_files(root, files if files is not None else {})
     _without_coalesce(root)
+    _null_tests_as_functions(root)
     for rule in root.iter(_q(SE, "Rule")):
         for index, symbolizer in enumerate(list(rule)):
             if symbolizer.tag != _q(SE, "LineSymbolizer"):
