@@ -2,7 +2,7 @@
 
 Formatet följer [Keep a Changelog](https://keepachangelog.com/sv/1.1.0/), versionsnumren [Semantic Versioning](https://semver.org/lang/sv/).
 
-## [Ej utgiven]
+## [0.1.32] – etiketterna för GeoServer i QGIS 4.4
 
 ### Stilar för GeoServer
 
