@@ -83,7 +83,7 @@ def list_items(items: list[str], num_id: int) -> str:
 
 
 def table(part: Table) -> str:
-    border = f'<w:{{0}} w:val="single" w:sz="4" w:space="0" w:color="C9C9C2"/>'
+    border = '<w:{0} w:val="single" w:sz="4" w:space="0" w:color="C9C9C2"/>'
     borders = "".join(border.format(side) for side in ("top", "left", "bottom", "right", "insideH", "insideV"))
     columns = len(part.rows[0])
     grid = "".join(f'<w:gridCol w:w="{TEXT_WIDTH_TWIPS // columns}"/>' for _ in range(columns))
@@ -95,7 +95,7 @@ def table(part: Table) -> str:
                f'</w:tblPr><w:tblGrid>{grid}</w:tblGrid>')
     for index, row in enumerate(part.rows):
         header = index == 0
-        shade = f'<w:tcPr><w:shd w:val="clear" w:color="auto" w:fill="E6EDE9"/></w:tcPr>' if header else ""
+        shade = '<w:tcPr><w:shd w:val="clear" w:color="auto" w:fill="E6EDE9"/></w:tcPr>' if header else ""
         trpr = "<w:trPr><w:tblHeader/></w:trPr>" if header else ""
         cells = "".join(f'<w:tc>{shade}<w:p><w:pPr><w:pStyle w:val="Tabelltext"/></w:pPr>'
                         f'{run(cell, "<w:b/>" if header else "")}</w:p></w:tc>' for cell in row)

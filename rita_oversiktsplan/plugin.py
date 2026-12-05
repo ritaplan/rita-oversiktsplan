@@ -22,8 +22,8 @@ from qgis.PyQt.QtWidgets import QAction, QApplication, QFileDialog, QMenu, QMess
 from qgis.PyQt import sip
 
 from .core import (archive, checkout, content, editing, export_lm, geopackage, importer, model, relations, settings,
-                   kommunyta, riksintressen, sld, storage, styles, symbol_settings, underlag, utbyggnad)
-from .core import documents, origo, webbkarta
+                   kommunyta, riksintressen, storage, styles, symbol_settings, underlag, utbyggnad)
+from .core import documents, hajk, origo, webbkarta
 from .core import ngp_client as ngp
 from .core.preview_server import PreviewServer
 from .core.project import (PlanError, active_plan_group, draft_layers, find_plan_group, is_read_only, layer_in_group,
@@ -48,7 +48,7 @@ from .gui.database_manager_dialog import DatabaseManagerDialog
 from .gui.select_tool import SelectTool
 from .gui.settings_dialog import SettingsDialog
 from .gui.symbol_dialog import SymbolDialog
-from .gui.webbkarta_dialog import ORIGO, WebbkartaDialog
+from .gui.webbkarta_dialog import HAJK, ORIGO, WebbkartaDialog
 from .gui.toolbar import PlanToolBar, icon
 
 MENU = "&Rita Översiktsplan"
@@ -77,6 +77,8 @@ TITLE = "Rita Översiktsplan"
 BRAND_ICON = Path(__file__).parent / "icon.svg"
 WEBBKARTA_WMS = "rita_oversiktsplan/webbkarta_wms"  # förra Origo-exportens WMS-adress och arbetsyta
 WEBBKARTA_WORKSPACE = "rita_oversiktsplan/webbkarta_arbetsyta"
+WEBBKARTA_HAJK = "rita_oversiktsplan/webbkarta_hajk"  # förra Hajk-exportens adress till Hajk och kartans namn
+WEBBKARTA_HAJK_MAP = "rita_oversiktsplan/webbkarta_hajk_karta"
 NO_PLAN = "Ingen översiktsplan är öppen. Skapa en med Ny översiktsplan eller öppna en befintlig."
 
 
@@ -473,8 +475,8 @@ class OversiktsplanPlugin:
 
     def open_webbkarta(self) -> Optional[Path]:
         """Webbkarta: planhandlingens text bredvid en karta som följer läsningen (se core.webbkarta). Dialogen
-        förhandsvisar i webbläsaren och exporterar ett paket för webbservern: fristående eller Origo med GeoServer
-        (core.origo). Returnerar exportens index.html."""
+        förhandsvisar i webbläsaren och exporterar ett paket för webbservern: fristående, Origo med GeoServer
+        (core.origo) eller Hajk med GeoServer (core.hajk). Returnerar exportens index.html."""
         group = self._group()
         if group is None:
             return None
@@ -488,7 +490,9 @@ class OversiktsplanPlugin:
                                  self.iface.mainWindow(), open_bookmarks=self.open_document,
                                  preview=partial(self.preview_webbkarta, group),
                                  wms=stored.value(WEBBKARTA_WMS, "", type=str),
-                                 workspace=stored.value(WEBBKARTA_WORKSPACE, "", type=str))
+                                 workspace=stored.value(WEBBKARTA_WORKSPACE, "", type=str),
+                                 hajk=stored.value(WEBBKARTA_HAJK, "", type=str),
+                                 hajk_map=stored.value(WEBBKARTA_HAJK_MAP, "", type=str))
         if not dialog.exec():
             return None
         package, folder = dialog.package(), dialog.folder_path()
@@ -497,6 +501,12 @@ class OversiktsplanPlugin:
                 stored.setValue(WEBBKARTA_WMS, dialog.wms_url())
                 stored.setValue(WEBBKARTA_WORKSPACE, dialog.workspace_name())
                 index = origo.export(group, dialog.document_path(), folder, dialog.wms_url(), dialog.workspace_name())
+            elif package == HAJK:
+                stored.setValue(WEBBKARTA_HAJK, dialog.hajk_address())
+                stored.setValue(WEBBKARTA_HAJK_MAP, dialog.hajk_map_name())
+                stored.setValue(WEBBKARTA_WORKSPACE, dialog.workspace_name())
+                index = hajk.export(group, dialog.document_path(), folder, dialog.hajk_address(),
+                                    dialog.hajk_map_name(), dialog.workspace_name())
             else:
                 index = webbkarta.export(group, dialog.document_path(), folder)
         except (OSError, ValueError) as exc:
@@ -507,6 +517,12 @@ class OversiktsplanPlugin:
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
             self._info(f"Origo-paketet är sparat i {folder}. Lägg mappen webb på webbservern och ställ in GeoServer "
                        f"med skriptet i mappen geoserver; stegen står i {origo.README}.")
+        elif package == HAJK:
+            # Hajk-sidan behöver Hajk och GeoServer på servern, så den kan inte visas här: visa mappen i stället.
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
+            self._info(f"Hajk-paketet är sparat i {folder}. Ställ in GeoServer med skriptet i mappen geoserver, lägg "
+                       f"in kartan i Hajk med skriptet i mappen hajk och lägg mappen webb på samma server som Hajk; "
+                       f"stegen står i {hajk.README}.")
         else:
             # Genom den lilla webbservern på den här datorn, så att bakgrundskartan syns (inte från disken).
             QDesktopServices.openUrl(QUrl(self.preview.start(index.parent)))

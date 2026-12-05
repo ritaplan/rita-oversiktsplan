@@ -21,4 +21,4 @@ COVER = Cover(
 
 CONTENT = del1_inledning.CONTENT + del2_orter_och_mark.CONTENT + del3_hansyn_och_konsekvenser.CONTENT
 
-__all__ = ["Bullets", "CONTENT", "COVER", "Cover", "Image", "Numbered", "Table"]
+__all__ = ["Bullets", "CONTENT", "COVER", "Columns", "Cover", "Image", "Numbered", "Table"]

@@ -9,7 +9,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Callable, Optional
 
-from qgis.PyQt.QtCore import Qt
+from qgis.PyQt.QtCore import QRegularExpression, Qt
+from qgis.PyQt.QtGui import QRegularExpressionValidator
 from qgis.PyQt.QtWidgets import (QButtonGroup, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout,
                                  QGroupBox, QHBoxLayout, QLabel, QLineEdit, QPushButton, QRadioButton, QVBoxLayout,
                                  QWidget)
@@ -36,23 +37,31 @@ PACKAGES = {
             "webbservern, mappen <i>geoserver</i> har stilarna och ett skript som ställer in GeoServer. Se "
             "LASMIG.txt.",
             "webbkarta_origo"),
-    HAJK: ("Hajk", "Kommer senare.", "webbkarta_hajk"),
+    HAJK: ("Hajk med GeoServer",
+           "Hajk i kartdelen och planens lager från GeoServer genom Hajk (planen i PostGIS). Mappen <i>webb</i> läggs "
+           "på samma server som Hajk, mappen <i>hajk</i> har kartan och lagret för Hajk och mappen <i>geoserver</i> "
+           "stilarna och skriptet för GeoServer. Se LASMIG.txt.",
+           "webbkarta_hajk"),
 }
 WIDTH = 740
 DEFAULT_WMS = "/geoserver/oversiktsplan/wms"
 DEFAULT_WORKSPACE = "oversiktsplan"
+DEFAULT_HAJK = "/hajk/"
+DEFAULT_HAJK_MAP = "oversiktsplan"
+MAP_NAME = QRegularExpression(r"^[A-Za-z0-9_-]+$")
 
 
 class WebbkartaDialog(QDialog):
     """``documents`` är planhandlingarna som planen har kopplingar till; ``check(dokument)`` ger en text om
     dokumentets bokmärken (``webbkarta.check_document``). ``preview(dokument)`` visar webbkartan i webbläsaren och
     ger ett felmeddelande eller None. ``open_bookmarks`` öppnar Skapa bokmärken i planhandling (länken i
-    upplysningen); dialogen stängs då. ``wms`` och ``workspace`` är förra exportens värden för Origo."""
+    upplysningen); dialogen stängs då. ``wms`` och ``workspace`` är förra exportens värden för Origo och Hajk,
+    ``hajk`` och ``hajk_map`` förra Hajk-exportens adress till Hajk och kartans namn."""
 
     def __init__(self, documents: list[Path], check: Callable[[Path], str], parent=None,
                  open_bookmarks: Optional[Callable[[], object]] = None,
                  preview: Optional[Callable[[Path], Optional[str]]] = None,
-                 wms: str = "", workspace: str = ""):
+                 wms: str = "", workspace: str = "", hajk: str = "", hajk_map: str = ""):
         super().__init__(parent)
         self.setWindowTitle("Webbkarta")
         self.resize(WIDTH, 0)
@@ -126,8 +135,24 @@ class WebbkartaDialog(QDialog):
                 self.wms.textChanged.connect(self._update)
                 self.workspace.textChanged.connect(self._update)
             if key == HAJK:
-                radio.setEnabled(False)
-                label.setEnabled(False)
+                self.hajk_fields = QWidget()
+                fields = QFormLayout(self.hajk_fields)
+                fields.setContentsMargins(22, 0, 0, 6)
+                self.hajk = QLineEdit(hajk or DEFAULT_HAJK)
+                self.hajk.setToolTip("Hajks adress sett från webbsidan, som /hajk/. Sidan måste ligga på samma server "
+                                     "som Hajk. Kartbilden hämtas genom Hajks proxy till GeoServer.")
+                self.hajk_map = QLineEdit(hajk_map or DEFAULT_HAJK_MAP)
+                self.hajk_map.setValidator(QRegularExpressionValidator(MAP_NAME, self.hajk_map))
+                self.hajk_map.setToolTip("Kartans namn i Hajk (?m=…): bokstäver a–z, siffror, - och _. Lagret i Hajk "
+                                         "heter <namnet>_plan.")
+                self.hajk_workspace = QLineEdit(workspace or DEFAULT_WORKSPACE)
+                self.hajk_workspace.setToolTip("Arbetsytan i GeoServer där planens lager ska ligga.")
+                fields.addRow("Hajks adress", self.hajk)
+                fields.addRow("Kartans namn i Hajk", self.hajk_map)
+                fields.addRow("Arbetsyta i GeoServer", self.hajk_workspace)
+                export_layout.addWidget(self.hajk_fields)
+                for field in (self.hajk, self.hajk_map, self.hajk_workspace):
+                    field.textChanged.connect(self._update)
         self.radios[STANDALONE].setChecked(True)
         self.packages.buttonToggled.connect(self._package_changed)
 
@@ -169,14 +194,22 @@ class WebbkartaDialog(QDialog):
         return Path(text) if text else None
 
     def package(self) -> str:
-        """Paketet som ska exporteras: ``STANDALONE``, ``ORIGO`` (eller ``HAJK``, som inte går att välja än)."""
+        """Paketet som ska exporteras: ``STANDALONE``, ``ORIGO`` eller ``HAJK``."""
         return next((key for key, radio in self.radios.items() if radio.isChecked()), STANDALONE)
 
     def wms_url(self) -> str:
         return self.wms.text().strip()
 
     def workspace_name(self) -> str:
-        return self.workspace.text().strip()
+        """Arbetsytan i GeoServer för paketet som är valt (Origo och Hajk har var sitt fält)."""
+        field = self.hajk_workspace if self.package() == HAJK else self.workspace
+        return field.text().strip()
+
+    def hajk_address(self) -> str:
+        return self.hajk.text().strip()
+
+    def hajk_map_name(self) -> str:
+        return self.hajk_map.text().strip()
 
     # -- händelser ----------------------------------------------------------------------------------------------------
     def showEvent(self, event) -> None:
@@ -210,6 +243,7 @@ class WebbkartaDialog(QDialog):
 
     def _package_changed(self, *_) -> None:
         self.origo_fields.setVisible(self.package() == ORIGO)
+        self.hajk_fields.setVisible(self.package() == HAJK)
         self._default_folder()
         self._update()
         if self.isVisible():
@@ -256,4 +290,7 @@ class WebbkartaDialog(QDialog):
         export = ok and self.folder_path() is not None
         if self.package() == ORIGO:
             export = export and bool(self.wms_url()) and bool(self.workspace_name())
+        elif self.package() == HAJK:
+            export = export and bool(self.hajk_address()) and bool(self.workspace_name()) \
+                and MAP_NAME.match(self.hajk_map_name()).hasMatch()
         self.buttons.button(QDialogButtonBox.StandardButton.Ok).setEnabled(export)

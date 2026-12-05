@@ -2,6 +2,21 @@
 
 Formatet följer [Keep a Changelog](https://keepachangelog.com/sv/1.1.0/), versionsnumren [Semantic Versioning](https://semver.org/lang/sv/).
 
+## [0.1.31] – webbkartan i Hajk
+
+### Webbkarta
+
+- **Nytt paket: Hajk med GeoServer.** Webbkartans textdel bredvid en [Hajk](https://github.com/hajkmap/Hajk)-karta,
+  med planens lager från GeoServer genom Hajks proxy. Dialogen frågar efter Hajks adress, kartans namn i Hajk och
+  arbetsytan i GeoServer. Paketet har sidan (`webb/`, läggs på samma server som Hajk), kartan och lagret för Hajk med
+  skriptet `installera_i_hajk.py` (`hajk/`) och stilarna och skriptet för GeoServer (`geoserver/`), som
+  Origo-paketet. `LASMIG.txt` beskriver stegen.
+- Hajk ligger i en iframe i kartdelen, utan Hajks egna menyer. Temat i texten byter lager i GeoServer, och webbkartans
+  markering och namn ritas ovanpå planens lager med Hajks egna vektorlager. *Hela planen* står under Hajks
+  zoomknappar, i Hajks stil. Kartan är i SWEREF 99 TM; proj4js (MIT) följer med för att räkna om planens objekt.
+- Provat på en server med exempelplanen, Hajk 4.3 (Node-backend) och GeoServer 3.0.2, i dator och mobil.
+- Fil för fil: `core/hajk.py` (ny), `webbkarta/hajk/` (ny), `gui/webbkarta_dialog.py`, `plugin.py`.
+
 ## [0.1.30] – sökning i webbkartan
 
 ### Webbkarta

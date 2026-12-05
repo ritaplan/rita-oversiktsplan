@@ -28,7 +28,7 @@ EXPORT_TIP = ("Leverans och export: kontrollera planen mot Lantmäteriets format
               "JSON-fil, leverera den till Nationella geodataplattformen (kräver producentbehörighet) eller samla den i "
               "ett arkivpaket")
 WEBBKARTA_TIP = ("Webbkarta: planhandlingens text bredvid en karta som följer läsningen. Förhandsvisa "
-                 "i webbläsaren, eller exportera ett paket för webbservern (fristående eller Origo med GeoServer).")
+                 "i webbläsaren, eller exportera ett paket för webbservern (fristående, eller Origo eller Hajk med GeoServer).")
 DOCUMENT_TIP = ("Skapa bokmärken i planhandling: öppnar programmet som ger planhandlingens textavsnitt (Word) "
                 "bokmärken i en kopia av dokumentet och kopplar dem till planens innehåll")
 SELECT_TIP = ("Markera: klicka eller dra en rektangel för att markera planens innehåll (välj objekt om flera ligger på "

@@ -3,6 +3,7 @@ teckenförklaring), kontrollen av dokumentets bokmärken och förhandsvisningens
 
 Testdokumentet görs här: tre rubriker med bokmärkena ``op_a1b2c3d4e5f6``, ``op_0f9e8d7c6b5a`` (Rubrik 2) och
 ``op_112233445566``, en bild under den första och tre sidor (Words sidbrytningar)."""
+import importlib.util
 import json
 import sys
 import tempfile
@@ -56,9 +57,9 @@ def _text(text):
     return f'<w:p><w:r><w:t xml:space="preserve">{text}</w:t></w:r></w:p>'
 
 
-IMAGE = (f'<w:p><w:r><w:drawing><wp:inline><wp:extent cx="1905000" cy="952500"/>'
-         f'<wp:docPr id="1" name="Bild 1" descr="Karta över Norrby"/><a:graphic><a:graphicData>'
-         f'<a:blip r:embed="rIdBild"/></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>')
+IMAGE = ('<w:p><w:r><w:drawing><wp:inline><wp:extent cx="1905000" cy="952500"/>'
+         '<wp:docPr id="1" name="Bild 1" descr="Karta över Norrby"/><a:graphic><a:graphicData>'
+         '<a:blip r:embed="rIdBild"/></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>')
 
 
 def write_document(path: Path) -> Path:
@@ -362,6 +363,10 @@ class ExportTests(ToolCase):
             if package == webbkarta_dialog.ORIGO:
                 dialog.wms.setText("/geoserver/op/wms")
                 dialog.workspace.setText("op")
+            if package == webbkarta_dialog.HAJK:
+                dialog.hajk.setText("/karta/hajk")
+                dialog.hajk_map.setText("op2040")
+                dialog.hajk_workspace.setText("op")
             self.assertTrue(dialog.buttons.button(dialog.buttons.StandardButton.Ok).isEnabled())
             return QDialog.DialogCode.Accepted
         with mock.patch.object(WebbkartaDialog, "exec", new=accept), \
@@ -421,6 +426,67 @@ class ExportTests(ToolCase):
         self.assertIn("LASMIG.txt", told)
         self.assertEqual(FakeSettings.values["rita_oversiktsplan/webbkarta_wms"], "/geoserver/op/wms")
 
+    def test_the_hajk_package_has_the_page_the_hajk_map_and_what_geoserver_needs(self):
+        from rita_oversiktsplan.core import hajk
+        folder = Path(self.tmp.name) / "hajk"
+        index, told, url = self._export(webbkarta_dialog.HAJK, folder)
+        self.assertEqual(Path(url.toLocalFile()), folder)  # mappen visas i Utforskaren
+        web, maps, config = folder / "webb", folder / "hajk", folder / "geoserver"
+        self.assertEqual(index, web / "index.html")
+        page = index.read_text(encoding="utf-8")
+        self.assertIn("data-annan-karta", page)
+        # proj4 före textkartan och hajk.js efter, med en version i adressen mot webbläsarens cache
+        self.assertLess(page.index('src="proj4.js?v='), page.index('src="textkarta.js"'))
+        self.assertLess(page.index('src="textkarta.js"'), page.index(f'src="{hajk.versioned("hajk.js")}"'))
+        self.assertIn('href="hajk.css?v=', page)
+        self.assertIn('src="vendor/ol.js"', page)  # textkartan ritar med webbkartans OpenLayers
+        self.assertIn('id="sokruta"', page)
+        for name in ("hajk.js", "hajk.css", "proj4.js", "LICENSE-proj4.md", "textkarta.js", "plan.json"):
+            self.assertTrue((web / name).is_file(), name)
+        setup = json.loads((web / "hajk.json").read_text(encoding="utf-8"))
+        self.assertEqual(setup["karta"], "/karta/hajk/?m=op2040&clean=true")
+        self.assertEqual([p["code"] for p in setup["projektioner"]], ["EPSG:3006"])
+        layers = json.loads((config / "geoserver-lager.json").read_text(encoding="utf-8"))
+        self.assertEqual(setup["ordning"], [f"op:{layer['lager']}" for layer in layers])
+        for layer in layers:
+            self.assertTrue((config / f"{layer['lager']}.sld").is_file(), layer["lager"])
+        self.assertTrue((config / "konfigurera_geoserver.py").is_file())
+        layer = json.loads((maps / "lager.json").read_text(encoding="utf-8"))
+        self.assertEqual(layer["id"], "op2040_plan")
+        self.assertEqual(layer["url"], "/karta/hajk/api/v2/proxy/geoserver/op/wms")  # genom Hajks proxy
+        self.assertTrue(layer["singleTile"])
+        settings = json.loads((maps / "op2040.json").read_text(encoding="utf-8"))
+        self.assertEqual(settings["map"]["projection"], "EPSG:3006")
+        options = settings["tools"][0]["options"]
+        self.assertEqual([l["id"] for g in options["groups"] for l in g["layers"]], ["op2040_plan"])
+        self.assertLess(options["groups"][0]["layers"][0]["drawOrder"], 100)  # under textkartans markering
+        readme = (folder / "LASMIG.txt").read_text(encoding="utf-8")
+        for text in ("GEOSERVER_ARBETSYTA=op", "PROXY_GEOSERVER", "installera_i_hajk.py --app-data"):
+            self.assertIn(text, readme)
+        self.assertFalse(any(path.suffix in (".sld", ".py") for path in web.rglob("*")))  # bara sidan i webb/
+        self.assertIn("LASMIG.txt", told)
+        self.assertEqual(FakeSettings.values["rita_oversiktsplan/webbkarta_hajk_karta"], "op2040")
+
+        # installera_i_hajk.py lägger in kartan och lagret i Hajks App_Data, och kan köras om
+        app_data = Path(self.tmp.name) / "App_Data"
+        app_data.mkdir()
+        (app_data / "layers.json").write_text(json.dumps({"wmslayers": [{"id": "annat"}], "wfslayers": []}),
+                                              encoding="utf-8")
+        spec = importlib.util.spec_from_file_location("installera_i_hajk", maps / "installera_i_hajk.py")
+        script = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(script)
+        for _ in range(2):
+            self.assertEqual(script.install(app_data, maps), ("op2040", "op2040_plan"))
+        store = json.loads((app_data / "layers.json").read_text(encoding="utf-8"))
+        self.assertEqual([l["id"] for l in store["wmslayers"]], ["annat", "op2040_plan"])
+        self.assertTrue((app_data / "op2040.json").is_file())
+
+        # en ny export med ett annat namn på kartan lämnar bara den nya kartan i hajk/
+        hajk.export(self.group, self.docx, folder, "/hajk/", "ny", "op")
+        self.assertEqual(sorted(p.name for p in maps.glob("*.json")), ["lager.json", "ny.json"])
+        with self.assertRaises(ValueError):
+            hajk.export(self.group, self.docx, folder, "/hajk/", "../ny", "op")
+
 
 class FakeSettings:
     """QgsSettings utan att röra användarens profil."""
@@ -453,7 +519,33 @@ class DialogTests(unittest.TestCase):
             dialog.folder.setText("")
             self.assertFalse(dialog.buttons.button(dialog.buttons.StandardButton.Ok).isEnabled())
 
-    def test_the_packages_are_standalone_origo_and_hajk_later(self):
+    def test_the_hajk_package_asks_for_hajk_the_map_name_and_the_workspace(self):
+        with tempfile.TemporaryDirectory() as folder:
+            docx = Path(folder) / "plan_bokmarken.docx"
+            docx.write_bytes(b"")
+            dialog = WebbkartaDialog([docx], lambda d: "", workspace="op")
+            self.addCleanup(dialog.deleteLater)
+            ok = dialog.buttons.button(dialog.buttons.StandardButton.Ok)
+            self.assertTrue(dialog.hajk_fields.isHidden())
+            dialog.radios[webbkarta_dialog.HAJK].setChecked(True)
+            self.assertFalse(dialog.hajk_fields.isHidden())
+            self.assertTrue(dialog.origo_fields.isHidden())
+            self.assertEqual(dialog.folder_path(), Path(folder) / "webbkarta_hajk")
+            self.assertEqual((dialog.hajk_address(), dialog.hajk_map_name(), dialog.workspace_name()),
+                             ("/hajk/", "oversiktsplan", "op"))
+            self.assertTrue(ok.isEnabled())
+            dialog.hajk_map.setText("")
+            self.assertFalse(ok.isEnabled())  # kartan behöver ett namn
+            dialog.hajk_map.setText("op2040")
+            dialog.hajk.setText("")
+            self.assertFalse(ok.isEnabled())  # och Hajks adress
+            dialog.hajk.setText("/hajk/")
+            dialog.hajk_workspace.setText("")
+            self.assertFalse(ok.isEnabled())
+            dialog.hajk_workspace.setText("op")
+            self.assertTrue(ok.isEnabled())
+
+    def test_the_packages_are_standalone_origo_and_hajk(self):
         with tempfile.TemporaryDirectory() as folder:
             docx = Path(folder) / "plan_bokmarken.docx"
             docx.write_bytes(b"")
@@ -463,7 +555,7 @@ class DialogTests(unittest.TestCase):
             self.assertEqual(ok.text(), "Exportera")
             self.assertEqual(dialog.package(), webbkarta_dialog.STANDALONE)
             self.assertTrue(dialog.origo_fields.isHidden())
-            self.assertFalse(dialog.radios[webbkarta_dialog.HAJK].isEnabled())
+            self.assertTrue(dialog.radios[webbkarta_dialog.HAJK].isEnabled())
             dialog.radios[webbkarta_dialog.ORIGO].setChecked(True)
             self.assertEqual(dialog.package(), webbkarta_dialog.ORIGO)
             self.assertFalse(dialog.origo_fields.isHidden())

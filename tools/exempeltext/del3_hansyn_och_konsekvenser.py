@@ -1,6 +1,6 @@
 """Riksintressen, miljökvalitetsnormer, LIS, kulturmiljö, klimatrisker, övriga förhållanden, mellankommunala
 intressen, regionplan, konsekvenser, länsstyrelsens invändningar, framtagandeprocessen och övrig information."""
-from .typer import Bullets, Image, Numbered, Table
+from .typer import Bullets, Image, Table
 
 CONTENT = [
     (1, "Riksintressen", [

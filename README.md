@@ -51,7 +51,8 @@ En översiktsplan som påbörjas 1 januari 2027 eller senare ska kunna tillgäng
   (en rubrik som heter som ett värde i ÖP-katalogen eller som ett objekt), och ett helt tema eller en hel innehållstyp
   kan kopplas med ett kryss.
 - **Gör en webbkarta** där texten styr kartan: planhandlingen bredvid en karta som visar det du läser. Den exporteras
-  för webbservern, fristående eller med [Origo](https://github.com/origo-map/origo) och GeoServer. Se
+  för webbservern, fristående eller med [Origo](https://github.com/origo-map/origo) eller
+  [Hajk](https://github.com/hajkmap/Hajk) och GeoServer. Se
   [Webbkarta](#webbkarta) nedan.
 - **Förbereder för arkivering:** arkivpaket med bevarandemetadata enligt Boverkets specifikation för
   långtidsbevarande (PREMIS), och en kontroll av att paketet inte ändrats.
@@ -67,7 +68,7 @@ I en översiktsplan är texten det viktiga och kartan ett stöd. Webbkartan visa
 handlar om. Kopplingen mellan text och karta är bokmärkena som du sätter med *Skapa bokmärken i planhandling*.
 
 **Prova testkartan:** <https://31.70.120.92/oversiktsplan/> – en påhittad översiktsplan för Exempelstads kommun,
-publicerad med Origo och GeoServer.
+publicerad med Origo och GeoServer. Samma plan i Hajk: <https://31.70.120.92/hajk/oversiktsplan/>.
 
 <p align="center">
   <img src="docs/images/webbkarta-avsnitt.png" alt="Webbkartan: avsnittet om Norrby i texten, och kartan zoomad till utvecklingsområdet Norrby som är markerat" width="720">
@@ -104,10 +105,12 @@ Det här finns i webbkartan:
      OpenStreetMap som bakgrund.
    - **Origo med GeoServer:** sidan med [Origo](https://github.com/origo-map/origo) i kartdelen, planens lager från
      GeoServer (planen i PostGIS) och ett skript som ställer in GeoServer.
-   - **Hajk** kommer senare.
+   - **Hajk med GeoServer:** sidan med [Hajk](https://github.com/hajkmap/Hajk) i kartdelen, planens lager från
+     GeoServer genom Hajk (planen i PostGIS), kartan för Hajk och skript som ställer in Hajk och GeoServer.
 
-Har du bara en fristående export och vill göra Origo-sidan på servern finns verktygen i det separata arkivet
-[rita-oversiktsplan-origomap](https://github.com/ritaplan/rita-oversiktsplan-origomap).
+Har du bara en fristående export och vill göra Origo- eller Hajk-sidan på servern finns verktygen i de separata
+arkiven [rita-oversiktsplan-origomap](https://github.com/ritaplan/rita-oversiktsplan-origomap) och
+[rita-oversiktsplan-hajk](https://github.com/ritaplan/rita-oversiktsplan-hajk).
 
 **Exempel att prova med** finns i [`exempel/`](exempel/): en planhandling på 42 sidor
 ([`Exempel_planhandling_Exempelstad.docx`](exempel/Exempel_planhandling_Exempelstad.docx)) och planen som hör till den
@@ -153,6 +156,7 @@ Fler detaljer, steg för steg: [Användarhandbok](docs/anvandning.md), även på
 - [Webbkarta](docs/handbok/webbkarta.md): texten som styr kartan, och exporten för webbservern
 - [rita-oversiktsplan-origomap](https://github.com/ritaplan/rita-oversiktsplan-origomap): Origo-sidan och
   GeoServer-skriptet som eget verktyg
+- [rita-oversiktsplan-hajk](https://github.com/ritaplan/rita-oversiktsplan-hajk): Hajk-sidan som eget verktyg
 - [Datamodell](docs/datamodell.md): tabellerna och var de avviker från Boverkets mall
 - [Symbologi](docs/symbologi.md): symbolerna per innehållstyp och varför de ser ut som de gör
 - [Kända begränsningar](docs/kanda-begransningar.md): vad som inte är provat eller saknas

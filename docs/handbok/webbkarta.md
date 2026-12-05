@@ -122,14 +122,15 @@ Dialogen har tre paket. Välj det som passar kommunens webbkarta:
 |---|---|---|
 | **Fristående webbkarta** | En mapp som läggs som den är på webbservern. Kartan ritas i webbläsaren ur planens data, med OpenStreetMap som bakgrund. Inget annat behövs. | `webbkarta` |
 | **Origo med GeoServer** | Kartdelen är [Origo](https://github.com/origo-map/origo) och planens lager kommer från GeoServer. Kräver att planen ligger i PostGIS. | `webbkarta_origo` |
-| **Hajk** | Kommer senare (går inte att välja än). | |
+| **Hajk med GeoServer** | Kartdelen är [Hajk](https://github.com/hajkmap/Hajk) och planens lager kommer från GeoServer, genom Hajk. Kräver att planen ligger i PostGIS och att sidan läggs på samma server som Hajk. | `webbkarta_hajk` |
 
 Mappen föreslås bredvid dokumentet och byter namn med paketet, tills du skriver eller väljer en egen. Exporterar du
 igen till samma mapp skrivs filerna över.
 
 När exporten är klar visas den direkt: den fristående webbkartan öppnas i webbläsaren (genom samma lilla webbserver som
-förhandsvisningen, så bakgrundskartan syns), och för Origo öppnas den exporterade mappen i Utforskaren. Origo-sidan
-behöver Origos egna filer och GeoServer och kan därför inte visas förrän den ligger på webbservern.
+förhandsvisningen, så bakgrundskartan syns), och för Origo och Hajk öppnas den exporterade mappen i Utforskaren.
+Origo- och Hajk-sidorna behöver Origo eller Hajk och GeoServer och kan därför inte visas förrän de ligger på
+webbservern.
 
 ### Fristående webbkarta
 
@@ -188,6 +189,47 @@ Så fungerar sidan:
 - Origos knapp *Visa stor karta* döljs, eftersom kartan redan har sin del av sidan. *Hela planen* står i stället som en
   rund knapp med symbol under zoomknapparna, i samma stil som Origos knappar.
 
+### Hajk med GeoServer
+
+Fyll i tre uppgifter i dialogen (pluginet minns dem till nästa gång):
+
+- **Hajks adress**: Hajks startsida sedd från webbsidan, till exempel `/hajk/`. Sidan öppnar kartan på
+  `<adressen>?m=<kartans namn>`.
+- **Kartans namn i Hajk**: från början `oversiktsplan` (bokstäver a–z, siffror, `-` och `_`). Lagret i Hajk heter
+  `<namnet>_plan`.
+- **Arbetsyta i GeoServer**: där planens lager ska ligga, från början `oversiktsplan` (samma som för Origo).
+
+Paketet har tre mappar och en instruktion:
+
+| Del | Vad | Vart |
+|---|---|---|
+| `webb/` | Webbkartan (som den fristående) med Hajk i kartdelen: `index.html`, `hajk.json` (kartan i Hajk och vilka lager i GeoServer som hör till vilket tema), `hajk.js`, `hajk.css` och `proj4.js` | Webbservern, på **samma server** som Hajk (samma adress och port) |
+| `hajk/` | Kartan (`<namn>.json`) och planens lager (`lager.json`) för Hajk, och skriptet `installera_i_hajk.py`, som lägger in dem i Hajks `App_Data` | Används för att ställa in Hajk; läggs **inte** på webbservern |
+| `geoserver/` | Som i Origo-paketet: stilarna, lagerlistan och `konfigurera_geoserver.py` | Används en gång för att ställa in GeoServer; läggs **inte** på webbservern |
+| `LASMIG.txt` | Stegen, med planens schema i PostGIS och kartans namn ifyllda | |
+
+Kartbilden hämtas genom Hajks proxy till GeoServer (`<Hajks adress>api/v2/proxy/geoserver/<arbetsyta>/wms`), så
+GeoServer behöver inte nås från webbläsaren. Skriv GeoServers adress i Hajks `.env` (`PROXY_GEOSERVER`) och starta om
+Hajk. Provat med Hajk 4.3 och dess Node-backend.
+
+Så fungerar sidan:
+
+- Hajk är en egen app och ligger i en iframe i kartdelen. `hajk.js` når kartan genom Hajks publika API
+  (`window.hajkPublicApi.olMap`), vilket webbläsaren bara tillåter när sidan och Hajk har samma ursprung. Därför ska
+  `webb/` ligga på samma server som Hajk, till exempel i en mapp under Hajks `static/client/`.
+- Kartan i Hajk visas utan Hajks egna menyer och verktyg (`clean=true`). Planens lager är **ett** WMS-lager, ritat som
+  en enda bild, och `hajk.js` byter vilka tabeller GeoServer ritar (`LAYERS`) och ber om stilarna utan etiketter
+  (`STYLES`), som i Origo-sidan.
+- Kartan är i SWEREF 99 TM. Webbkartans OpenLayers känner inte till den projektionen, så `proj4.js`
+  ([proj4js](https://github.com/proj4js/proj4js), MIT) räknar om planens objekt.
+- Webbkartans markering och namn ritas med Hajks egna vektorlager, så att namn som krockar tas bort som i Hajk.
+- Hajks knapp för startläget döljs. *Hela planen* står i stället som en fyrkantig knapp med symbol under
+  zoomknapparna, i samma stil som Hajks knappar.
+- Filerna i `webb/` har en version i adressen (`hajk.js?v=…`), så att webbläsaren hämtar dem igen efter en ny export.
+
+Vill du bygga sidan på servern utan QGIS, ur en fristående export, finns samma verktyg i arkivet
+[rita-oversiktsplan-hajk](https://github.com/ritaplan/rita-oversiktsplan-hajk).
+
 ## Begränsningar i provet
 
 - Texten är webbtext, inte Words exakta layout. Sidindelningen och typsnitten är Words, men marginaler, sidhuvud och
@@ -209,7 +251,10 @@ Så fungerar sidan:
   som är kopplat till objektet.
 - Provat i den inbyggda webbläsaren i utvecklingsmiljön med en påhittad plan, inte med en riktig planhandling eller i
   QGIS. Origo-paketet är provat på en server med exempelplanen (PostGIS, GeoServer 3.0.2 och Origo 2.10), gjort med
-  pluginets kod utanför QGIS. Hajk-paketet finns inte än.
+  pluginets kod utanför QGIS. Hajk-sidan är provad på en server med exempelplanen (PostGIS, GeoServer 3.0.2 och
+  Hajk 4.3), i dator och mobil, byggd med samma regler som Hajk-paketet. Paketet självt är provat med pluginets tester.
+- Hajk-sidan använder delar av Hajk som inte är ett dokumenterat API (kartan i `hajkPublicApi`, Hajks vektorlager och
+  knappen för startläget). En ny Hajk-version kan behöva en ny `hajk.js`.
 
 ## Nästa steg
 

@@ -74,7 +74,8 @@ rita_oversiktsplan/    pluginet (det som installeras)
                        kommuner, archive (arkivpaket med PREMIS, ren Python), ngp_client och settings (leverans
                        till NGP; kopierade från Rita Detaljplan), sld (stilfiler för GeoServer, ren Python),
                        webbkarta (webbkartans data och export), origo (Origo-paketet: sidan och det GeoServer
-                       behöver), preview_server (förhandsvisningen på den egna datorn)
+                       behöver), hajk (Hajk-paketet: sidan, kartan i Hajk och det GeoServer behöver),
+                       preview_server (förhandsvisningen på den egna datorn)
   gui/                 verktygsfältet, kartverktyget Tilldela innehåll och dialogerna: Ny översiktsplan,
                        Tilldela innehåll, Planens uppgifter, Leverans och export, arkivpaket, NGP-leverans och
                        inställningar, Om-dialogen, kommunlistan, meddelanderaden
