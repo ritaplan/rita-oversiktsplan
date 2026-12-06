@@ -161,6 +161,7 @@ Fler detaljer, steg för steg: [Användarhandbok](docs/anvandning.md), även på
 - [Symbologi](docs/symbologi.md): symbolerna per innehållstyp och varför de ser ut som de gör
 - [Kända begränsningar](docs/kanda-begransningar.md): vad som inte är provat eller saknas
 - [Säkerhetsbeskrivning](docs/sakerhet.md): vad pluginet gör, vilka data som rör sig vart och vad som är granskat
+- [Tillgänglighet i webbkartan](docs/tillganglighet-webbkarta.md): granskning mot WCAG 2.1 AA och vad kommunen behöver kontrollera före publicering
 - [OpenSSF Best Practices](docs/openssf-markning.md): underlag för märket för säker öppen källkod
 - [Utveckling](docs/utveckling.md): köra koden och testerna, struktur
 - [Ändringslogg](CHANGELOG.md)

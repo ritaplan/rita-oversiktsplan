@@ -220,8 +220,8 @@ Så fungerar sidan:
 - Kartan i Hajk visas utan Hajks egna menyer och verktyg (`clean=true`). Planens lager är **ett** WMS-lager, ritat som
   en enda bild, och `hajk.js` byter vilka tabeller GeoServer ritar (`LAYERS`) och ber om stilarna utan etiketter
   (`STYLES`), som i Origo-sidan.
-- Kartan är i SWEREF 99 TM. Webbkartans OpenLayers känner inte till den projektionen, så `proj4.js`
-  ([proj4js](https://github.com/proj4js/proj4js), MIT) räknar om planens objekt.
+- Kartan är i SWEREF 99 TM eller den lokala zon du valt. Webbkartans OpenLayers känner inte till de projektionerna, så
+  `proj4.js` ([proj4js](https://github.com/proj4js/proj4js), MIT) räknar om planens objekt.
 - Webbkartans markering och namn ritas med Hajks egna vektorlager, så att namn som krockar tas bort som i Hajk.
 - Hajks knapp för startläget döljs. *Hela planen* står i stället som en fyrkantig knapp med symbol under
   zoomknapparna, i samma stil som Hajks knappar.
@@ -229,6 +229,50 @@ Så fungerar sidan:
 
 Vill du bygga sidan på servern utan QGIS, ur en fristående export, finns samma verktyg i arkivet
 [rita-oversiktsplan-hajk](https://github.com/ritaplan/rita-oversiktsplan-hajk).
+
+### Koordinatsystem och bakgrundskarta (Origo och Hajk)
+
+För Origo och Hajk väljer du också kartans koordinatsystem och bakgrundskarta (pluginet minns dem):
+
+- **Koordinatsystem**: SWEREF 99 TM eller en av de lokala SWEREF 99-zonerna (EPSG:3006–3018). Från början planens
+  eget, så att webbkartan får samma koordinatsystem som kommunens övriga kartor. GeoServer räknar om planens lager.
+- **Bakgrundskarta**: OpenStreetMap, eller en WMS: kommunens egen bakgrundskarta eller Lantmäteriets topografiska
+  webbkarta. Fyll då i WMS-adressen, lagret och upphovet (till exempel *© Lantmäteriet*), som visas i kartan.
+
+En bakgrund från WMS ritas i kartans koordinatsystem, så WMS:en måste kunna det (de flesta kan SWEREF 99 TM, långt
+ifrån alla de lokala zonerna). Den måste också nås från sidan. Kräver den inloggning, som Lantmäteriets kartor, ska
+den ligga bakom en proxy på servern (i Hajk till exempel Hajks egen proxy), så att användarnamn och lösenord inte står
+i sidan. Bakgrunden tonas alltid ned (grå och blek), vilken den än är, så att planens färger syns.
+
+I Hajk blir bakgrunden ett eget lager, `<kartans namn>_bakgrund`, som `installera_i_hajk.py` lägger in tillsammans
+med planens lager. Den fristående webbkartan har alltid OpenStreetMap i webbmercator (EPSG:3857).
+
+### Varning när stilen inte följer med
+
+QGIS kan inte skriva allt i en stil som SLD. Ett uttryck som SLD saknar (till exempel `coalesce` i en etikett) hoppas
+över, och då saknas det i GeoServer. Pluginet säger till när det händer, både i *Spara stilar för GeoServer* och i
+Origo- och Hajk-paketen, och skriver vad QGIS hoppade över i loggen (Rita Översiktsplan) och i paketets `LASMIG.txt`.
+Ändra då stilen i QGIS, till exempel till ett enklare uttryck, och exportera igen.
+
+### Planen ändrad efter exporten
+
+I Origo och Hajk ritar GeoServer planen som den är i databasen **nu**, medan texten, markeringarna och
+teckenförklaringen är från exporten. Ändras planen efteråt stämmer kartan och texten inte längre. Därför jämför sidan
+planen med exporten när den öppnas: `teman.json` och `hajk.json` har antalet objekt och den senaste ändringen
+(`versiongiltigfran`) i varje lager vid exporten, och sidan frågar GeoServer om samma sak genom WFS (bredvid WMS:en,
+`…/<arbetsyta>/ows`). Finns det fler eller färre objekt, eller en senare ändring, visar sidan en upplysning överst:
+*Planen har ändrats efter att webbkartan gjordes*. Exportera då webbkartan igen. Svarar inte GeoServer på WFS visas
+ingenting. `plan.json` har tiden för exporten (`exporterad`).
+
+Jämförelsen förutsätter att GeoServer visar databasens klockslag oförändrat, som när GeoServer körs i tidszonen UTC
+(som i Docker). Exportera från planen i PostGIS: en plan som exporterats från en GeoPackage-fil och sedan lagts i
+PostGIS kan få andra tider.
+
+### Tillgänglighet
+
+Sidan är granskad mot WCAG 2.1 nivå AA, som lagen om tillgänglighet till digital offentlig service (DOS-lagen)
+hänvisar till. Vad som rättades och vad kommunen själv behöver kontrollera står i
+[Tillgänglighet i webbkartan](../tillganglighet-webbkarta.md).
 
 ## Begränsningar i provet
 
@@ -244,7 +288,8 @@ Vill du bygga sidan på servern utan QGIS, ur en fristående export, finns samma
 - Spalter i Word blir en spalt på webben (det går att läsa även i en mobil). En bild tar lika stor del av texten som
   den tar av sin spalt i Word, så en bild som fyller spalten fyller texten. Text i textrutor följer inte med, så en
   planhandling vars layout är gjord med textrutor blir ofullständig.
-- Bakgrundskartan är OpenStreetMap (nedtonad). Kommunens egen bakgrundskarta går inte att välja än.
+- Den fristående webbkartans bakgrund är OpenStreetMap (nedtonad). Kommunens egen bakgrundskarta eller Lantmäteriets
+  går att välja i Origo- och Hajk-paketen.
 - Innehåll som saknar geometri, och avsnitt som gäller hela planen, syns inte i kartan.
 - Kartan läser planens symboler i skala 1:100 000; skalberoende symboler och texter i kartan följer inte med.
 - Ett namn som också är ett vanligt ord (till exempel *Hamnen*) blir en länk överallt där ordet står i ett avsnitt

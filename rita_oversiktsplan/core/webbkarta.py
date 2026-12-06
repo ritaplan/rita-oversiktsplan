@@ -25,6 +25,7 @@ import json
 import re
 import shutil
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
@@ -327,6 +328,7 @@ def export(group, document_path: str | Path, folder: str | Path) -> Path:
     data = plan_data(group, document_path, toc)
     data["typsnitt"] = planhandling_html.fonts(document_path)  # som i Word, om typsnitten finns hos läsaren
     data["formatering"] = planhandling_html.formatting(document_path)  # storlekar och avstånd som förhållanden
+    data["exporterad"] = datetime.now().replace(microsecond=0).isoformat()  # när webbkartan gjordes
     (folder / DATA_NAME).write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     (folder / SCRIPT_NAME).write_text(data_script(data, text), encoding="utf-8")
     return folder / "index.html"

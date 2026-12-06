@@ -703,13 +703,71 @@ function setUpLegendToggle() {
 const FROM_DISK = location.protocol === "file:";
 
 function ownMap() {
+  // Kartan går att flytta och zooma med tangentbordet (pilarna, + och −) när den har fokus: den får en tabbstopp och
+  // en beskrivning. Allt kartan visar står också i texten, som är sidans huvudsak.
+  const target = document.getElementById("karta");
+  target.tabIndex = 0;
+  target.setAttribute("role", "region");
+  target.setAttribute("aria-label", "Karta över planen. Flytta med piltangenterna, zooma med plus och minus.");
   const map = new ol.Map({
-    target: "karta",
+    target,
+    keyboardEventTarget: target,
     layers: FROM_DISK ? [] : [new ol.layer.Tile({ source: new ol.source.OSM(), className: "bakgrund" })],
     view: new ol.View({ maxZoom: MAX_ZOOM + 2, minZoom: 5 }),
     controls: ol.control.defaults.defaults({ rotate: false }).extend([new ol.control.ScaleLine()]),
   });
   return { map };
+}
+
+// -- planen ändrad efter exporten ---------------------------------------------------------------------------------
+// I Origo och Hajk ritar GeoServer planen som den är i databasen nu, medan texten, markeringarna och
+// teckenförklaringen är från exporten. Sidans inställningar har planen som den var vid exporten (``kontroll``: antalet
+// objekt och den senaste ändringen, versiongiltigfran, per lager); GeoServer frågas genom WFS. Har planen ändrats
+// visas en upplysning överst. Svarar inte GeoServer (WFS avstängt, ett lager saknas) visas ingenting.
+const ONLY_SECONDS = (value) => String(value).replace(/(\.\d+)?(Z|[+-]\d\d:?\d\d)?$/, "").slice(0, 19);
+
+async function checkChanged(check) {
+  if (!check || !check.wfs || !check.lager) return [];
+  const changed = [];
+  await Promise.all(Object.entries(check.lager).map(async ([name, then]) => {
+    const params = new URLSearchParams({ service: "WFS", version: "2.0.0", request: "GetFeature", typeNames: name,
+      outputFormat: "application/json", count: "1", sortBy: "versiongiltigfran DESC",
+      propertyName: "versiongiltigfran" });
+    try {
+      const answer = await fetch(`${check.wfs}?${params}`, { cache: "no-cache" });
+      if (!answer.ok) return;
+      const now = await answer.json();
+      const count = typeof now.numberMatched === "number" ? now.numberMatched : now.totalFeatures;
+      const first = (now.features || [])[0];
+      const latest = first && first.properties ? first.properties.versiongiltigfran : null;
+      const moreOrFewer = typeof count === "number" && typeof then.antal === "number" && count !== then.antal;
+      const later = latest && then.senast && ONLY_SECONDS(latest) > ONLY_SECONDS(then.senast);
+      if (moreOrFewer || later) changed.push(name);
+    } catch (error) {
+      console.warn(`Kunde inte jämföra ${name} med GeoServer: ${error.message}`);
+    }
+  }));
+  if (changed.length) showChanged(check.exporterad);
+  return changed;
+}
+
+function showChanged(exported) {
+  if (document.getElementById("planen-andrad")) return;
+  const when = exported ? new Date(exported) : null;
+  const date = when && !Number.isNaN(when.getTime())
+    ? ` (${when.toLocaleDateString("sv-SE", { day: "numeric", month: "long", year: "numeric" })})` : "";
+  const notice = document.createElement("div");
+  notice.id = "planen-andrad";
+  notice.setAttribute("role", "status");
+  const text = document.createElement("p");
+  text.textContent = `Planen har ändrats efter att webbkartan gjordes${date}. Kartan visar planen som den är nu, men `
+    + "texten, markeringarna och teckenförklaringen är från när webbkartan gjordes.";
+  const close = document.createElement("button");
+  close.type = "button";
+  close.textContent = "Stäng";
+  close.addEventListener("click", () => notice.remove());
+  notice.append(text, close);
+  document.querySelector(".topp").after(notice);
 }
 
 // -- sökning ------------------------------------------------------------------------------------------------------
@@ -920,6 +978,9 @@ async function start({ createMap = ownMap } = {}) {
 
   const { map, ...mapOptions } = await createMap(data);
   const info = document.getElementById("info");
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !info.hidden) info.hidden = true;
+  });
   const textMap = createTextMap(map, data, { onChoose: showInfo, ...mapOptions });
   map.getView().fit(textMap.fullExtent, { padding: [60, 40, 60, 40] });
 
@@ -1059,6 +1120,11 @@ async function start({ createMap = ownMap } = {}) {
       if (wheel) wheel.stop(); // mushjulets glidning får inte dra emot
       textBox.scrollTo({ top: position(anchor) - 16, behavior: "smooth" });
       update();
+      // fokus till avsnittets rubrik, så att tangentbord och skärmläsare fortsätter i texten, inte i förteckningen
+      const heading = anchor.element.matches("h1, h2, h3, h4, h5, h6") ? anchor.element
+        : anchor.element.querySelector("h1, h2, h3, h4, h5, h6") || anchor.element;
+      if (!heading.hasAttribute("tabindex")) heading.setAttribute("tabindex", "-1");
+      heading.focus({ preventScroll: true });
     }
     closeToc();
   }
@@ -1342,10 +1408,12 @@ async function loadPlan() {
 }
 
 function reportFailure(error) {
-  document.getElementById("sidor").textContent = `Webbkartan kunde inte startas: ${error.message}`;
+  const pages = document.getElementById("sidor");
+  pages.setAttribute("role", "alert");
+  pages.textContent = `Webbkartan kunde inte startas: ${error.message}`;
   console.error(error);
 }
 // En sida som har en egen karta (<html data-annan-karta>) startar själv, med sin karta.
-window.Textkarta = { start, createTextMap, featureStyles, reportFailure };
+window.Textkarta = { start, createTextMap, featureStyles, reportFailure, checkChanged };
 if (!document.documentElement.hasAttribute("data-annan-karta")) start().catch(reportFailure);
 })();

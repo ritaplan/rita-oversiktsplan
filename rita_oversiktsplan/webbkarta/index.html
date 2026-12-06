@@ -11,6 +11,7 @@
   <script defer src="textkarta.js"></script>
 </head>
 <body>
+  <a class="hoppa" href="#text">Hoppa till texten</a>
   <header class="topp">
     <h1 id="titel">Översiktsplan</h1>
     <p id="kommun"></p>
@@ -29,7 +30,7 @@
       <div id="sokresultat" role="listbox" aria-label="Sökträffar" hidden></div>
       <ol id="avsnittslista"></ol>
     </nav>
-    <section id="text" aria-label="Planhandlingen">
+    <section id="text" aria-label="Planhandlingen" tabindex="-1">
       <div class="textverktyg">
         <div class="forstoring" role="group" aria-label="Textens storlek">
           <span id="sida-nu" hidden></span>
@@ -41,7 +42,8 @@
       <div id="sidor"><p class="laddar">Läser planhandlingen …</p></div>
     </section>
     <div id="delare" role="separator" aria-orientation="vertical" aria-label="Dra för att ändra bredden mellan texten och kartan" tabindex="0"></div>
-    <section id="kartdel" aria-label="Kartan">
+    <section id="kartdel" aria-label="Kartan" aria-describedby="kartbeskrivning">
+      <p id="kartbeskrivning" class="dold">Kartan visar det avsnitt du läser i texten. Allt som kartan visar står också i texten.</p>
       <div id="karta"></div>
       <div id="kartrubrik">
         <h2 id="kartans-tema"></h2>
@@ -52,7 +54,7 @@
         <button type="button" id="tecken-knapp" aria-expanded="true" aria-controls="teckenlista">Teckenförklaring</button>
         <ul id="teckenlista"></ul>
       </aside>
-      <div id="info" class="info" hidden></div>
+      <div id="info" class="info" role="region" aria-label="Valt i kartan" aria-live="polite" hidden></div>
     </section>
   </main>
   <noscript>Webbkartan behöver JavaScript. Planhandlingens text finns också som <a href="planhandling.html">en enkel sida</a>.</noscript>

@@ -15,6 +15,8 @@ from qgis.PyQt.QtWidgets import (QButtonGroup, QComboBox, QDialog, QDialogButton
                                  QGroupBox, QHBoxLayout, QLabel, QLineEdit, QPushButton, QRadioButton, QVBoxLayout,
                                  QWidget)
 
+from ..core import kartval
+
 INTRO = ("Gör en webbkarta där planhandlingens text visas bredvid kartan och kartan följer läsningen: den zoomar "
          "till och markerar det avsnittet handlar om. Texten tas direkt ur Word-dokumentet med bokmärken, med "
          "rubriker, listor, tabeller och bilder.")
@@ -49,6 +51,7 @@ DEFAULT_WORKSPACE = "oversiktsplan"
 DEFAULT_HAJK = "/hajk/"
 DEFAULT_HAJK_MAP = "oversiktsplan"
 MAP_NAME = QRegularExpression(r"^[A-Za-z0-9_-]+$")
+BACKGROUNDS = {kartval.OSM: "OpenStreetMap", kartval.WMS: "WMS (kommunens egen eller Lantmäteriets)"}
 
 
 class WebbkartaDialog(QDialog):
@@ -56,12 +59,14 @@ class WebbkartaDialog(QDialog):
     dokumentets bokmärken (``webbkarta.check_document``). ``preview(dokument)`` visar webbkartan i webbläsaren och
     ger ett felmeddelande eller None. ``open_bookmarks`` öppnar Skapa bokmärken i planhandling (länken i
     upplysningen); dialogen stängs då. ``wms`` och ``workspace`` är förra exportens värden för Origo och Hajk,
-    ``hajk`` och ``hajk_map`` förra Hajk-exportens adress till Hajk och kartans namn."""
+    ``hajk`` och ``hajk_map`` förra Hajk-exportens adress till Hajk och kartans namn, ``projection`` och
+    ``background`` kartans koordinatsystem och bakgrund (förra exportens, eller planens koordinatsystem)."""
 
     def __init__(self, documents: list[Path], check: Callable[[Path], str], parent=None,
                  open_bookmarks: Optional[Callable[[], object]] = None,
                  preview: Optional[Callable[[Path], Optional[str]]] = None,
-                 wms: str = "", workspace: str = "", hajk: str = "", hajk_map: str = ""):
+                 wms: str = "", workspace: str = "", hajk: str = "", hajk_map: str = "",
+                 projection: str = "", background: Optional[kartval.Background] = None):
         super().__init__(parent)
         self.setWindowTitle("Webbkarta")
         self.resize(WIDTH, 0)
@@ -153,6 +158,44 @@ class WebbkartaDialog(QDialog):
                 export_layout.addWidget(self.hajk_fields)
                 for field in (self.hajk, self.hajk_map, self.hajk_workspace):
                     field.textChanged.connect(self._update)
+        # kartan i Origo och Hajk: koordinatsystem och bakgrund
+        self.map_fields = QWidget()
+        fields = QFormLayout(self.map_fields)
+        fields.setContentsMargins(22, 0, 0, 6)
+        self.projection = QComboBox()
+        for code, name in kartval.NAMES.items():
+            self.projection.addItem(f"{name} ({code})", code)
+        found = self.projection.findData(projection or kartval.DEFAULT_PROJECTION)
+        self.projection.setCurrentIndex(max(found, 0))
+        self.projection.setToolTip("Kartans koordinatsystem: gärna samma som kommunens övriga kartor. GeoServer "
+                                   "räknar om planens lager.")
+        background = background or kartval.Background()
+        self.background_kind = QComboBox()
+        for kind, title in BACKGROUNDS.items():
+            self.background_kind.addItem(title, kind)
+        self.background_kind.setCurrentIndex(max(self.background_kind.findData(background.kind), 0))
+        self.background_url = QLineEdit(background.url)
+        self.background_url.setPlaceholderText("https://…/wms")
+        self.background_url.setToolTip("Bakgrundskartans WMS. Den måste kunna rita i kartans koordinatsystem. Kräver "
+                                       "den inloggning (som Lantmäteriets kartor), lägg den bakom en proxy på "
+                                       "servern, så att uppgifterna inte står i sidan.")
+        self.background_layer = QLineEdit(background.layer)
+        self.background_layer.setToolTip("Lagret (eller lagren, med komma emellan) i bakgrundskartans WMS.")
+        self.background_attribution = QLineEdit(background.attribution)
+        self.background_attribution.setPlaceholderText("© Lantmäteriet")
+        self.background_attribution.setToolTip("Upphovet som visas i kartan.")
+        fields.addRow("Koordinatsystem", self.projection)
+        fields.addRow("Bakgrundskarta", self.background_kind)
+        self.background_rows = [(QLabel("WMS-adress"), self.background_url),
+                                (QLabel("Lager"), self.background_layer),
+                                (QLabel("Upphov"), self.background_attribution)]
+        for label, field in self.background_rows:
+            fields.addRow(label, field)
+            field.textChanged.connect(self._update)
+        self.background_kind.currentIndexChanged.connect(self._background_changed)
+        export_layout.addWidget(self.map_fields)  # flyttas under det valda paketets fält (_package_changed)
+        self._export_layout = export_layout
+
         self.radios[STANDALONE].setChecked(True)
         self.packages.buttonToggled.connect(self._package_changed)
 
@@ -182,6 +225,7 @@ class WebbkartaDialog(QDialog):
         self.folder.textEdited.connect(self._edited)
         self.folder.textChanged.connect(self._update)
         self._document_changed()
+        self._background_changed()
         self._package_changed()
 
     # -- val ----------------------------------------------------------------------------------------------------------
@@ -210,6 +254,19 @@ class WebbkartaDialog(QDialog):
 
     def hajk_map_name(self) -> str:
         return self.hajk_map.text().strip()
+
+    def projection_code(self) -> str:
+        """Kartans koordinatsystem i Origo och Hajk (EPSG:3006–3018)."""
+        return self.projection.currentData()
+
+    def background(self) -> kartval.Background:
+        """Bakgrundskartan i Origo och Hajk. Fälten för WMS måste vara ifyllda (se ``_background_ok``)."""
+        return kartval.background(self.background_kind.currentData(), self.background_url.text(),
+                                  self.background_layer.text(), self.background_attribution.text())
+
+    def _background_ok(self) -> bool:
+        return self.background_kind.currentData() == kartval.OSM or (
+            bool(self.background_url.text().strip()) and bool(self.background_layer.text().strip()))
 
     # -- händelser ----------------------------------------------------------------------------------------------------
     def showEvent(self, event) -> None:
@@ -241,9 +298,24 @@ class WebbkartaDialog(QDialog):
         self.preview_result.hide()
         self._update()
 
+    def _background_changed(self, *_) -> None:
+        wms = self.background_kind.currentData() == kartval.WMS
+        for label, field in self.background_rows:
+            label.setVisible(wms)
+            field.setVisible(wms)
+        self._update()
+        if self.isVisible():
+            self.setMinimumHeight(0)
+            self._fit()
+
     def _package_changed(self, *_) -> None:
         self.origo_fields.setVisible(self.package() == ORIGO)
         self.hajk_fields.setVisible(self.package() == HAJK)
+        anchor = {ORIGO: self.origo_fields, HAJK: self.hajk_fields}.get(self.package())
+        if anchor is not None:
+            self._export_layout.removeWidget(self.map_fields)
+            self._export_layout.insertWidget(self._export_layout.indexOf(anchor) + 1, self.map_fields)
+        self.map_fields.setVisible(anchor is not None)
         self._default_folder()
         self._update()
         if self.isVisible():
@@ -288,6 +360,8 @@ class WebbkartaDialog(QDialog):
         ok = self._document_ok()
         self.preview_button.setEnabled(ok and self._preview is not None)
         export = ok and self.folder_path() is not None
+        if self.package() in (ORIGO, HAJK):
+            export = export and self._background_ok()
         if self.package() == ORIGO:
             export = export and bool(self.wms_url()) and bool(self.workspace_name())
         elif self.package() == HAJK:

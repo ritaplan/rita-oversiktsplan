@@ -14,8 +14,8 @@ from typing import Optional
 import json
 import tempfile
 
-from qgis.core import (Qgis, QgsApplication, QgsCoordinateTransform, QgsCsException, QgsPointXY, QgsProject,
-                       QgsProviderRegistry, QgsRectangle, QgsSettings, QgsTask, QgsVectorLayer)
+from qgis.core import (Qgis, QgsApplication, QgsCoordinateTransform, QgsCsException, QgsMessageLog, QgsPointXY,
+                       QgsProject, QgsProviderRegistry, QgsRectangle, QgsSettings, QgsTask, QgsVectorLayer)
 from qgis.PyQt.QtCore import Qt, QTimer, QUrl
 from qgis.PyQt.QtGui import QCursor, QDesktopServices, QIcon
 from qgis.PyQt.QtWidgets import QAction, QApplication, QFileDialog, QMenu, QMessageBox
@@ -23,7 +23,7 @@ from qgis.PyQt import sip
 
 from .core import (archive, checkout, content, editing, export_lm, geopackage, importer, model, relations, settings,
                    kommunyta, riksintressen, storage, styles, symbol_settings, underlag, utbyggnad)
-from .core import documents, hajk, origo, webbkarta
+from .core import documents, hajk, kartval, origo, webbkarta
 from .core import ngp_client as ngp
 from .core.preview_server import PreviewServer
 from .core.project import (PlanError, active_plan_group, draft_layers, find_plan_group, is_read_only, layer_in_group,
@@ -79,6 +79,12 @@ WEBBKARTA_WMS = "rita_oversiktsplan/webbkarta_wms"  # förra Origo-exportens WMS
 WEBBKARTA_WORKSPACE = "rita_oversiktsplan/webbkarta_arbetsyta"
 WEBBKARTA_HAJK = "rita_oversiktsplan/webbkarta_hajk"  # förra Hajk-exportens adress till Hajk och kartans namn
 WEBBKARTA_HAJK_MAP = "rita_oversiktsplan/webbkarta_hajk_karta"
+# förra Origo- eller Hajk-exportens koordinatsystem och bakgrundskarta (typ, WMS-adress, lager och upphov)
+WEBBKARTA_PROJECTION = "rita_oversiktsplan/webbkarta_koordinatsystem"
+WEBBKARTA_BACKGROUND = "rita_oversiktsplan/webbkarta_bakgrund"
+WEBBKARTA_BACKGROUND_URL = "rita_oversiktsplan/webbkarta_bakgrund_wms"
+WEBBKARTA_BACKGROUND_LAYER = "rita_oversiktsplan/webbkarta_bakgrund_lager"
+WEBBKARTA_BACKGROUND_CREDIT = "rita_oversiktsplan/webbkarta_bakgrund_upphov"
 NO_PLAN = "Ingen översiktsplan är öppen. Skapa en med Ny översiktsplan eller öppna en befintlig."
 
 
@@ -486,27 +492,49 @@ class OversiktsplanPlugin:
             self._warn(str(exc))
             return None
         stored = QgsSettings()
+        plan_layer = next((layer for layer in (layer_in_group(group, d.name) for d in model.CONTENT_LAYERS)
+                           if layer is not None), None)
+        projection = stored.value(WEBBKARTA_PROJECTION, "", type=str) or kartval.projection_for(
+            plan_layer.crs().authid() if plan_layer is not None else "")
+        try:
+            background = kartval.background(stored.value(WEBBKARTA_BACKGROUND, kartval.OSM, type=str),
+                                             stored.value(WEBBKARTA_BACKGROUND_URL, "", type=str),
+                                             stored.value(WEBBKARTA_BACKGROUND_LAYER, "", type=str),
+                                             stored.value(WEBBKARTA_BACKGROUND_CREDIT, "", type=str))
+        except ValueError:
+            background = kartval.Background()
         dialog = WebbkartaDialog(linked, lambda doc: webbkarta.check_document(group, doc).summary(),
                                  self.iface.mainWindow(), open_bookmarks=self.open_document,
                                  preview=partial(self.preview_webbkarta, group),
                                  wms=stored.value(WEBBKARTA_WMS, "", type=str),
                                  workspace=stored.value(WEBBKARTA_WORKSPACE, "", type=str),
                                  hajk=stored.value(WEBBKARTA_HAJK, "", type=str),
-                                 hajk_map=stored.value(WEBBKARTA_HAJK_MAP, "", type=str))
+                                 hajk_map=stored.value(WEBBKARTA_HAJK_MAP, "", type=str),
+                                 projection=projection, background=background)
         if not dialog.exec():
             return None
         package, folder = dialog.package(), dialog.folder_path()
+        problems: list[str] = []
         try:
+            if package in (ORIGO, HAJK):
+                chosen = dialog.background()
+                stored.setValue(WEBBKARTA_PROJECTION, dialog.projection_code())
+                stored.setValue(WEBBKARTA_BACKGROUND, chosen.kind)
+                stored.setValue(WEBBKARTA_BACKGROUND_URL, chosen.url)
+                stored.setValue(WEBBKARTA_BACKGROUND_LAYER, chosen.layer)
+                stored.setValue(WEBBKARTA_BACKGROUND_CREDIT, chosen.attribution)
             if package == ORIGO:
                 stored.setValue(WEBBKARTA_WMS, dialog.wms_url())
                 stored.setValue(WEBBKARTA_WORKSPACE, dialog.workspace_name())
-                index = origo.export(group, dialog.document_path(), folder, dialog.wms_url(), dialog.workspace_name())
+                index = origo.export(group, dialog.document_path(), folder, dialog.wms_url(), dialog.workspace_name(),
+                                     dialog.projection_code(), dialog.background(), problems)
             elif package == HAJK:
                 stored.setValue(WEBBKARTA_HAJK, dialog.hajk_address())
                 stored.setValue(WEBBKARTA_HAJK_MAP, dialog.hajk_map_name())
                 stored.setValue(WEBBKARTA_WORKSPACE, dialog.workspace_name())
                 index = hajk.export(group, dialog.document_path(), folder, dialog.hajk_address(),
-                                    dialog.hajk_map_name(), dialog.workspace_name())
+                                    dialog.hajk_map_name(), dialog.workspace_name(), dialog.projection_code(),
+                                    dialog.background(), problems)
             else:
                 index = webbkarta.export(group, dialog.document_path(), folder)
         except (OSError, ValueError) as exc:
@@ -528,6 +556,8 @@ class OversiktsplanPlugin:
             QDesktopServices.openUrl(QUrl(self.preview.start(index.parent)))
             self._info(f"Webbkartan är sparad i {folder} och visas i webbläsaren. Lägg mappen på en webbserver "
                        f"för att visa den för andra.")
+        if problems:  # efter upplysningen, så att varningen står överst
+            self._warn_styles(problems, folder / origo.README)
         return index
 
     def preview_webbkarta(self, group, document: Path) -> Optional[str]:
@@ -822,8 +852,9 @@ class OversiktsplanPlugin:
         chosen = self._ask_folder("Välj mapp för stilfilerna (SLD)")
         if not chosen:
             return None
+        problems: list[str] = []
         try:
-            written, count = origo.write_styles(group, Path(chosen))
+            written, count = origo.write_styles(group, Path(chosen), problems=problems)
         except OSError as exc:
             self._warn(f"Kunde inte spara stilfilerna: {exc}")
             return None
@@ -831,6 +862,8 @@ class OversiktsplanPlugin:
                    "mapp som stilfilerna i GeoServer." if count else "")
         self._info(f"Sparade {len(written) - count} stilfiler (SLD) för GeoServer i {chosen}. Lagrens namn i "
                    f"GeoServer ska vara tabellernas namn, och geometrikolumnen heter geom.{symbols}")
+        if problems:  # efter upplysningen, så att varningen står överst
+            self._warn_styles(problems)
         return written
 
     def verify_archive(self) -> Optional["archive.VerifyReport"]:
@@ -1370,6 +1403,16 @@ class OversiktsplanPlugin:
     # -- meddelanden --------------------------------------------------------------
     def _info(self, text):
         push(self.iface.messageBar(), TITLE, text, Qgis.MessageLevel.Success)
+
+    def _warn_styles(self, problems: list[str], readme: Optional[Path] = None) -> None:
+        """Det QGIS hoppade över i stilfilerna (SLD): det saknas i GeoServer, så det ska synas. Meddelandena från QGIS
+        står också i QGIS logg (fliken Rita Översiktsplan) och, för paketen, i LASMIG.txt."""
+        for problem in problems:
+            QgsMessageLog.logMessage(f"SLD: {problem}", TITLE, Qgis.MessageLevel.Warning)
+        where = f" De står i {readme} och i loggen." if readme else " De står i loggen (Rita Översiktsplan)."
+        first = problems[0] if len(problems) == 1 else f"{problems[0]} (och {len(problems) - 1} till)"
+        self._warn(f"QGIS kunde inte föra över allt i stilen till stilfilerna (SLD), så det saknas i GeoServer: "
+                   f"{first}.{where}")
 
     def _warn(self, text):
         push(self.iface.messageBar(), TITLE, text, Qgis.MessageLevel.Warning)

@@ -16,12 +16,13 @@ from __future__ import annotations
 
 import json
 import shutil
+from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
-from qgis.core import QgsSldExportContext
+from qgis.core import QgsAggregateCalculator, QgsSldExportContext
 
-from . import model, sld, storage, webbkarta
+from . import kartval, model, sld, storage, webbkarta
 from .project import layer_in_group, plan_storage
 
 ORIGO = webbkarta.VIEWER / "origo"
@@ -37,17 +38,24 @@ POLYGON_ONLY = {c.key for c in model.CATEGORIES if c.polygon_only}
 GEOMETRY = {"yta": "polygon", "linje": "line", "punkt": "point"}
 DRAWING_ORDER = {"polygon": 0, "line": 1, "point": 2}  # ytor underst, planens gräns överst
 
-# SWEREF 99 TM; GeoServer räknar om planens lager till kartans koordinatsystem
-PROJECTION = {
-    "projectionCode": "EPSG:3006",
-    "projectionExtent": [-1200000, 4700000, 2600000, 8500000],
-    "proj4Defs": [{"code": "EPSG:3006",
-                   "projection": "+proj=utm +zone=33 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs"}],
-    "extent": [-1200000, 4700000, 2600000, 8500000],
-    "center": [600000, 6900000],
-    "zoom": 1,
-    "resolutions": [4096, 2048, 1024, 512, 256, 128, 64, 32, 16, 8, 4, 2, 1, 0.5, 0.25, 0.125, 0.0625],
-}
+CHANGED_FIELD = "versiongiltigfran"  # sätts när ett objekt skapas eller ändras
+
+
+def projection_config(code: str = kartval.DEFAULT_PROJECTION) -> dict:
+    """Origos koordinatsystem (SWEREF 99 TM eller en lokal zon); GeoServer räknar om planens lager till det."""
+    chosen = kartval.projection(code)
+    return {
+        "projectionCode": code,
+        "projectionExtent": kartval.EXTENT,
+        "proj4Defs": [{"code": code, "projection": chosen["definition"]}],
+        "extent": kartval.EXTENT,
+        "center": chosen["center"],
+        "zoom": 1,
+        "resolutions": kartval.RESOLUTIONS,
+    }
+
+
+PROJECTION = projection_config()  # SWEREF 99 TM, förvalet
 
 
 def table_of(group: str, geometry: str) -> str:
@@ -77,36 +85,101 @@ def _boundary(layers: list[dict]) -> str:
     return next((l["lager"] for l in layers if l["grupp"] == BOUNDARY), layers[0]["lager"])
 
 
-def origo_config(plan: dict, layers: list[dict], wms: str, workspace: str) -> dict:
-    """Origos konfiguration: bakgrunden (byts mot en nedtonad i origo.js) och ETT WMS-lager, där origo.js byter
-    lagerlistan efter temat. Ett lager per tabell som rutor ger ett tjugotal anrop per kartbild."""
-    config = dict(PROJECTION)
+def background_layer(background: kartval.Background) -> dict:
+    """Bakgrundskartan i Origo (gruppen background; origo.js tonar ned den)."""
+    if background.is_osm:
+        return {"name": "osm", "title": "OpenStreetMap", "group": "background", "type": "OSM", "visible": True,
+                "queryable": False, "attribution": kartval.OSM_ATTRIBUTION}
+    entry = {"name": background.layer, "title": "Bakgrundskarta", "group": "background", "source": "bakgrund",
+             "type": "WMS", "renderMode": "tile", "format": "image/png", "visible": True, "queryable": False}
+    if background.credit():
+        entry["attribution"] = background.credit()
+    return entry
+
+
+def origo_config(plan: dict, layers: list[dict], wms: str, workspace: str,
+                 projection: str = kartval.DEFAULT_PROJECTION,
+                 background: kartval.Background = kartval.Background()) -> dict:
+    """Origos konfiguration: koordinatsystemet, bakgrunden (tonas ned i origo.js) och ETT WMS-lager, där origo.js
+    byter lagerlistan efter temat. Ett lager per tabell som rutor ger ett tjugotal anrop per kartbild."""
+    config = projection_config(projection)
+    sources = {workspace: {"url": wms}}
+    if not background.is_osm:
+        sources["bakgrund"] = {"url": background.url}
     config.update({
         "target": "#app-wrapper",
         "controls": [],  # textkartan har egen teckenförklaring, info och Hela planen
         "pageSettings": {"mapGrid": {"visible": False}},
         "featureinfoOptions": {"infowindow": "overlay", "pinning": False},
-        "source": {workspace: {"url": wms}},
+        "source": sources,
         "groups": [{"name": "plan", "title": plan.get("titel") or "Översiktsplanen", "expanded": True},
                    {"name": "background", "title": "Bakgrundskartor", "expanded": True}],
         "layers": [
             {"name": f"{workspace}:{_boundary(layers)}", "title": "Översiktsplanen", "group": "plan",
              "source": workspace, "type": "WMS", "renderMode": "image", "format": "image/png", "visible": True,
              "queryable": False},
-            {"name": "osm", "title": "OpenStreetMap", "group": "background", "type": "OSM", "visible": True,
-             "queryable": False},
+            background_layer(background),
         ],
     })
     return config
 
 
-def themes(layers: list[dict], workspace: str) -> dict:
-    """teman.json för origo.js: lagret i Origo, ritordningen och tema (gruppen i plan.json) -> lagernamn."""
+def themes(layers: list[dict], workspace: str, background: kartval.Background = kartval.Background(),
+           check: Optional[dict] = None) -> dict:
+    """teman.json för origo.js: lagret i Origo, ritordningen, tema (gruppen i plan.json) -> lagernamn, bakgrunden
+    och kontrollen av att planen inte ändrats efter exporten (``change_check``)."""
     result: dict[str, list[str]] = {}
     for layer in layers:
         result.setdefault(layer["grupp"], []).append(f"{workspace}:{layer['lager']}")
-    return {"lager": f"{workspace}:{_boundary(layers)}", "ordning": [f"{workspace}:{l['lager']}" for l in layers],
-            "teman": result}
+    setup = {"lager": f"{workspace}:{_boundary(layers)}", "ordning": [f"{workspace}:{l['lager']}" for l in layers],
+             "teman": result, "bakgrund": background.as_setup()}
+    if check:
+        setup["kontroll"] = check
+    return setup
+
+
+def _iso(value) -> Optional[str]:
+    """En tidpunkt som ``2026-12-05T14:03:07`` (sekunder, utan tidszon: som den står i databasen)."""
+    if value is None:
+        return None
+    if hasattr(value, "toPyDateTime"):  # QDateTime
+        if not value.isValid():
+            return None
+        value = value.toPyDateTime()
+    if isinstance(value, datetime):
+        return value.replace(tzinfo=None, microsecond=0).isoformat()
+    text = str(value).strip()
+    return text[:19] or None
+
+
+def change_check(group, layers: list[dict], workspace: str, wfs: Optional[str]) -> Optional[dict]:
+    """Planen som den var vid exporten, för sidans kontroll mot GeoServer (WFS): antalet objekt och den senaste
+    ändringen (``versiongiltigfran``) i varje lager. Sidan varnar om GeoServer har fler eller färre objekt eller en
+    senare ändring: då ritar GeoServer en annan plan än den texten och markeringarna gjordes för. None utan WFS."""
+    if not wfs:
+        return None
+    tables: dict[str, dict] = {}
+    for entry in layers:
+        layer = layer_in_group(group, entry["tabell"])
+        if layer is None:
+            continue
+        latest = None
+        if layer.fields().indexOf(CHANGED_FIELD) >= 0:
+            value, ok = layer.aggregate(QgsAggregateCalculator.Aggregate.Max, CHANGED_FIELD)
+            latest = _iso(value) if ok else None
+        count = layer.featureCount()
+        tables[f"{workspace}:{entry['lager']}"] = {"antal": count if count >= 0 else None, "senast": latest}
+    return {"wfs": wfs, "exporterad": datetime.now().replace(microsecond=0).isoformat(), "lager": tables}
+
+
+def style_notes(problems: list[str]) -> str:
+    """Stycket i LASMIG.txt om det QGIS hoppade över i stilarna (tomt utan sådant)."""
+    if not problems:
+        return ""
+    lines = "\n".join(f"   - {p}" for p in problems)
+    return (f"\nOBS: QGIS kunde inte föra över allt i planens stil till stilfilerna (SLD). Det som står nedan saknas "
+            f"i GeoServer; ändra stilen i QGIS (till exempel ett enklare uttryck i etiketten) och exportera igen.\n"
+            f"{lines}\n")
 
 
 def page(index_html: str) -> str:
@@ -129,10 +202,13 @@ def page(index_html: str) -> str:
     return index_html
 
 
-def write_styles(group, folder: Path, names: Optional[dict[str, str]] = None) -> tuple[list[Path], int]:
+def write_styles(group, folder: Path, names: Optional[dict[str, str]] = None,
+                 problems: Optional[list[str]] = None) -> tuple[list[Path], int]:
     """Skriver en stilfil (SLD) per innehållslager, anpassad för GeoServer (``sld.for_geoserver``), och planens egna
     punktsymboler (SVG) bredvid. ``names`` (lagrets namn i modellen -> filnamn utan .sld) väljer lagren; utan den
-    skrivs alla lager med modellens namn. Returnerar filerna och antalet SVG-filer."""
+    skrivs alla lager med modellens namn. Det QGIS hoppar över i SLD-exporten (till exempel en etikett med ett
+    uttryck som SLD inte kan uttrycka) läggs i ``problems``, ett per lager och meddelande, så att det kan visas: annars
+    saknas det tyst i GeoServer. Returnerar filerna och antalet SVG-filer."""
     folder.mkdir(parents=True, exist_ok=True)
     written: list[Path] = []
     images: dict[str, bytes] = {}
@@ -142,7 +218,10 @@ def write_styles(group, folder: Path, names: Optional[dict[str, str]] = None) ->
         layer = layer_in_group(group, layer_def.name)
         if layer is None:
             continue
-        text = sld.for_geoserver(layer.exportSldStyleV3(QgsSldExportContext()).toString(), files=images)
+        context = QgsSldExportContext()
+        text = sld.for_geoserver(layer.exportSldStyleV3(context).toString(), files=images)
+        if problems is not None:
+            problems.extend(f"{layer.name()}: {message}" for message in [*context.errors(), *context.warnings()])
         target = folder / f"{(names or {}).get(layer_def.name, layer_def.name)}.sld"
         target.write_text(text, encoding="utf-8")
         written.append(target)
@@ -151,6 +230,19 @@ def write_styles(group, folder: Path, names: Optional[dict[str, str]] = None) ->
         target.write_bytes(data)
         written.append(target)
     return written, len(images)
+
+
+def map_notes(projection: str, background: kartval.Background, checked: bool) -> str:
+    """Stycket i LASMIG.txt om kartans koordinatsystem, bakgrunden och kontrollen av att planen inte ändrats."""
+    text = (f"\nKartan: {kartval.NAMES.get(projection, projection)} ({projection}), bakgrund {background.describe()}.\n")
+    if not background.is_osm:
+        text += (f"   Bakgrundens WMS måste kunna rita i {projection} och nås från sidan. Kräver den inloggning\n"
+                 f"   (som Lantmäteriets kartor), lägg den bakom en proxy på servern, så att uppgifterna inte står\n"
+                 f"   i sidan.\n")
+    if checked:
+        text += ("   Sidan jämför planen i GeoServer med exporten (antalet objekt och senaste ändringen, genom WFS) och\n"
+                 "   visar en upplysning om planen har ändrats efteråt: exportera då webbkartan igen.\n")
+    return text
 
 
 def _readme(plan: dict, layers: list[dict], wms: str, workspace: str, plan_store) -> str:
@@ -195,8 +287,12 @@ Mappen geoserver/ ska inte läggas på webbservern.
 
 
 def export(group, document_path: str | Path, folder: str | Path, wms: str,
-           workspace: str = DEFAULT_WORKSPACE) -> Path:
-    """Skriver Origo-paketet i ``folder`` (``webb/`` och ``geoserver/``). Returnerar sidans ``index.html``."""
+           workspace: str = DEFAULT_WORKSPACE, projection: str = kartval.DEFAULT_PROJECTION,
+           background: kartval.Background = kartval.Background(), problems: Optional[list[str]] = None) -> Path:
+    """Skriver Origo-paketet i ``folder`` (``webb/`` och ``geoserver/``). Det QGIS hoppar över i stilarna läggs i
+    ``problems`` (se ``write_styles``) och i LASMIG.txt. Returnerar sidans ``index.html``."""
+    kartval.projection(projection)  # ett okänt koordinatsystem stoppar exporten innan något skrivs
+    problems = [] if problems is None else problems
     folder = Path(folder)
     web = folder / WEB_FOLDER
     index = webbkarta.export(group, document_path, web)
@@ -206,15 +302,18 @@ def export(group, document_path: str | Path, folder: str | Path, wms: str,
     if not layers:
         raise ValueError("Planen har inget innehåll med geometri")
     index.write_text(page(index.read_text(encoding="utf-8")), encoding="utf-8")
-    (web / "index.json").write_text(json.dumps(origo_config(plan, layers, wms, workspace), ensure_ascii=False,
+    config_json = origo_config(plan, layers, wms, workspace, projection, background)
+    (web / "index.json").write_text(json.dumps(config_json, ensure_ascii=False, indent=1), encoding="utf-8")
+    check = change_check(group, layers, workspace, kartval.wfs_for(wms))
+    (web / "teman.json").write_text(json.dumps(themes(layers, workspace, background, check), ensure_ascii=False,
                                                indent=1), encoding="utf-8")
-    (web / "teman.json").write_text(json.dumps(themes(layers, workspace), ensure_ascii=False, indent=1),
-                                    encoding="utf-8")
     for name in ("origo.js", "origo.css"):
         shutil.copyfile(ORIGO / name, web / name)
     config = folder / GEOSERVER_FOLDER
-    write_styles(group, config, {layer["tabell"]: layer["lager"] for layer in layers})
+    write_styles(group, config, {layer["tabell"]: layer["lager"] for layer in layers}, problems)
     (config / LAYER_LIST).write_text(json.dumps(layers, ensure_ascii=False, indent=1), encoding="utf-8")
     shutil.copyfile(ORIGO / SCRIPT, config / SCRIPT)
-    (folder / README).write_text(_readme(plan, layers, wms, workspace, plan_store), encoding="utf-8")
+    (folder / README).write_text(_readme(plan, layers, wms, workspace, plan_store)
+                                 + map_notes(projection, background, check is not None) + style_notes(problems),
+                                 encoding="utf-8")
     return index

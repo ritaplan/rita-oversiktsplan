@@ -44,6 +44,7 @@ sedan**.
 ## Mer information
 
 - [Kända begränsningar](kanda-begransningar.md) – vad som saknas och vad som inte är provat
+- [Tillgänglighet i webbkartan](tillganglighet-webbkarta.md) – granskning mot WCAG 2.1 AA
 - [Datamodell](datamodell.md) – tabellerna och var de avviker från Boverkets mall
 - [Symbologi](symbologi.md) – symbolerna per innehållstyp och varför de ser ut som de gör
 - [Utveckling](utveckling.md) – köra koden och testerna

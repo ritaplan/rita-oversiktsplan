@@ -2,9 +2,9 @@
 
     python installera_i_hajk.py --app-data <Hajks App_Data>
 
-Skriptet ligger i paketets mapp ``hajk/``, bredvid ``lager.json`` (planens WMS-lager) och ``<karta>.json`` (kartan).
-Lagret läggs in i Hajks ``layers.json`` (ett lager med samma id byts ut) och kartan kopieras till App_Data. Det kan
-köras om. Hajk läser filerna när kartan öppnas; ingen omstart behövs.
+Skriptet ligger i paketets mapp ``hajk/``, bredvid ``lager.json`` (planens WMS-lager, och bakgrundskartan om den är
+en WMS) och ``<karta>.json`` (kartan). Lagren läggs in i Hajks ``layers.json`` (ett lager med samma id byts ut) och
+kartan kopieras till App_Data. Det kan köras om. Hajk läser filerna när kartan öppnas; ingen omstart behövs.
 
 Ren Python (3.9 eller senare), inget annat behövs."""
 from __future__ import annotations
@@ -20,19 +20,21 @@ LAYER = "lager.json"
 
 
 def install(app_data: Path, folder: Path = HERE) -> tuple[str, str]:
-    """Lägger in lagret och kartan i ``app_data``. Returnerar kartans namn och lagrets id."""
+    """Lägger in lagren och kartan i ``app_data``. Returnerar kartans namn och lagrens id (planens lager först)."""
     layers_file = app_data / "layers.json"
     if not layers_file.is_file():
         raise FileNotFoundError(f"{layers_file} finns inte: --app-data ska vara Hajks App_Data")
-    layer = json.loads((folder / LAYER).read_text(encoding="utf-8"))
+    stored = json.loads((folder / LAYER).read_text(encoding="utf-8"))
+    layers = stored if isinstance(stored, list) else [stored]  # ett lager, eller planens lager och bakgrunden
     maps = [path for path in folder.glob("*.json") if path.name != LAYER]
     if len(maps) != 1:
         raise ValueError(f"Hittar inte kartan i {folder} (en .json-fil bredvid {LAYER})")
+    ids = {layer["id"] for layer in layers}
     store = json.loads(layers_file.read_text(encoding="utf-8"))
-    store["wmslayers"] = [l for l in store.get("wmslayers", []) if l.get("id") != layer["id"]] + [layer]
+    store["wmslayers"] = [l for l in store.get("wmslayers", []) if l.get("id") not in ids] + layers
     layers_file.write_text(json.dumps(store, ensure_ascii=False, indent=2), encoding="utf-8")
     shutil.copyfile(maps[0], app_data / maps[0].name)
-    return maps[0].stem, layer["id"]
+    return maps[0].stem, ", ".join(layer["id"] for layer in layers)
 
 
 def main(argv=None) -> int:
@@ -44,7 +46,7 @@ def main(argv=None) -> int:
     except (OSError, ValueError) as exc:
         print(f"Fel: {exc}", file=sys.stderr)
         return 1
-    print(f"Kartan {name} och lagret {layer} ligger i {args.app_data}")
+    print(f"Kartan {name} och lagren {layer} ligger i {args.app_data}")
     return 0
 
 

@@ -5,6 +5,7 @@
   --ritpapper: #f5f5f2;
   --hjalplinje: #c9c9c2;
   --text: #1f2326;
+  --fokus: #b5391f; /* fokusringen: minst 3:1 mot vitt och mot det grå */
   --karthojd: 35vh; /* kartans höjd på smal skärm (mobil); resten är text; listen emellan går att dra */
   --glapp: 1.1rem; /* listen mellan kartan och texten på smal skärm, stor nog för ett finger */
   --kort: 0 1px 2px rgba(0, 0, 0, .12), 0 2px 8px rgba(0, 0, 0, .12); /* skugga under rutor ovanpå kartan */
@@ -30,7 +31,7 @@ button { font: inherit; padding: .3rem .7rem; border: 1px solid var(--hjalplinje
 #visa-innehall::before { content: "›"; writing-mode: horizontal-tb; font-size: 1.1rem; line-height: 1; color: var(--gummiband); }
 #visa-innehall[aria-expanded="true"] { left: min(19rem, 85vw); }
 #visa-innehall[aria-expanded="true"]::before { content: "‹"; }
-#visa-innehall:focus-visible { outline: 2px solid var(--gummiband); }
+#visa-innehall:focus-visible { outline: 2px solid var(--fokus); }
 @media (prefers-reduced-motion: reduce) { #visa-innehall { transition: none; } }
 
 /* innehållet, texten och kartan bredvid varandra; avdelaren mellan texten och kartan går att dra */
@@ -44,7 +45,7 @@ button { font: inherit; padding: .3rem .7rem; border: 1px solid var(--hjalplinje
 .innehall-topp { position: sticky; top: 0; z-index: 1; margin: 0 -.5rem .3rem; padding: .7rem 1rem .5rem; background: #fff; }
 #innehall h2 {
   margin: 0 0 .45rem; font-size: .68rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
-  color: #7a7f84;
+  color: #6b7075;
 }
 #lasframsteg { height: 2px; border-radius: 2px; background: #ececE8; overflow: hidden; }
 #lasframsteg span { display: block; height: 100%; width: 0; background: var(--gummiband); transition: width .15s; }
@@ -55,12 +56,12 @@ button { font: inherit; padding: .3rem .7rem; border: 1px solid var(--hjalplinje
   border-radius: 6px; font: inherit; font-size: .82rem; color: var(--text); background: #fafaf8 no-repeat .55rem 50% / .9rem
   url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237a7f84' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='M15.5 15.5 21 21'/%3E%3C/svg%3E");
 }
-#sokruta::placeholder { color: #8a8f94; }
-#sokruta:focus { outline: none; border-color: var(--gummiband); background-color: #fff; box-shadow: 0 0 0 3px rgba(226, 85, 58, .15); }
+#sokruta::placeholder { color: #6b7075; }
+#sokruta:focus { outline: none; border-color: var(--fokus); background-color: #fff; box-shadow: 0 0 0 3px rgba(226, 85, 58, .15); }
 #sokresultat { font-size: .8rem; line-height: 1.3; }
 #sokresultat .forslagsgrupp {
   margin: .5rem .5rem .25rem; font-size: .66rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
-  color: #7a7f84;
+  color: #6b7075;
 }
 #sokresultat .forslagsgrupp:first-child { margin-top: .1rem; }
 #sokresultat .forslag { padding: .3rem .5rem; border-radius: 5px; cursor: pointer; color: #43484d; }
@@ -80,7 +81,7 @@ button { font: inherit; padding: .3rem .7rem; border: 1px solid var(--hjalplinje
   transition: background-color .12s, color .12s;
 }
 #avsnittslista button:hover { background: #f1f1ee; color: var(--tusch); }
-#avsnittslista button:focus-visible { outline: 2px solid var(--gummiband); outline-offset: -2px; }
+#avsnittslista button:focus-visible { outline: 2px solid var(--fokus); outline-offset: -2px; }
 #avsnittslista button[aria-current="true"] {
   background: #fbe9e5; color: #a8341f; font-weight: 600; box-shadow: inset 3px 0 0 var(--gummiband);
 }
@@ -93,7 +94,7 @@ button { font: inherit; padding: .3rem .7rem; border: 1px solid var(--hjalplinje
 #avsnittslista li.kapitel { display: flex; align-items: center; }
 #avsnittslista li.kapitel > button:last-child { flex: 1; min-width: 0; }
 #avsnittslista .fall {
-  flex: none; width: 1.1rem; height: 1.1rem; padding: 0; justify-content: center; border-radius: 4px; color: #9a9ea2;
+  flex: none; width: 1.1rem; height: 1.1rem; padding: 0; justify-content: center; border-radius: 4px; color: #6b7075;
 }
 #avsnittslista .fall::before {
   content: ""; width: .32rem; height: .32rem; border: solid currentColor; border-width: 0 1.5px 1.5px 0;
@@ -130,7 +131,7 @@ button { font: inherit; padding: .3rem .7rem; border: 1px solid var(--hjalplinje
   text-align: center; cursor: pointer; line-height: 1.6rem;
 }
 .forstoring button:hover { background: rgba(255, 255, 255, .15); }
-.forstoring button:focus-visible { outline: 2px solid var(--gummiband); }
+.forstoring button:focus-visible { outline: 2px solid #fff; }
 /* sidnumret och textens storlek syns bara medan man rullar i texten (och en stund efter), när musen är över dem
    eller när en knapp har fokus från tangentbordet */
 .forstoring { transition: opacity .4s ease; }
@@ -163,7 +164,7 @@ button { font: inherit; padding: .3rem .7rem; border: 1px solid var(--hjalplinje
 .sidslut { position: relative; height: var(--sidfot); }
 .sidbrytning::before, .sidslut::before {
   content: attr(data-sida); position: absolute; left: 0; right: 0; bottom: calc(100% + var(--sidfot) / 2 - .6em); text-align: center;
-  font-size: .78em; color: #8a8f93; font-variant-numeric: tabular-nums;
+  font-size: .78em; color: #6b7075; font-variant-numeric: tabular-nums;
 }
 .sidslut::before { bottom: calc(var(--sidfot) / 2 - .6em); }
 /* ett dokument utan sidbrytningar får luft under texten */
@@ -208,14 +209,14 @@ button { font: inherit; padding: .3rem .7rem; border: 1px solid var(--hjalplinje
 }
 .dokument section.last .namnlank { border-bottom-color: rgba(226, 85, 58, .7); }
 .namnlank:hover { border-bottom: 1px solid var(--gummiband); background: rgba(226, 85, 58, .1); }
-.namnlank:focus-visible { outline: 2px solid var(--gummiband); }
+.namnlank:focus-visible { outline: 2px solid var(--fokus); }
 .laddar { color: #43484d; }
 
 /* avdelaren mellan texten och kartan */
 #delare { position: relative; z-index: 3; cursor: col-resize; background: var(--hjalplinje); touch-action: none; }
 #delare::after {
   content: ""; position: absolute; top: 50%; left: 50%; width: 3px; height: 2.4rem; transform: translate(-50%, -50%);
-  border-radius: 2px; background: #8f938f;
+  border-radius: 2px; background: #6b7075;
 }
 #delare:hover, #delare:focus-visible, #delare.drar { background: var(--gummiband); outline: none; }
 #delare:hover::after, #delare:focus-visible::after, #delare.drar::after { background: #fff; }
@@ -252,7 +253,7 @@ body.drar #karta, body.drar #text { pointer-events: none; }
 }
 #hela-planen::before { content: "⤢"; font-size: 1rem; line-height: 1; color: var(--gummiband); }
 #hela-planen:hover { background: #fff; text-decoration: underline; text-decoration-color: var(--gummiband); }
-#hela-planen:focus-visible { outline: 2px solid var(--gummiband); }
+#hela-planen:focus-visible { outline: 2px solid var(--fokus); }
 
 #teckenforklaring {
   position: absolute; left: .5rem; bottom: 1.8rem; max-width: 20rem; max-height: 45%; display: flex; flex-direction: column;
@@ -267,7 +268,7 @@ body.drar #karta, body.drar #text { pointer-events: none; }
   transform: rotate(45deg); transition: transform .15s;
 }
 #tecken-knapp[aria-expanded="false"]::after { transform: rotate(-135deg) translate(-1px, -1px); }
-#tecken-knapp:focus-visible { outline: 2px solid var(--gummiband); border-radius: 9px; }
+#tecken-knapp:focus-visible { outline: 2px solid var(--fokus); border-radius: 9px; }
 #teckenlista { list-style: none; margin: 0; padding: 0 .65rem .5rem; overflow: auto; }
 #tecken-knapp[aria-expanded="false"] + #teckenlista { display: none; }
 #teckenlista li { display: flex; align-items: center; gap: .45rem; margin: .1rem 0; line-height: 1.2; }
@@ -336,3 +337,20 @@ body.drar #karta, body.drar #text { pointer-events: none; }
   #sidor { padding-left: .4rem; padding-right: .4rem; }
   .topp p { display: none; }
 }
+
+/* Upplysningen om att planen ändrats efter exporten (Origo och Hajk, se checkChanged i textkarta.js) */
+#planen-andrad { display: flex; align-items: center; gap: .8rem; padding: .45rem 1rem; background: #fdf1d6;
+  border-bottom: 1px solid #e0c57a; color: var(--tusch); font-size: .85rem; }
+#planen-andrad p { margin: 0; flex: 1; }
+#planen-andrad button:focus-visible { outline: 2px solid var(--fokus); }
+/* Kartan i den fristående webbkartan går att flytta med tangentbordet: fokus syns som en ram innanför kartan */
+#karta:focus-visible { outline: 3px solid var(--fokus); outline-offset: -3px; }/* Bara för skärmläsare */
+.dold { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+/* Hoppa förbi innehållsförteckningen (syns när den får fokus med Tab) */
+.hoppa { position: absolute; left: .5rem; top: -3rem; z-index: 10; padding: .4rem .8rem; background: #fff; color: var(--tusch);
+  border: 2px solid var(--fokus); border-radius: 4px; }
+.hoppa:focus { top: .4rem; }
+#text:focus { outline: none; } /* fokus hit med länken ovan: textrutan rullas med piltangenterna */
+#text:focus-visible { outline: 2px solid var(--fokus); outline-offset: -2px; }
+.dokument :is(h1, h2, h3, h4, h5, h6):focus { outline: none; } /* rubriken som valdes i förteckningen */
+.dokument :is(h1, h2, h3, h4, h5, h6):focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }

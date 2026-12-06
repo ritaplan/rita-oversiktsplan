@@ -6,7 +6,7 @@ under [Issues](https://github.com/ritaplan/rita-oversiktsplan/issues).
 ## Vad som saknas
 
 - **Hämtade ytor och linjer förenklas** (5 m tolerans, hål under 1 000 m² tas bort), så de följer inte myndighetens geometri exakt. Gränserna i en översiktsplan är illustrativa, men använd myndighetens egen tjänst när exakta gränser behövs.
-- **Etiketten med riksintressets slag** är ett uttryck (namn – värde); i GeoServer blir det en funktion i SLD, som inte är provad.
+- **Etiketten med riksintressets slag** är ett uttryck (namn – värde); i GeoServer blir det en funktion i SLD. Provad i GeoServer 3.0.2 med exempelplanen, med och utan namn. Ett uttryck som SLD inte kan uttrycka hoppar QGIS över; pluginet varnar då.
 - **Markanvändning från Topografi 10** är bara provad med låtsade filer med samma skikt och fält som Lantmäteriets (och en med 60 000 ytor för tiden: under 10 sekunder), inte med en riktig nedladdning: den kräver inloggning på Geotorget. Objekttyper och ändamål är tagna ur Lantmäteriets dokumentation av Topografi 10 (2026-10-20); skikten hittas på fältet `objekttyp`. Omklassningen är pluginets förslag, och Topografi 10 visar vad som finns på marken, inte alltid användningen. Sankmark, byggnader, mindre vägar och stigar tas inte med i förslaget. Ytor och linjer förenklas med 5 m.
 - **Topografi 10:s färger:** några av dem är mycket ljusa (öppen mark, industrigrå) och syns svagt mot vit bakgrund, som i Lantmäteriets egen karta. Grönområde har en egen blågrön ton, eftersom Topografi 10 saknar park och idrottsplanernas gröna låg för nära skogen; vägtrafik fick en mörkare grå av samma skäl.
 - **Utbyggnadsordningen** syns bara i mark- och vattenanvändningens ytor (inte linjer, punkter eller
@@ -86,7 +86,7 @@ under [Issues](https://github.com/ritaplan/rita-oversiktsplan/issues).
   `beslut_op_dokumentreferens`) finns i planen men fylls inte i av pluginet än. Riksintressets id står som förut i
   `objektidentitet_ri`.
 
-- **Webbkartan är ett första prov** ([Webbkarta](handbok/webbkarta.md)). Bakgrundskartan är OpenStreetMap, innehåll utan geometri syns inte och skalberoende symboler följer inte med. Den är inte provad med en riktig planhandling; Origo-paketet är provat med exempelplanen på en server, och Hajk-sidan likaså (Hajk 4.3). Texten visas som webbtext ur Word-dokumentet, inte med Words exakta layout: sidindelningen och typsnitten är Words (typsnitten bara om de finns på läsarens dator), men sidornas höjd, sidhuvud och sidfot följer inte med, och textrutor, fotnoter och diagram saknas.
+- **Webbkartan är ett första prov** ([Webbkarta](handbok/webbkarta.md)). Den fristående webbkartans bakgrund är OpenStreetMap (Origo och Hajk kan ha kommunens egen eller Lantmäteriets, i SWEREF 99 TM eller en lokal zon), innehåll utan geometri syns inte och skalberoende symboler följer inte med. Den är inte provad med en riktig planhandling; Origo-paketet är provat med exempelplanen på en server, och Hajk-sidan likaså (Hajk 4.3). Texten visas som webbtext ur Word-dokumentet, inte med Words exakta layout: sidindelningen och typsnitten är Words (typsnitten bara om de finns på läsarens dator), men sidornas höjd, sidhuvud och sidfot följer inte med, och textrutor, fotnoter och diagram saknas.
 
 ## Underlagen ändras fortfarande
 

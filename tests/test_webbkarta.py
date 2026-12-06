@@ -23,6 +23,7 @@ from qgis_app import get_app  # noqa: E402
 get_app()
 
 from qgis.core import QgsFeature, QgsGeometry  # noqa: E402
+from qgis.PyQt.QtCore import QDateTime, Qt  # noqa: E402
 from qgis.PyQt.QtWidgets import QDialog  # noqa: E402
 
 from rita_oversiktsplan.core import documents, planhandling, styles, svg_symbols, symbol_settings, webbkarta  # noqa: E402
@@ -33,6 +34,7 @@ from rita_oversiktsplan.gui.webbkarta_dialog import WebbkartaDialog  # noqa: E40
 from test_tools import ToolCase  # noqa: E402
 
 NORRBY, GRONSTRAK, VAG = "op_a1b2c3d4e5f6", "op_0f9e8d7c6b5a", "op_112233445566"
+CHANGED = QDateTime.fromString("2026-12-05T14:03:07Z", Qt.DateFormat.ISODate)  # GeoPackage sparar i UTC
 HOUSES = "aaaaaaaa-0000-0000-0000-000000000001"
 GREEN = "aaaaaaaa-0000-0000-0000-000000000002"
 ROAD = "aaaaaaaa-0000-0000-0000-000000000003"
@@ -221,6 +223,7 @@ class ExportTests(ToolCase):
         feature["objektidentitet"] = identity
         feature[styles.field_for(table.split("_")[2])] = value
         feature["namn"] = name
+        feature["versiongiltigfran"] = CHANGED  # som när objektet ritas i pluginet
         layer.addFeature(feature)
         self.assertTrue(layer.commitChanges(), layer.commitErrors())
 
@@ -425,6 +428,74 @@ class ExportTests(ToolCase):
         self.assertFalse(any(path.suffix == ".sld" for path in web.rglob("*")))  # stilarna hör inte till webbsidan
         self.assertIn("LASMIG.txt", told)
         self.assertEqual(FakeSettings.values["rita_oversiktsplan/webbkarta_wms"], "/geoserver/op/wms")
+        # OpenStreetMap som bakgrund, och kontrollen mot GeoServer (WFS bredvid WMS-adressen)
+        self.assertEqual([l["type"] for l in settings["layers"] if l["group"] == "background"], ["OSM"])
+        self.assertEqual(themes["bakgrund"], {"typ": "osm"})
+        check = themes["kontroll"]
+        self.assertEqual(check["wfs"], "/geoserver/op/ows")
+        self.assertEqual(sorted(check["lager"]), sorted(themes["ordning"]))
+        for table in check["lager"].values():
+            self.assertGreater(table["antal"], 0)
+        self.assertEqual(check["lager"]["op:innehall_op_markochvattenanvandning_polygon"],
+                         {"antal": 2, "senast": "2026-12-05T14:03:07"})  # sekunder, utan tidszon: som i databasen
+        self.assertIn("exporterad", json.loads((web / "plan.json").read_text(encoding="utf-8")))
+        self.assertIn("Kartan: SWEREF 99 TM (EPSG:3006), bakgrund OpenStreetMap", readme)
+
+    def test_the_origo_package_can_have_a_local_zone_and_a_wms_background(self):
+        from rita_oversiktsplan.core import kartval, origo
+        folder = Path(self.tmp.name) / "origo_zon"
+        background = kartval.background(kartval.WMS, "https://karta.example/wms", "topowebb", "© Lantmäteriet")
+        origo.export(self.group, self.docx, folder, "/geoserver/op/wms", "op", "EPSG:3011", background)
+        settings = json.loads((folder / "webb" / "index.json").read_text(encoding="utf-8"))
+        self.assertEqual(settings["projectionCode"], "EPSG:3011")
+        self.assertEqual([d["code"] for d in settings["proj4Defs"]], ["EPSG:3011"])
+        self.assertIn("+lon_0=18", settings["proj4Defs"][0]["projection"])
+        self.assertEqual(settings["source"]["bakgrund"], {"url": "https://karta.example/wms"})
+        backgrounds = [l for l in settings["layers"] if l["group"] == "background"]
+        self.assertEqual([(l["type"], l["name"], l["source"], l["attribution"]) for l in backgrounds],
+                         [("WMS", "topowebb", "bakgrund", "© Lantmäteriet")])
+        themes = json.loads((folder / "webb" / "teman.json").read_text(encoding="utf-8"))
+        self.assertEqual(themes["bakgrund"], {"typ": "wms", "url": "https://karta.example/wms", "lager": "topowebb"})
+        readme = (folder / "LASMIG.txt").read_text(encoding="utf-8")
+        self.assertIn("SWEREF 99 18 00 (EPSG:3011)", readme)
+        self.assertIn("måste kunna rita i EPSG:3011", readme)
+        with self.assertRaises(ValueError):  # bara de svenska koordinatsystemen
+            origo.export(self.group, self.docx, folder, "/geoserver/op/wms", "op", "EPSG:3857")
+
+    def test_what_qgis_skips_in_the_styles_is_reported(self):
+        from qgis.core import QgsPalLayerSettings, QgsVectorLayerSimpleLabeling
+        from rita_oversiktsplan.core import origo
+        layer = layer_in_group(self.group, "innehall_op_markochvattenanvandning_polygon")  # har innehåll
+        labeling, enabled = layer.labeling().clone() if layer.labeling() else None, layer.labelsEnabled()
+
+        def restore():
+            layer.setLabeling(labeling)
+            layer.setLabelsEnabled(enabled)
+        self.addCleanup(restore)
+        settings = QgsPalLayerSettings()
+        settings.isExpression = True
+        settings.fieldName = "coalesce(\"namn\", 'utan namn')"  # SLD kan inte uttrycka coalesce
+        layer.setLabeling(QgsVectorLayerSimpleLabeling(settings))
+        layer.setLabelsEnabled(True)
+        problems = []
+        origo.write_styles(self.group, Path(self.tmp.name) / "stilar", problems=problems)
+        self.assertEqual(len(problems), 1, problems)
+        self.assertTrue(problems[0].startswith(f"{layer.name()}: "))
+        self.assertIn("coalesce", problems[0])
+        # pluginet varnar, och paketet skriver det i LASMIG.txt
+        with mock.patch.object(type(self.plugin), "_ask_folder", return_value=str(Path(self.tmp.name) / "sld")), \
+                mock.patch.object(type(self.plugin), "_info"), \
+                mock.patch.object(type(self.plugin), "_warn") as warned:
+            self.plugin.export_sld(self.group)
+        self.assertIn("saknas i GeoServer", warned.call_args.args[0])
+        self.assertIn("coalesce", warned.call_args.args[0])
+        problems = []
+        origo.export(self.group, self.docx, Path(self.tmp.name) / "origo_fel", "/geoserver/op/wms", "op",
+                     problems=problems)
+        self.assertEqual(len(problems), 1)
+        readme = (Path(self.tmp.name) / "origo_fel" / "LASMIG.txt").read_text(encoding="utf-8")
+        self.assertIn("QGIS kunde inte föra över allt", readme)
+        self.assertIn(problems[0], readme)
 
     def test_the_hajk_package_has_the_page_the_hajk_map_and_what_geoserver_needs(self):
         from rita_oversiktsplan.core import hajk
@@ -481,11 +552,41 @@ class ExportTests(ToolCase):
         self.assertEqual([l["id"] for l in store["wmslayers"]], ["annat", "op2040_plan"])
         self.assertTrue((app_data / "op2040.json").is_file())
 
+        # OpenStreetMap som bakgrund, och kontrollen mot GeoServer genom Hajks proxy
+        self.assertEqual(setup["bakgrund"], {"typ": "osm"})
+        self.assertTrue(options["enableOSM"])
+        self.assertEqual(setup["kontroll"]["wfs"], "/karta/hajk/api/v2/proxy/geoserver/op/ows")
+        self.assertEqual(sorted(setup["kontroll"]["lager"]), sorted(setup["ordning"]))
+
         # en ny export med ett annat namn på kartan lämnar bara den nya kartan i hajk/
         hajk.export(self.group, self.docx, folder, "/hajk/", "ny", "op")
         self.assertEqual(sorted(p.name for p in maps.glob("*.json")), ["lager.json", "ny.json"])
         with self.assertRaises(ValueError):
             hajk.export(self.group, self.docx, folder, "/hajk/", "../ny", "op")
+
+        # en lokal zon och en bakgrund från WMS: lagret för bakgrunden följer med till Hajk
+        from rita_oversiktsplan.core import kartval
+        background = kartval.background(kartval.WMS, "https://karta.example/wms", "topowebb", "© Lantmäteriet")
+        hajk.export(self.group, self.docx, folder, "/hajk/", "zon", "op", "EPSG:3011", background)
+        self.assertEqual(sorted(p.name for p in maps.glob("*.json")), ["lager.json", "zon.json"])
+        settings = json.loads((maps / "zon.json").read_text(encoding="utf-8"))
+        self.assertEqual(settings["map"]["projection"], "EPSG:3011")
+        options = settings["tools"][0]["options"]
+        self.assertFalse(options["enableOSM"])
+        self.assertEqual([b["id"] for b in options["baselayers"]], ["zon_bakgrund"])
+        stored = json.loads((maps / "lager.json").read_text(encoding="utf-8"))
+        self.assertEqual([(l["id"], l["projection"]) for l in stored],
+                         [("zon_plan", "EPSG:3011"), ("zon_bakgrund", "EPSG:3011")])
+        self.assertEqual((stored[1]["url"], stored[1]["layers"], stored[1]["attribution"]),
+                         ("https://karta.example/wms", ["topowebb"], "© Lantmäteriet"))
+        setup = json.loads((web / "hajk.json").read_text(encoding="utf-8"))
+        self.assertEqual([p["code"] for p in setup["projektioner"]], ["EPSG:3011"])
+        self.assertEqual(setup["bakgrund"], {"typ": "wms", "url": "https://karta.example/wms", "lager": "topowebb"})
+        self.assertEqual(script.install(app_data, maps), ("zon", "zon_plan, zon_bakgrund"))
+        store = json.loads((app_data / "layers.json").read_text(encoding="utf-8"))
+        self.assertEqual([l["id"] for l in store["wmslayers"]], ["annat", "op2040_plan", "zon_plan", "zon_bakgrund"])
+        hajk.export(self.group, self.docx, folder, "/hajk/", "igen", "op")  # förra kartan hittas också i en lista
+        self.assertEqual(sorted(p.name for p in maps.glob("*.json")), ["igen.json", "lager.json"])
 
 
 class FakeSettings:
@@ -569,6 +670,50 @@ class DialogTests(unittest.TestCase):
             dialog.folder.textEdited.emit("C:/egen")
             dialog.radios[webbkarta_dialog.STANDALONE].setChecked(True)
             self.assertEqual(dialog.folder_path(), Path("C:/egen"))  # en egen mapp ändras inte
+
+    def test_origo_and_hajk_ask_for_the_coordinate_system_and_the_background(self):
+        from rita_oversiktsplan.core import kartval
+        with tempfile.TemporaryDirectory() as folder:
+            docx = Path(folder) / "plan_bokmarken.docx"
+            docx.write_bytes(b"")
+            dialog = WebbkartaDialog([docx], lambda d: "", projection="EPSG:3010")
+            self.addCleanup(dialog.deleteLater)
+            ok = dialog.buttons.button(dialog.buttons.StandardButton.Ok)
+            self.assertTrue(dialog.map_fields.isHidden())  # den fristående kartan har OpenStreetMap i EPSG:3857
+            dialog.radios[webbkarta_dialog.ORIGO].setChecked(True)
+            self.assertFalse(dialog.map_fields.isHidden())
+            self.assertEqual(dialog.projection_code(), "EPSG:3010")  # planens koordinatsystem
+            self.assertEqual(dialog.background(), kartval.Background())
+            self.assertTrue(dialog.background_url.isHidden())
+            dialog.background_kind.setCurrentIndex(dialog.background_kind.findData(kartval.WMS))
+            self.assertFalse(dialog.background_url.isHidden())
+            self.assertFalse(ok.isEnabled())  # en WMS behöver adress och lager
+            dialog.background_url.setText(" https://karta.example/wms ")
+            dialog.background_layer.setText("topowebb")
+            self.assertTrue(ok.isEnabled())
+            self.assertEqual(dialog.background(), kartval.Background(kartval.WMS, "https://karta.example/wms",
+                                                                     "topowebb"))
+            dialog.radios[webbkarta_dialog.HAJK].setChecked(True)
+            self.assertFalse(dialog.map_fields.isHidden())
+            layout = dialog._export_layout  # fälten står under det valda paketets fält
+            self.assertEqual(layout.indexOf(dialog.map_fields), layout.indexOf(dialog.hajk_fields) + 1)
+
+    def test_the_map_choices(self):
+        from rita_oversiktsplan.core import kartval
+        self.assertEqual(kartval.projection_for("EPSG:3015"), "EPSG:3015")
+        self.assertEqual(kartval.projection_for("EPSG:3857"), "EPSG:3006")
+        self.assertEqual(len(kartval.NAMES), 13)
+        for code in kartval.NAMES:
+            chosen = kartval.projection(code)
+            extent = chosen["extent"]
+            self.assertTrue(extent[0] < chosen["center"][0] < extent[2] and extent[1] < chosen["center"][1] < extent[3])
+        with self.assertRaises(ValueError):
+            kartval.projection("EPSG:3021")
+        with self.assertRaises(ValueError):
+            kartval.background(kartval.WMS, "https://karta.example/wms", "")
+        self.assertEqual(kartval.wfs_for("/hajk/api/v2/proxy/geoserver/op/wms"), "/hajk/api/v2/proxy/geoserver/op/ows")
+        self.assertIsNone(kartval.wfs_for("https://karta.example/geoserver/gwc/service/wmts"))
+        self.assertEqual(kartval.Background().credit(), kartval.OSM_ATTRIBUTION)
 
     def test_the_preview_button_reports_errors_in_the_dialog(self):
         with tempfile.TemporaryDirectory() as folder:

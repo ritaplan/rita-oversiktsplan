@@ -3,7 +3,7 @@
 // Ett vanligt skript efter textkarta.js (window.Textkarta), som textkartan.
 (() => {
 "use strict";
-const { start, reportFailure } = window.Textkarta;
+const { start, reportFailure, checkChanged } = window.Textkarta;
 
 const BOUNDARY = "plangeometri";
 
@@ -18,16 +18,21 @@ function origoMap() {
         // (Stroke.getOffset saknas där).
         const own = Origo.ol;
         Object.assign(window.ol, { layer: own.layer, source: own.source, format: own.format });
-        // Bakgrundskartan alltid nedtonad, som i webbkartan (klassen bakgrund i textkarta.css: grå och blek). Origos
-        // bakgrundslager delar ritytan med planens lager, så det byts mot ett eget lager med egen klass.
+        // Bakgrundskartan (OpenStreetMap eller en WMS, se index.json) alltid nedtonad, som i webbkartan (klassen
+        // bakgrund i textkarta.css: grå och blek). Origos bakgrundslager delar ritytan med planens lager, så det byts
+        // mot ett lager av samma slag, med samma källa och en egen klass.
         const map = viewer.getMap();
-        for (const background of map.getLayers().getArray().filter((l) => l.get("group") === "background")) {
+        const backgrounds = map.getLayers().getArray().filter((l) => l.get("group") === "background");
+        backgrounds.forEach((background, i) => {
           map.removeLayer(background);
-        }
-        map.getLayers().insertAt(0, new own.layer.Tile({ source: new own.source.OSM(), className: "bakgrund" }));
+          const copy = new background.constructor({ source: background.getSource(), className: "bakgrund",
+            visible: background.getVisible() });
+          map.getLayers().insertAt(i, copy);
+        });
         // planens lager är ett enda WMS-lager i Origo; temat byter vilka tabeller GeoServer ritar (ritordningen
         // ur teman.json: ytor, linjer, punkter och planens gräns överst)
         const setup = await (await fetch("teman.json", { cache: "no-cache" })).json();
+        if (checkChanged) checkChanged(setup.kontroll); // väntar inte: en upplysning om planen ändrats efter exporten
         // Origo tar bort arbetsytan ur lagrets namn (oversiktsplan:innehall_op_… blir innehall_op_…)
         const layer = viewer.getLayer(setup.lager) || viewer.getLayer(setup.lager.split(":").pop());
         if (!layer) throw new Error(`Origo saknar lagret ${setup.lager}`);

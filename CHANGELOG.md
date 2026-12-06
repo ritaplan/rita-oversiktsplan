@@ -2,6 +2,34 @@
 
 Formatet följer [Keep a Changelog](https://keepachangelog.com/sv/1.1.0/), versionsnumren [Semantic Versioning](https://semver.org/lang/sv/).
 
+## [Unreleased]
+
+### Webbkarta i Origo och Hajk
+
+- **Koordinatsystem och bakgrundskarta går att välja.** Kartan kan vara i SWEREF 99 TM eller en av de lokala
+  SWEREF 99-zonerna (EPSG:3006–3018), från början planens eget. Bakgrunden kan vara OpenStreetMap eller en WMS,
+  till exempel kommunens egen bakgrundskarta eller Lantmäteriets topografiska webbkarta, med upphov. Bakgrunden tonas
+  ned vilken den än är. I Hajk blir en bakgrund från WMS ett eget lager (`<karta>_bakgrund`), som
+  `installera_i_hajk.py` lägger in med planens lager.
+- **Sidan säger till när planen ändrats efter exporten.** Paketet har antalet objekt och den senaste ändringen
+  (`versiongiltigfran`) i varje lager vid exporten; sidan frågar GeoServer om samma sak genom WFS och visar en
+  upplysning om något skiljer. `plan.json` har tiden för exporten (`exporterad`).
+
+### Stilar för GeoServer
+
+- **Varning när QGIS hoppar över något i stilfilerna.** Det QGIS inte kan skriva som SLD (till exempel en etikett
+  med `coalesce`) saknades tyst i GeoServer. Pluginet varnar nu i *Spara stilar för GeoServer* och i Origo- och
+  Hajk-paketen, och skriver vad som saknas i loggen och i `LASMIG.txt`.
+
+### Tillgänglighet
+
+- **Webbkartan granskad mot WCAG 2.1 AA** ([Tillgänglighet i webbkartan](docs/tillganglighet-webbkarta.md)):
+  högre kontrast i fyra grå texter, fokusringen och avdelaren, länken *Hoppa till texten*, fokus till avsnittets
+  rubrik efter ett val i innehållsförteckningen, den fristående kartan nåbar med tangentbordet, objektinfo och
+  felmeddelanden som läses upp, och en tydligare titel på Hajks iframe.
+- Fil för fil: `core/kartval.py` (ny), `core/origo.py`, `core/hajk.py`, `core/webbkarta.py`,
+  `gui/webbkarta_dialog.py`, `plugin.py`, `webbkarta/textkarta.js`, `textkarta.css`, `index.html`,
+  `origo/origo.js`, `hajk/hajk.js`, `hajk/installera_i_hajk.py`.
 ## [0.1.32] – etiketterna för GeoServer i QGIS 4.4
 
 ### Stilar för GeoServer
