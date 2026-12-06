@@ -2,7 +2,7 @@
 
 Formatet följer [Keep a Changelog](https://keepachangelog.com/sv/1.1.0/), versionsnumren [Semantic Versioning](https://semver.org/lang/sv/).
 
-## [Unreleased]
+## [0.1.33] – bakgrund, koordinatsystem och tillgänglighet i webbkartan
 
 ### Webbkarta i Origo och Hajk
 
@@ -27,9 +27,11 @@ Formatet följer [Keep a Changelog](https://keepachangelog.com/sv/1.1.0/), versi
   högre kontrast i fyra grå texter, fokusringen och avdelaren, länken *Hoppa till texten*, fokus till avsnittets
   rubrik efter ett val i innehållsförteckningen, den fristående kartan nåbar med tangentbordet, objektinfo och
   felmeddelanden som läses upp, och en tydligare titel på Hajks iframe.
-- Fil för fil: `core/kartval.py` (ny), `core/origo.py`, `core/hajk.py`, `core/webbkarta.py`,
-  `gui/webbkarta_dialog.py`, `plugin.py`, `webbkarta/textkarta.js`, `textkarta.css`, `index.html`,
-  `origo/origo.js`, `hajk/hajk.js`, `hajk/installera_i_hajk.py`.
+
+Fil för fil: `core/kartval.py` (ny), `core/origo.py`, `core/hajk.py`, `core/webbkarta.py`,
+`gui/webbkarta_dialog.py`, `plugin.py`, `webbkarta/textkarta.js`, `textkarta.css`, `index.html`,
+`origo/origo.js`, `hajk/hajk.js`, `hajk/installera_i_hajk.py`.
+
 ## [0.1.32] – etiketterna för GeoServer i QGIS 4.4
 
 ### Stilar för GeoServer
