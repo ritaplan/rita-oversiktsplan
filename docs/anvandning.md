@@ -20,9 +20,9 @@ Handboken går igenom arbetet steg för steg, i den ordning du normalt gör det.
 5. [Kartan](handbok/kartan.md) – symbolerna, planens lager och stilar för GeoServer
 6. [Planhandlingen](handbok/planhandlingen.md) – bokmärken i Word och kopplingar till innehållet
 7. [Webbkarta](handbok/webbkarta.md) – planhandlingens text med en karta som följer läsningen
-7. [Ändring av planen](handbok/andring.md) – ett eget planärende för en del av planen
-8. [Leverera planen](handbok/leverera.md) – kontrollen, JSON-filen och leveransen till NGP
-9. [Arkivpaket](handbok/arkivpaket.md) – förbered planen för långtidsbevarande
+8. [Ändring av planen](handbok/andring.md) – ett eget planärende för en del av planen
+9. [Leverera planen](handbok/leverera.md) – kontrollen, JSON-filen och leveransen till NGP
+10. [Arkivpaket](handbok/arkivpaket.md) – förbered planen för långtidsbevarande
 11. [Lagring och databaser](handbok/lagring.md) – GeoPackage, PostGIS och utcheckning
 12. [Sätta upp en databas](handbok/databas.md) – för databasansvariga: schema, rättigheter och användare
 13. [Under huven](handbok/teknik.md) – datamodellen, databasen, exporten och leveransen tekniskt
@@ -35,8 +35,9 @@ Handboken går igenom arbetet steg för steg, i den ordning du normalt gör det.
 4. **Rita och tilldela** – rita ytor, linjer och punkter och ge dem innehåll ur ÖP-katalogen.
 5. **Koppla** innehåll som berör annat innehåll, och ta ställning till riksintressena.
 6. **Planhandlingen** – skapa bokmärken i Word och koppla avsnitten till innehållet.
-7. **Kontrollera** planen och **leverera** den till NGP, eller spara den som JSON-fil.
-8. **Skapa ett arkivpaket** för arkivering.
+7. **Webbkarta** – gör planhandlingen och kartan till en webbsida, fristående eller med Origo eller Hajk.
+8. **Kontrollera** planen och **leverera** den till NGP, eller spara den som JSON-fil.
+9. **Skapa ett arkivpaket** för arkivering.
 
 Arbetsgången är densamma som i [Rita Detaljplan](https://github.com/ritaplan/rita-detaljplan): **rita först, tilldela
 sedan**.

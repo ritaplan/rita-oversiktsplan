@@ -2,6 +2,14 @@
 
 Formatet följer [Keep a Changelog](https://keepachangelog.com/sv/1.1.0/), versionsnumren [Semantic Versioning](https://semver.org/lang/sv/).
 
+## Ej utgivet
+
+- **Dokumentation:** handbokens kapitel *Webbkarta* har skärmbilderna, länkar till testkartorna i Origo och Hajk och
+  till tillägget för Origo, och säger hur Origo- och Hajk-paketen från 0.1.33 är provade. Användarhandbokens
+  arbetsgång har med webbkartan, och kapitlen är rätt numrerade. README hänvisar till handboken för webbkartan.
+- Testsviten (784 tester) går igenom med QGIS 4.4 på Windows; README, *Kom igång*, *Kända begränsningar* och
+  *Utveckling* säger det.
+
 ## [0.1.33] – bakgrund, koordinatsystem och tillgänglighet i webbkartan
 
 ### Webbkarta i Origo och Hajk

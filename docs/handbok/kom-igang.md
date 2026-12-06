@@ -6,7 +6,8 @@ Här installerar du pluginet, skapar din första översiktsplan och lär känna 
 
 ## Innan du börjar
 
-- Du behöver **QGIS 4.0 eller senare**. Pluginet är testat med QGIS 4.2.2 på Windows.
+- Du behöver **QGIS 4.0 eller senare**. Pluginet är testat med QGIS 4.2.2 på Windows, och testsviten går
+  också igenom med QGIS 4.4.
 - Pluginet är en **tidig utvecklingsversion**. Läs [Kända begränsningar](../kanda-begransningar.md) innan du använder
   det i ett skarpt planarbete.
 - Underlagen ändras fortfarande. Lantmäteriets specifikation för översiktsplan är i testversion, och Boverkets

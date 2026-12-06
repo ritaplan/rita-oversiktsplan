@@ -4,7 +4,7 @@ För dig som vill köra koden, testerna eller bidra. Se även [CONTRIBUTING](../
 
 ## Köra testerna
 
-Kräver QGIS 4.x (testat med 4.2.2). Kör testerna med QGIS egen Python (sätt `QGIS_ROOT` om QGIS ligger någon
+Kräver QGIS 4.x (testat med 4.2.2 och 4.4). Kör testerna med QGIS egen Python (sätt `QGIS_ROOT` om QGIS ligger någon
 annanstans):
 
 ```

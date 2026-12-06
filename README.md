@@ -52,8 +52,8 @@ En översiktsplan som påbörjas 1 januari 2027 eller senare ska kunna tillgäng
   kan kopplas med ett kryss.
 - **Gör en webbkarta** där texten styr kartan: planhandlingen bredvid en karta som visar det du läser. Den exporteras
   för webbservern, fristående eller med [Origo](https://github.com/origo-map/origo) eller
-  [Hajk](https://github.com/hajkmap/Hajk) och GeoServer. Se
-  [Webbkarta](#webbkarta) nedan.
+  [Hajk](https://github.com/hajkmap/Hajk) och GeoServer. Se handbokens kapitel
+  [Webbkarta](docs/handbok/webbkarta.md).
 - **Förbereder för arkivering:** arkivpaket med bevarandemetadata enligt Boverkets specifikation för
   långtidsbevarande (PREMIS), och en kontroll av att paketet inte ändrats.
 - **Lagrar planen** i en lokal GeoPackage eller i en PostGIS-databas där flera kan arbeta, med **utcheckning och
@@ -121,7 +121,7 @@ Webbkartan är ett **första prov** och kan ändras mycket. Vad den inte klarar 
 
 ## Installera
 
-Kräver **QGIS 4.0 eller senare** (testat med 4.2.2 på Windows).
+Kräver **QGIS 4.0 eller senare** (testat med 4.2.2 på Windows; testsviten går också igenom med 4.4).
 
 1. Ladda ned `rita_oversiktsplan-<version>.zip` från [Releases](https://github.com/ritaplan/rita-oversiktsplan/releases).
 2. Starta QGIS och välj **Tillägg → Hantera och installera tillägg… → Installera från ZIP**.

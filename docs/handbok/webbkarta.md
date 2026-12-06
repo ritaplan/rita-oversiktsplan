@@ -71,6 +71,21 @@ tagen direkt ur Word-dokumentet, och bredvid den en karta som följer med när m
   tillbaka utgångsläget, och webbläsaren minns höjden). Kartan blir aldrig lägre än att alla dess verktyg får plats;
   drar man listen längre upp fälls kartan ihop helt, och man drar ned den igen med samma list.
 
+![Webbkartan: avsnittet om Norrby i texten, och kartan zoomad till utvecklingsområdet Norrby som är markerat](../images/webbkarta-avsnitt.png)
+
+*Ett avsnitt om ett område: kartan zoomar dit och markerar det. Namnet i texten är en länk till objektet.*
+
+![Webbkartan: avsnittet Grön- och blåstruktur, och kartan med temat utvecklingsinriktning för hela kommunen](../images/webbkarta-tema.png)
+
+*Ett avsnitt om ett tema: kartan byter till temat, här utvecklingsinriktningen.*
+
+![Webbkartan: sökning på Tallnäs med förslag bland rubriker och i texten, stycket markerat i texten och Tallnäs udde i kartan](../images/webbkarta-sok.png)
+
+*Sökningen högst upp i innehållsförteckningen: först rubriker, sedan stycken i texten.*
+
+**Prova testkartan:** exempelplanen nedan är publicerad med [Origo](https://31.70.120.92/oversiktsplan/) och med
+[Hajk](https://31.70.120.92/hajk/oversiktsplan/), båda med GeoServer.
+
 ## Så gör du
 
 1. Skapa bokmärken i planhandlingen och koppla avsnitten till planens innehåll, se [Planhandlingen](planhandlingen.md).
@@ -189,6 +204,9 @@ Så fungerar sidan:
 - Origos knapp *Visa stor karta* döljs, eftersom kartan redan har sin del av sidan. *Hela planen* står i stället som en
   rund knapp med symbol under zoomknapparna, i samma stil som Origos knappar.
 
+Vill du bygga sidan på servern utan QGIS, ur en fristående export, finns samma verktyg i arkivet
+[rita-oversiktsplan-origomap](https://github.com/ritaplan/rita-oversiktsplan-origomap).
+
 ### Hajk med GeoServer
 
 Fyll i tre uppgifter i dialogen (pluginet minns dem till nästa gång):
@@ -294,10 +312,10 @@ hänvisar till. Vad som rättades och vad kommunen själv behöver kontrollera s
 - Kartan läser planens symboler i skala 1:100 000; skalberoende symboler och texter i kartan följer inte med.
 - Ett namn som också är ett vanligt ord (till exempel *Hamnen*) blir en länk överallt där ordet står i ett avsnitt
   som är kopplat till objektet.
-- Provat i den inbyggda webbläsaren i utvecklingsmiljön med en påhittad plan, inte med en riktig planhandling eller i
-  QGIS. Origo-paketet är provat på en server med exempelplanen (PostGIS, GeoServer 3.0.2 och Origo 2.10), gjort med
-  pluginets kod utanför QGIS. Hajk-sidan är provad på en server med exempelplanen (PostGIS, GeoServer 3.0.2 och
-  Hajk 4.3), i dator och mobil, byggd med samma regler som Hajk-paketet. Paketet självt är provat med pluginets tester.
+- Provat med en påhittad plan, inte med en riktig planhandling. Origo- och Hajk-paketen från 0.1.33 är provade på en
+  server med exempelplanen (PostGIS, GeoServer 3.0.2, Origo 2.10 och Hajk 4.3): exporterade med pluginets kod i
+  QGIS 4.4 utan dess fönster, med planen ur PostGIS och planhandlingen med bokmärken. De är testkartorna ovan.
+  Hajk-sidan är också provad i mobil.
 - Hajk-sidan använder delar av Hajk som inte är ett dokumenterat API (kartan i `hajkPublicApi`, Hajks vektorlager och
   knappen för startläget). En ny Hajk-version kan behöva en ny `hajk.js`.
 

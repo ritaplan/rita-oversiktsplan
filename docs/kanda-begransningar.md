@@ -102,5 +102,6 @@ under [Issues](https://github.com/ritaplan/rita-oversiktsplan/issues).
 
 - Pluginet har automatiska tester och är prövat i QGIS med demoplaner, men **inte i ett skarpt planarbete** från början
   till slut.
-- Testat med QGIS 4.2.2 på Windows. Andra versioner och Linux/macOS är inte provade.
+- Testat med QGIS 4.2.2 på Windows. Testsviten går också igenom med QGIS 4.4 på Windows, men fönstren är inte provade
+  för hand i 4.4. Andra versioner och Linux/macOS är inte provade.
 - Filen är inte provad i ArcGIS eller i Boverkets egna verktyg.
