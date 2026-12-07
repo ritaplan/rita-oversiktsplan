@@ -2,7 +2,7 @@
 
 Formatet följer [Keep a Changelog](https://keepachangelog.com/sv/1.1.0/), versionsnumren [Semantic Versioning](https://semver.org/lang/sv/).
 
-## Ej utgivet
+## [0.1.34] – tangentbordet i Origo-kartan och minskad rörelse
 
 - **Tillgänglighet i webbkartan:** i Origo går kartan nu att nå med Tab och flytta och zooma med tangentbordet
   (pilarna, + och −), som i den fristående webbkartan. Tangenterna styr bara kartan när den har fokus, inte när man
@@ -11,6 +11,7 @@ Formatet följer [Keep a Changelog](https://keepachangelog.com/sv/1.1.0/), versi
 - **Dokumentation:** handbokens kapitel *Webbkarta* har skärmbilderna, länkar till testkartorna i Origo och Hajk och
   till tillägget för Origo, och säger hur Origo- och Hajk-paketen från 0.1.33 är provade. Användarhandbokens
   arbetsgång har med webbkartan, och kapitlen är rätt numrerade. README hänvisar till handboken för webbkartan.
+- **Prov:** den falska NGP-servern i testerna tar bort radbrytningar ur rubrikernas värden (ett fynd från kodanalysen).
 - Testsviten (784 tester) går igenom med QGIS 4.4 på Windows; README, *Kom igång*, *Kända begränsningar* och
   *Utveckling* säger det.
 
