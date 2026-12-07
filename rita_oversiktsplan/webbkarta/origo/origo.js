@@ -6,6 +6,21 @@
 const { start, reportFailure, checkChanged } = window.Textkarta;
 
 const BOUNDARY = "plangeometri";
+const MAP_LABEL = "Karta över planen. Flytta med piltangenterna, zooma med plus och minus.";
+
+// Kartan går att flytta och zooma med tangentbordet (pilarna, + och −) när den har fokus, som webbkartans egen karta:
+// den får en tabbstopp och en beskrivning. Origo lyssnar på tangenterna i hela sidan och har inte OpenLayers
+// tangentbordsstyrning, så den läggs till här och gäller bara när kartan själv har fokus (inte när man läser texten).
+function allowKeyboard(map, ol) {
+  const target = map.getTargetElement();
+  target.tabIndex = 0;
+  target.setAttribute("role", "region");
+  target.setAttribute("aria-label", MAP_LABEL);
+  const onMap = ({ originalEvent: key }) => key.target === target
+    && !key.altKey && !key.ctrlKey && !key.metaKey && !key.shiftKey;
+  map.addInteraction(new ol.interaction.KeyboardPan({ condition: onMap }));
+  map.addInteraction(new ol.interaction.KeyboardZoom({ condition: onMap }));
+}
 
 function origoMap() {
   return new Promise((resolve, reject) => {
@@ -22,6 +37,7 @@ function origoMap() {
         // bakgrund i textkarta.css: grå och blek). Origos bakgrundslager delar ritytan med planens lager, så det byts
         // mot ett lager av samma slag, med samma källa och en egen klass.
         const map = viewer.getMap();
+        allowKeyboard(map, own);
         const backgrounds = map.getLayers().getArray().filter((l) => l.get("group") === "background");
         backgrounds.forEach((background, i) => {
           map.removeLayer(background);

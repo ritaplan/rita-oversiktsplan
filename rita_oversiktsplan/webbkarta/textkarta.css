@@ -343,8 +343,9 @@ body.drar #karta, body.drar #text { pointer-events: none; }
   border-bottom: 1px solid #e0c57a; color: var(--tusch); font-size: .85rem; }
 #planen-andrad p { margin: 0; flex: 1; }
 #planen-andrad button:focus-visible { outline: 2px solid var(--fokus); }
-/* Kartan i den fristående webbkartan går att flytta med tangentbordet: fokus syns som en ram innanför kartan */
-#karta:focus-visible { outline: 3px solid var(--fokus); outline-offset: -3px; }/* Bara för skärmläsare */
+/* Kartan går att flytta med tangentbordet: fokus syns som en ram innanför kartan (i Origo är kartan .o-map i #karta) */
+#karta:focus-visible, #karta .o-map:focus-visible { outline: 3px solid var(--fokus); outline-offset: -3px; }
+/* Bara för skärmläsare */
 .dold { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 /* Hoppa förbi innehållsförteckningen (syns när den får fokus med Tab) */
 .hoppa { position: absolute; left: .5rem; top: -3rem; z-index: 10; padding: .4rem .8rem; background: #fff; color: var(--tusch);

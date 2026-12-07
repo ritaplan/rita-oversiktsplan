@@ -24,6 +24,10 @@ const MM = 96 / 25.4; // pixlar per millimeter på skärmen
 const HIGHLIGHT = "#e2553a"; // Gummiband
 const READING_LINE = 0.25; // avsnittet som korsar den här höjden i textrutan (andel uppifrån) är det man läser
 const MAX_ZOOM = 15; // ungefär 1:17 000: en översiktsplan ska inte läsas som en detaljkarta
+// Den som har valt minskad rörelse i datorns inställningar får kartan och texten att hoppa direkt i stället för att glida.
+const LESS_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)");
+const glide = () => (LESS_MOTION.matches ? 0 : 600); // millisekunder för kartans förflyttning
+const smooth = () => (LESS_MOTION.matches ? "auto" : "smooth"); // hur texten rullar
 const PREFIX = "op_";
 const BOUNDARY = "plangeometri"; // planens gräns, inget tema
 const WHOLE_PLAN = 0.9; // innehåll som är minst så här brett och högt som planen gäller hela planområdet
@@ -276,7 +280,7 @@ function createTextMap(map, data, { onChoose = () => {}, onTheme = null, symbols
     layer.changed();
     labels.changed();
     const extent = features.length ? fitFeatures(features) : fullExtent;
-    map.getView().fit(extent, { padding: [90, 40, 60, 40], ...limit, duration: 600 });
+    map.getView().fit(extent, { padding: [90, 40, 60, 40], ...limit, duration: glide() });
     return features;
   }
 
@@ -328,7 +332,7 @@ function createTextMap(map, data, { onChoose = () => {}, onTheme = null, symbols
 
   // Hela planområdet i kartan.
   function showAll() {
-    map.getView().fit(fullExtent, { padding: [90, 40, 60, 40], duration: 600 });
+    map.getView().fit(fullExtent, { padding: [90, 40, 60, 40], duration: glide() });
   }
 
   return { layer, source, show, showAll, themeOf, wholeThemeOf, fullExtent, theme: () => state.theme,
@@ -1118,7 +1122,7 @@ async function start({ createMap = ownMap } = {}) {
     if (anchor) {
       chosen = name;
       if (wheel) wheel.stop(); // mushjulets glidning får inte dra emot
-      textBox.scrollTo({ top: position(anchor) - 16, behavior: "smooth" });
+      textBox.scrollTo({ top: position(anchor) - 16, behavior: smooth() });
       update();
       // fokus till avsnittets rubrik, så att tangentbord och skärmläsare fortsätter i texten, inte i förteckningen
       const heading = anchor.element.matches("h1, h2, h3, h4, h5, h6") ? anchor.element
@@ -1281,7 +1285,7 @@ async function start({ createMap = ownMap } = {}) {
       const button = buttons.get(name);
       const top = button.getBoundingClientRect().top - nav.getBoundingClientRect().top;
       if (top < 40 || top > nav.clientHeight - 40) {
-        nav.scrollTo({ top: nav.scrollTop + top - nav.clientHeight / 3, behavior: "smooth" });
+        nav.scrollTo({ top: nav.scrollTop + top - nav.clientHeight / 3, behavior: smooth() });
       }
     }
     const section = name ? sectionsByName.get(name) : null;
@@ -1377,7 +1381,7 @@ async function start({ createMap = ownMap } = {}) {
       chosen = sectionElement && anchors.some((a) => a.name === sectionElement.id) ? sectionElement.id : null;
       if (wheel) wheel.stop();
       const top = block.getBoundingClientRect().top - textBox.getBoundingClientRect().top + textBox.scrollTop;
-      textBox.scrollTo({ top: Math.max(0, top - textBox.clientHeight * 0.2), behavior: "smooth" });
+      textBox.scrollTo({ top: Math.max(0, top - textBox.clientHeight * 0.2), behavior: smooth() });
       update();
       closeToc();
     } });

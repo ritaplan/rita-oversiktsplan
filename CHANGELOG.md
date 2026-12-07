@@ -4,6 +4,10 @@ Formatet följer [Keep a Changelog](https://keepachangelog.com/sv/1.1.0/), versi
 
 ## Ej utgivet
 
+- **Tillgänglighet i webbkartan:** i Origo går kartan nu att nå med Tab och flytta och zooma med tangentbordet
+  (pilarna, + och −), som i den fristående webbkartan. Tangenterna styr bara kartan när den har fokus, inte när man
+  läser texten. Kartan i Origo och Hajk har samma beskrivning för skärmläsare som den fristående. Den som valt
+  minskad rörelse i datorns inställningar får kartan och texten att hoppa direkt i stället för att glida.
 - **Dokumentation:** handbokens kapitel *Webbkarta* har skärmbilderna, länkar till testkartorna i Origo och Hajk och
   till tillägget för Origo, och säger hur Origo- och Hajk-paketen från 0.1.33 är provade. Användarhandbokens
   arbetsgång har med webbkartan, och kapitlen är rätt numrerade. README hänvisar till handboken för webbkartan.
