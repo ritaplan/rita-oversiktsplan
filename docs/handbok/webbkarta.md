@@ -58,18 +58,24 @@ tagen direkt ur Word-dokumentet, och bredvid den en karta som följer med när m
   läser, som ett bråk (6 över 42 betyder sida 6 av 42). Knapparna och sidnumret syns medan du rullar i texten och tonas sedan bort; för musen
   till övre högra hörnet av texten för att få fram dem.
 - **Avdelaren** mellan texten och kartan går att dra åt sidan (eller flytta med piltangenterna). Dubbelklick ger
-  tillbaka utgångsläget. Webbläsaren minns bredden, textstorleken och om teckenförklaringen är ihopfälld till nästa
+  tillbaka utgångsläget. Webbläsaren minns bredden, textstorleken och om lagerpanelen är utfälld till nästa
   besök.
-- **Teckenförklaringen** är ihopfälld från början, så att den inte täcker kartan. Den visar temat som syns och
-  fälls ut och ihop med pilen. Varje rad har en kryssruta som **tänder och släcker** just det innehållet i kartan,
-  till exempel *Bostadsbebyggelse* eller *Grönområde*. Det släckta syns inte, går inte att klicka på och markeras
-  inte; det förblir släckt i alla teman tills man tänder det igen eller laddar om sidan. I Origo och Hajk ber sidan
-  GeoServer att inte rita det släckta (filtret `CQL_FILTER`, ett per lager). Knappen **Hela planen** nere till höger i
-  kartan zoomar ut till hela planområdet.
+- **Lagerpanelen** fälls ut med knappen **Lager** i kartan och står då mellan texten och kartan (i ett fönster som
+  inte är så brett ligger den över kartans kant). Knappen står nere till vänster i den fristående webbkartan, under
+  *Hela planen* uppe till vänster i Origo (rund) och uppe till höger i Hajk (fyrkantig). Den är också kartans teckenförklaring:
+  alla planens lager, i grupper per tema, med sina symboler. Det som avsnittet du läser visar kallas **vyn**: temat i
+  vyn är markerat (*i vyn*) och utfällt. Kryssrutorna **tänder och släcker** vad som helst, ett lager i taget
+  (till exempel *Jordbruk*) eller ett helt tema (rutan vid temats namn), också lager i andra teman än vyns. Det släckta
+  syns inte, går inte att klicka på och markeras inte. Det du har tänt och släckt gäller i alla avsnitt du läser,
+  tills du trycker på **Återställ till vyn**; då visar kartan igen bara det som avsnittet visar. Så länge kartan
+  visar något annat än vyn har knappen Lager en liten röd prick. I Origo och Hajk ber sidan GeoServer att rita
+  just de lager som är tända (`LAYERS`, och filtret `CQL_FILTER` per lager för det som är släckt). Knappen
+  **Hela planen** nere till höger i kartan zoomar ut till hela planområdet.
 - Symbolerna är planens egna, desamma som i QGIS (även de du ändrat i Symbolhanteraren).
 - På en smal skärm (mobil) ligger kartan överst och texten under, innehållsförteckningen bakom fliken *Innehåll* vid textens
-  vänsterkant; ett tryck på pilen drar fram den över texten. Teckenförklaringen och *Hela planen* är runda symbolknappar
-  (en lista och fyra pilar) för att ta mindre plats; *Hela planen* står under zoomknapparna. Listen mellan kartan
+  vänsterkant; ett tryck på pilen drar fram den över texten. *Lager* och *Hela planen* är runda symbolknappar
+  (tre lager på varandra och fyra pilar) för att ta mindre plats, och lagerpanelen ligger bara över kartan, så att
+  texten syns under (ett tryck utanför den fäller ihop den); *Hela planen* står under zoomknapparna. Listen mellan kartan
   och texten är avdelaren där: dra den upp eller ned för att ge kartan eller texten mer plats (dubbelklick ger
   tillbaka utgångsläget, och webbläsaren minns höjden). Kartan blir aldrig lägre än att alla dess verktyg får plats;
   drar man listen längre upp fälls kartan ihop helt, och man drar ned den igen med samma list.
@@ -197,13 +203,14 @@ Så fungerar sidan:
 - Sidan är webbkartans `index.html` med Origo i kartdelen: `<html data-annan-karta>` (då startar inte webbkartans egen
   karta), Origos `css/style.css` och `js/origo.min.js`, och `origo.js`, som startar textkartan med Origos karta:
   `start({ createMap })` i `textkarta.js`, där `createMap` ger `{ map, onTheme, symbols: false, labels: true }`.
-- Planens lager är **ett** WMS-lager i Origo, ritat som en enda bild. När temat byts ändrar `origo.js` vilka tabeller
-  GeoServer ska rita (`LAYERS`), så att bara temat och planens gräns syns.
+- Planens lager är **ett** WMS-lager i Origo, ritat som en enda bild. När temat byts, eller läsaren tänder och
+  släcker något i lagerpanelen, ändrar `origo.js` vilka tabeller GeoServer ska rita (`LAYERS`, och `CQL_FILTER` för
+  enskilda värden), så att bara det som är tänt och planens gräns syns.
 - Webbkartan ritar markeringen (den röda kanten), osynliga ytor som gör objekten klickbara och alla namn i kartan,
   ovanpå markeringen. Sidan ber därför GeoServer om stilarna utan etiketter (`<lager>_utan_text`, `STYLES`); annars
   skriver både GeoServer och webbkartan namnen och de blir dubbla. Det du valt i texten får sitt namn i alla skalor.
 - Origos egen lagerlista och objektinfo används inte (lagren är inte *queryable*), eftersom webbkartan har sin egen
-  teckenförklaring och sin egen info med länkar till texten.
+  lagerpanel och sin egen info med länkar till texten.
 - Origos knapp *Visa stor karta* döljs, eftersom kartan redan har sin del av sidan. *Hela planen* står i stället som en
   rund knapp med symbol under zoomknapparna, i samma stil som Origos knappar.
 
@@ -278,7 +285,7 @@ Origo- och Hajk-paketen, och skriver vad QGIS hoppade över i loggen (Rita Över
 ### Planen ändrad efter exporten
 
 I Origo och Hajk ritar GeoServer planen som den är i databasen **nu**, medan texten, markeringarna och
-teckenförklaringen är från exporten. Ändras planen efteråt stämmer kartan och texten inte längre. Därför jämför sidan
+lagerlistan är från exporten. Ändras planen efteråt stämmer kartan och texten inte längre. Därför jämför sidan
 planen med exporten när den öppnas: `teman.json` och `hajk.json` har antalet objekt och den senaste ändringen
 (`versiongiltigfran`) i varje lager vid exporten, och sidan frågar GeoServer om samma sak genom WFS (bredvid WMS:en,
 `…/<arbetsyta>/ows`). Finns det fler eller färre objekt, eller en senare ändring, visar sidan en upplysning överst:

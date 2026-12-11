@@ -51,11 +51,13 @@ function origoMap() {
         // Origo tar bort arbetsytan ur lagrets namn (oversiktsplan:innehall_op_… blir innehall_op_…)
         const layer = viewer.getLayer(setup.lager) || viewer.getLayer(setup.lager.split(":").pop());
         if (!layer) throw new Error(`Origo saknar lagret ${setup.lager}`);
-        // temat och det som är släckt i teckenförklaringen avgör vad GeoServer ritar (Textkarta.wmsParams)
-                let theme;
+        // lagren som syns (temat i vyn och det läsaren tänt och släckt i lagerpanelen) avgör vad GeoServer ritar
+        // (Textkarta.wmsParams). Utan lagerinfo i teman.json (en sida från före 0.1.35) bara temat.
+        let theme;
         let hidden = [];
         let legend = [];
-        const update = () => layer.getSource().updateParams(wmsParams(setup, theme, hidden, legend));
+        const all = () => setup.lagerinfo && legend.length;
+        const update = () => layer.getSource().updateParams(wmsParams(setup, all() ? null : theme, hidden, legend));
         const onTheme = (chosen) => { theme = chosen; update(); };
         const onHidden = (entries, rows) => { hidden = entries; legend = rows; update(); };
         // Texten med temat börjar till höger om Origos zoomknappar (överst i kartan, ovanför +)
@@ -66,34 +68,21 @@ function origoMap() {
           const area = document.getElementById("kartdel").getBoundingClientRect();
           const box = button.getBoundingClientRect();
           heading.style.left = `${Math.round(box.right - area.left + 8)}px`;
-          // Hela planen står under – (där Origos knapp för stor karta stod; den döljs i origo.css)
+          // Hela planen står under – (där Origos knapp för stor karta stod; den döljs i origo.css), och knappen Lager
+          // under Hela planen, med samma avstånd som mellan Origos knappar
           const minus = document.querySelector("#app-wrapper .o-zoom-out");
           if (minus) {
             const below = minus.getBoundingClientRect();
+            const gap = below.top - box.bottom;
+            const whole = below.bottom + gap - area.top;
             const kartdel = document.getElementById("kartdel");
-            kartdel.style.setProperty("--hela-topp", `${Math.round(below.bottom + (below.top - box.bottom) - area.top)}px`);
+            kartdel.style.setProperty("--hela-topp", `${Math.round(whole)}px`);
+            kartdel.style.setProperty("--lager-topp", `${Math.round(whole + below.height + gap)}px`);
             kartdel.style.setProperty("--hela-vanster", `${Math.round(below.left - area.left)}px`);
           }
         };
-        // Teckenförklaringen står ovanför Origos skalstock, var den än hamnar: Origo placerar och fyller den olika efter
-        // fönsterbredd, typsnitt och skalning, så ett fast avstånd räckte inte alltid (skalstocken täckte
-        // teckenförklaringen). Den står aldrig lägre än förvalet i textkarta.css (1,8rem).
-        const kartdel = document.getElementById("kartdel");
-        const placeLegend = () => {
-          const scale = document.querySelector("#app-wrapper .ol-scale-line");
-          const box = scale && scale.getBoundingClientRect();
-          if (!box || !box.height) return;
-          const least = 1.8 * parseFloat(getComputedStyle(document.documentElement).fontSize);
-          const above = kartdel.getBoundingClientRect().bottom - box.top + 6;
-          const value = `${Math.round(Math.max(least, above))}px`;
-          if (kartdel.style.getPropertyValue("--tecken-botten") !== value) kartdel.style.setProperty("--tecken-botten", value);
-        };
-        const placeAll = () => { placeHeading(); placeLegend(); };
-        placeAll();
-        new ResizeObserver(placeAll).observe(kartdel);
-        // skalstocken ändras (text, bredd, läge) när kartan ritas
-        map.on("rendercomplete", placeLegend);
-        map.on("moveend", placeLegend);
+        placeHeading();
+        new ResizeObserver(placeHeading).observe(document.getElementById("kartdel"));
         resolve({ map: viewer.getMap(), onTheme, onHidden, symbols: false, labels: true });
       } catch (error) {
         reject(error);

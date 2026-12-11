@@ -42,6 +42,15 @@
       <div id="sidor"><p class="laddar">Läser planhandlingen …</p></div>
     </section>
     <div id="delare" role="separator" aria-orientation="vertical" aria-label="Dra för att ändra bredden mellan texten och kartan" tabindex="0"></div>
+    <aside id="lagerpanel" aria-labelledby="lagerrubrik" hidden>
+      <div class="lager-topp">
+        <h2 id="lagerrubrik">Lager</h2>
+        <button type="button" id="stang-lager" aria-label="Stäng lagren" title="Stäng">×</button>
+      </div>
+      <p id="lager-vy" aria-live="polite"></p>
+      <button type="button" id="aterstall-lager" disabled title="Visa det som avsnittet du läser visar, utan det du själv har tänt och släckt">Återställ till vyn</button>
+      <ul id="lagerlista" tabindex="-1" aria-label="Planens lager"></ul>
+    </aside>
     <section id="kartdel" aria-label="Kartan" aria-describedby="kartbeskrivning">
       <p id="kartbeskrivning" class="dold">Kartan visar det avsnitt du läser i texten. Allt som kartan visar står också i texten.</p>
       <div id="karta"></div>
@@ -50,10 +59,7 @@
         <p id="kartan-visar" aria-live="polite"></p>
       </div>
       <button type="button" id="hela-planen" title="Zooma ut till hela planområdet">Hela planen</button>
-      <aside id="teckenforklaring" aria-label="Teckenförklaring">
-        <button type="button" id="tecken-knapp" aria-expanded="true" aria-controls="teckenlista">Teckenförklaring</button>
-        <ul id="teckenlista"></ul>
-      </aside>
+      <button type="button" id="lager-knapp" aria-expanded="false" aria-controls="lagerpanel" title="Kartans lager">Lager</button>
       <div id="info" class="info" role="region" aria-label="Valt i kartan" aria-live="polite" hidden></div>
     </section>
   </main>

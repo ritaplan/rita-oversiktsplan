@@ -3,7 +3,7 @@
 // Planhandlingens text visas till vänster och kartan till höger. Texten är gjord direkt ur Word-dokumentet
 // (planhandling.html); varje rubrik med ett bokmärke op_… är ett avsnitt (<section id="op_…">). Det avsnitt som ligger
 // vid läslinjen styr kartan: kartan zoomar till objekten som avsnittet är kopplat till, markerar dem, och
-// teckenförklaringen visar det som avsnittet handlar om. Ett klick i kartan visar objektet och länkar till avsnitten.
+// lagerpanelen (som också är teckenförklaringen) visar vad som är tänt. Ett klick i kartan visar objektet och länkar till avsnitten.
 //
 // Data: plan.json från Rita Översiktsplan (objekten i EPSG:3857 med symbolerna ur QGIS, avsnitten med rubrik och
 // kopplade objekt). Kartan är OpenLayers (global `ol`).
@@ -227,12 +227,19 @@ function createTextMap(map, data, { onChoose = () => {}, onTheme = null, onHidde
   const source = new ol.source.Vector({
     features: format.readFeatures(data.objekt, { dataProjection: "EPSG:3857", featureProjection: projection }),
   });
-  // hidden: teckenförklaringens rader som läsaren har släckt (legendKey), gäller i alla teman
-  const state = { section: null, theme: undefined, ids: new Set(), hidden: new Set() };
-  // Planens gräns syns i alla teman; annars syns bara temats innehåll (null = allt, när planen saknar teman).
-  // Det som är släckt i teckenförklaringen syns inte, går inte att klicka på och markeras inte.
-  const inTheme = (feature) => (!state.theme || feature.get("grupp") === state.theme || feature.get("grupp") === BOUNDARY)
-    && !state.hidden.has(legendKey(feature.getProperties()));
+  // manual: lagren (teckenförklaringens rader, legendKey) som läsaren själv har tänt (true) eller släckt (false) i
+  // lagerpanelen. Det gäller i alla teman, tills läsaren återställer till vyn (resetLayers).
+  const state = { section: null, theme: undefined, ids: new Set(), manual: new Map() };
+  const legend = data.teckenforklaring || [];
+  // Vyn: planens gräns syns i alla teman, och annars temats innehåll (utan tema, när planen saknar teman: allt).
+  const inView = (group) => !state.theme || group === state.theme || group === BOUNDARY;
+  // Ett lager syns om det hör till vyn, eller om läsaren har tänt det; det läsaren har släckt syns inte.
+  const isShown = (props) => {
+    const key = legendKey(props);
+    return state.manual.has(key) ? state.manual.get(key) : inView(props.grupp);
+  };
+  // Det som inte syns går inte heller att klicka på och markeras inte.
+  const inTheme = (feature) => isShown(feature.getProperties());
   const layer = new ol.layer.Vector({
     source,
     style: (feature) => {
@@ -275,9 +282,13 @@ function createTextMap(map, data, { onChoose = () => {}, onTheme = null, onHidde
   // Visar temat och markerar avsnittets objekt i temat. Returnerar de markerade objekten.
   function show(section, theme = state.theme) {
     if (section === state.section && theme === state.theme) return null;
-    if (onTheme && theme !== state.theme) onTheme(theme);
+    const newTheme = theme !== state.theme;
     state.section = section;
     state.theme = theme;
+    if (newTheme) {
+      if (onTheme) onTheme(theme);
+      tellHidden();
+    }
     const wanted = new Set(section ? section.objekt : []);
     const features = source.getFeatures().filter((f) => wanted.has(f.get("id")) && inTheme(f));
     state.ids = new Set(features.map((f) => f.get("id")));
@@ -339,17 +350,43 @@ function createTextMap(map, data, { onChoose = () => {}, onTheme = null, onHidde
     map.getView().fit(fullExtent, { padding: [90, 40, 60, 40], duration: glide() });
   }
 
-  // Tänder och släcker rader i teckenförklaringen (legendKey). En annan tjänst som ritar symbolerna (GeoServer) får
-  // veta det genom ``onHidden(entries, legend)``: de släckta raderna och hela teckenförklaringen.
-  function setHidden(keys) {
-    state.hidden = new Set(keys);
-    if (onHidden) onHidden(data.teckenforklaring.filter((e) => state.hidden.has(legendKey(e))), data.teckenforklaring);
+  // En annan tjänst som ritar symbolerna (GeoServer) får veta vad som inte syns genom ``onHidden(entries, legend)``:
+  // teckenförklaringens rader som inte syns just nu (utanför vyn eller släckta) och hela teckenförklaringen. Den
+  // anropas när temat byts och när läsaren tänder eller släcker något.
+  function tellHidden() {
+    if (onHidden) onHidden(legend.filter((e) => !isShown(e)), legend);
+  }
+  function redraw() {
+    tellHidden();
+    // det markerade följer med: ett släckt objekt markeras inte, ett tänt i avsnittet gör det
+    const wanted = new Set(state.section ? state.section.objekt : []);
+    state.ids = new Set(source.getFeatures().filter((f) => wanted.has(f.get("id")) && inTheme(f)).map((f) => f.get("id")));
     layer.changed();
     labels.changed();
   }
 
+  // Tänder (``visible``) eller släcker lagren ``keys`` (legendKey). Det som blir som i vyn glöms, så att det följer
+  // vyn igen när temat byts.
+  function setShown(entries, visible) {
+    for (const entry of entries) {
+      const key = legendKey(entry);
+      if (visible === inView(entry.grupp)) state.manual.delete(key);
+      else state.manual.set(key, visible);
+    }
+    redraw();
+  }
+  // Tillbaka till vyn: det temat visar, inget eget tänt eller släckt.
+  function resetLayers() {
+    state.manual.clear();
+    redraw();
+  }
+  // antalet lager som syns annorlunda än i vyn med valen ``manual`` (ett tänt lager i temat som sedan visas räknas
+  // inte)
+  const changedLayers = (manual = state.manual) => [...manual]
+    .filter(([key, visible]) => visible !== inView(key.split("|")[0])).length;
+
   return { layer, source, show, showAll, themeOf, wholeThemeOf, fullExtent, theme: () => state.theme,
-    hidden: () => new Set(state.hidden), setHidden,
+    isShown, inView, setShown, resetLayers, changedLayers,
     sectionsFor: (id) => data.avsnitt.filter((s) => s.objekt.includes(id)) };
 }
 
@@ -535,7 +572,10 @@ function setUpToc() {
 function setUpDivider(preferred) {
   const layout = document.querySelector(".sida");
   const divider = document.getElementById("delare");
-  const room = () => layout.clientWidth - toc().offsetWidth - divider.offsetWidth;
+  const panel = document.getElementById("lagerpanel");
+  // lagerpanelen tar bara plats när den står i en egen kolumn (på mellanbred skärm ligger den över kartan)
+  const panelWidth = () => (getComputedStyle(panel).gridColumnStart === "4" ? panel.offsetWidth : 0);
+  const room = () => layout.clientWidth - toc().offsetWidth - divider.offsetWidth - panelWidth();
   let share = remembered("textandel", null);
   function apply() {
     const space = room();
@@ -579,20 +619,22 @@ function setUpDivider(preferred) {
     remember("textandel", share);
   });
   new ResizeObserver(apply).observe(layout);
+  new ResizeObserver(apply).observe(panel); // lagerpanelen fälls ut eller ihop
   apply();
   setUpMobileDivider(layout, divider);
 }
 
 // På smal skärm (mobil) ligger kartan över texten, och samma avdelare är en list emellan som dras upp och ned:
 // kartans höjd i andel av sidans höjd (--karthojd), högst 75 %. Kartan blir aldrig lägre än att alla verktyg i den får
-// plats (zoomknapparna, Hela planen, teckenförklaringen, skalstocken); dras listen längre upp fälls kartan ihop helt
+// plats (zoomknapparna, Hela planen, knappen Lager, skalstocken); dras listen längre upp fälls kartan ihop helt
 // (andel 0), och den fälls ut igen när listen dras ned. Dubbelklick ger tillbaka standardhöjden.
 const NARROW = window.matchMedia("(max-width: 900px)");
 const MAP_SHARE = 0.35; // standardhöjden, som --karthojd i textkarta.css
 const MAX_SHARE = 0.75;
-// verktyg som sitter överst respektive nederst i kartan (webbkartans egna och Origos)
-const TOP_TOOLS = ".ol-zoom, .o-zoom-in, .o-zoom-out, #hela-planen, #kartrubrik";
-const BOTTOM_TOOLS = "#tecken-knapp, .ol-attribution, .o-tools-bottom, .ol-scale-line";
+// verktyg i kartan (webbkartans egna och Origos); de i kartans övre halva räknas uppifrån, de andra nedifrån (knappen
+// Lager står nere i webbkartans egen karta och uppe i Origo och Hajk)
+const MAP_TOOLS = ".ol-zoom, .o-zoom-in, .o-zoom-out, #hela-planen, #kartrubrik, #lager-knapp, .ol-attribution, "
+  + ".o-tools-bottom, .ol-scale-line";
 function setUpMobileDivider(layout, divider) {
   const mapPart = document.getElementById("kartdel");
   let share = remembered("karthojd", null);
@@ -602,13 +644,11 @@ function setUpMobileDivider(layout, divider) {
     const area = mapPart.getBoundingClientRect();
     let top = 0;
     let bottom = 0;
-    for (const tool of mapPart.querySelectorAll(TOP_TOOLS)) {
+    for (const tool of mapPart.querySelectorAll(MAP_TOOLS)) {
       const box = tool.getBoundingClientRect();
-      if (box.height) top = Math.max(top, box.bottom - area.top);
-    }
-    for (const tool of mapPart.querySelectorAll(BOTTOM_TOOLS)) {
-      const box = tool.getBoundingClientRect();
-      if (box.height) bottom = Math.max(bottom, area.bottom - box.top);
+      if (!box.height) continue;
+      if (box.top + box.height / 2 < area.top + area.height / 2) top = Math.max(top, box.bottom - area.top);
+      else bottom = Math.max(bottom, area.bottom - box.top);
     }
     return Math.ceil(top + bottom + 8);
   }
@@ -690,7 +730,6 @@ function setUpZoom(view) {
   show();
 }
 
-// -- teckenförklaringen fälls ihop ----------------------------------------------------------------------------------
 // -- mjuk rullning med mushjulet ------------------------------------------------------------------------------------
 // Ett hack på mushjulet flyttar texten en bit i taget i stället för ett ryck: texten glider mot målet och bromsar in.
 // En pekplatta (små steg i pixlar) rullar redan mjukt och lämnas åt webbläsaren, liksom den som valt minskad rörelse.
@@ -742,14 +781,38 @@ function setUpQuietTools(box) {
   timer = setTimeout(rest, QUIET_AFTER); // syns en stund när sidan öppnas, så att man ser att de finns
 }
 
-function setUpLegendToggle() {
-  const button = document.getElementById("tecken-knapp");
-  // från början infälld, så att den inte täcker kartan; bara ett eget val sparas
-  button.setAttribute("aria-expanded", String(remembered("teckenforklaring", false)));
-  button.addEventListener("click", () => {
-    const open = button.getAttribute("aria-expanded") !== "true";
+// -- lagerpanelen fälls ut och ihop ---------------------------------------------------------------------------------
+// Knappen Lager i kartan fäller ut panelen mellan texten och kartan (på smal skärm glider den fram över sidan).
+// Från början infälld, så att den inte tar plats; webbläsaren minns läsarens eget val.
+function setUpLayerPanel(map) {
+  const button = document.getElementById("lager-knapp");
+  const panel = document.getElementById("lagerpanel");
+  const layout = document.querySelector(".sida");
+  function set(open) {
+    panel.hidden = !open;
+    layout.classList.toggle("lager-oppen", open);
     button.setAttribute("aria-expanded", String(open));
-    remember("teckenforklaring", open);
+    remember("lagerpanel", open);
+    // kartan blir smalare eller bredare
+    requestAnimationFrame(() => map.updateSize());
+  }
+  // på smal skärm ligger panelen över sidan: den är alltid infälld när sidan öppnas, och fälls ihop vid klick utanför
+  set(remembered("lagerpanel", false) && !NARROW.matches);
+  document.addEventListener("pointerdown", (event) => {
+    if (NARROW.matches && !panel.hidden && !panel.contains(event.target) && !button.contains(event.target)) {
+      panel.hidden = true;
+      layout.classList.remove("lager-oppen");
+      button.setAttribute("aria-expanded", "false");
+    }
+  });
+  button.addEventListener("click", () => {
+    const open = panel.hidden;
+    set(open);
+    if (open) document.getElementById("lagerlista").focus();
+  });
+  document.getElementById("stang-lager").addEventListener("click", () => { set(false); button.focus(); });
+  panel.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") { set(false); button.focus(); }
   });
 }
 
@@ -777,7 +840,7 @@ function ownMap() {
 
 // -- planen ändrad efter exporten ---------------------------------------------------------------------------------
 // I Origo och Hajk ritar GeoServer planen som den är i databasen nu, medan texten, markeringarna och
-// teckenförklaringen är från exporten. Sidans inställningar har planen som den var vid exporten (``kontroll``: antalet
+// lagerlistan är från exporten. Sidans inställningar har planen som den var vid exporten (``kontroll``: antalet
 // objekt och den senaste ändringen, versiongiltigfran, per lager); GeoServer frågas genom WFS. Har planen ändrats
 // visas en upplysning överst. Svarar inte GeoServer (WFS avstängt, ett lager saknas) visas ingenting.
 const ONLY_SECONDS = (value) => String(value).replace(/(\.\d+)?(Z|[+-]\d\d:?\d\d)?$/, "").slice(0, 19);
@@ -817,7 +880,7 @@ function showChanged(exported) {
   notice.setAttribute("role", "status");
   const text = document.createElement("p");
   text.textContent = `Planen har ändrats efter att webbkartan gjordes${date}. Kartan visar planen som den är nu, men `
-    + "texten, markeringarna och teckenförklaringen är från när webbkartan gjordes.";
+    + "texten, markeringarna och lagerlistan är från när webbkartan gjordes.";
   const close = document.createElement("button");
   close.type = "button";
   close.textContent = "Stäng";
@@ -1362,53 +1425,115 @@ async function start({ createMap = ownMap } = {}) {
       : section && theme && theme !== BOUNDARY
       ? "Kartan visar hela temat" // ett avsnitt i kapitlet som inte är kopplat till något
       : `Kartan visar hela planen${section ? ` – ${heading} gäller inte ett visst område` : ""}`;
-    drawLegend(shown, theme);
+    drawLayers();
   }
 
-  // Teckenförklaringen: hela temat (utan teman: det markerade, annars allt). Varje rad har en kryssruta som tänder
-  // och släcker den i kartan; det släckta gäller tills läsaren tänder det igen, även i andra teman.
-  let legendState = [[], null];
-  function drawLegend(features, theme) {
-    legendState = [features, theme];
-    const hidden = textMap.hidden();
-    const wanted = new Set(features.map((f) => legendKey(f.getProperties())));
-    const entries = data.teckenforklaring.filter((e) => (theme ? e.grupp === theme
-      : !wanted.size || wanted.has(legendKey(e)) || hidden.has(legendKey(e))));
-    const target = document.getElementById("teckenlista");
-    target.textContent = "";
-    let group = null;
-    for (const entry of entries) {
-      if (entry.gruppnamn !== group) {
-        group = entry.gruppnamn;
-        const heading = document.createElement("li");
-        heading.className = "grupp";
-        heading.textContent = group;
-        target.appendChild(heading);
-      }
-      const key = legendKey(entry);
+  // Lagerpanelen: alla planens lager (teckenförklaringens rader) i grupper per tema, med symbolen, så att den också
+  // är kartans teckenförklaring. Vyn är det som avsnittet man läser visar (temat); läsaren kan tända och släcka vad
+  // som helst ovanpå det, och det gäller i alla avsnitt tills läsaren återställer till vyn. Temat i vyn är
+  // utfällt; de andra grupperna fälls ut med pilen.
+  const layerGroups = [];
+  for (const entry of data.teckenforklaring) {
+    let group = layerGroups.find((g) => g.grupp === entry.grupp);
+    if (!group) layerGroups.push(group = { grupp: entry.grupp, namn: entry.gruppnamn, rader: [] });
+    group.rader.push(entry);
+  }
+  const folds = new Map(); // grupp -> utfälld (true/false), när läsaren själv har fällt ut eller ihop den
+  const layerList = document.getElementById("lagerlista");
+  const resetButton = document.getElementById("aterstall-lager");
+  const layerButton = document.getElementById("lager-knapp");
+
+  function checkbox(entries, label) {
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    const shown = entries.filter(textMap.isShown).length;
+    box.checked = shown === entries.length;
+    box.indeterminate = shown > 0 && shown < entries.length;
+    box.setAttribute("aria-label", `Visa ${label} i kartan`);
+    box.addEventListener("change", () => {
+      textMap.setShown(entries, box.checked);
+      drawLayers();
+    });
+    return box;
+  }
+
+  function drawLayers() {
+    const theme = textMap.theme();
+    // fokus stannar på samma kryssruta när listan ritas om
+    const focused = document.activeElement && layerList.contains(document.activeElement)
+      ? document.activeElement.dataset.lager : null;
+    layerList.textContent = "";
+    for (const group of layerGroups) {
+      const inView = textMap.inView(group.grupp) && !!theme;
+      const single = group.rader.length === 1 && (group.rader[0].varde || "") === group.namn;
+      const open = !single && (folds.has(group.grupp) ? folds.get(group.grupp) : inView);
       const item = document.createElement("li");
+      item.className = "lagergrupp";
+      item.classList.toggle("i-vyn", inView);
+      item.classList.toggle("oppen", open);
+      item.classList.toggle("slackt", !group.rader.some(textMap.isShown));
+      const head = document.createElement("div");
+      head.className = "lagerrubrik";
+      if (!single) {
+        const fold = document.createElement("button");
+        fold.type = "button";
+        fold.className = "fall";
+        fold.dataset.lager = `fall:${group.grupp}`;
+        fold.setAttribute("aria-expanded", String(open));
+        fold.setAttribute("aria-label", `Visa lagren i ${group.namn}`);
+        fold.addEventListener("click", () => { folds.set(group.grupp, !open); drawLayers(); });
+        head.appendChild(fold);
+      }
       const label = document.createElement("label");
-      const box = document.createElement("input");
-      box.type = "checkbox";
-      box.checked = !hidden.has(key);
-      box.addEventListener("change", () => toggleLegend(key, box.checked));
-      const text = entry.varde || "innehållstyp ej vald";
-      box.setAttribute("aria-label", `Visa ${text} i kartan`);
-      label.append(box, legendSwatch(entry, data.svg), document.createTextNode(text));
-      label.title = box.checked ? "Släck i kartan" : "Tänd i kartan";
-      item.classList.toggle("slackt", !box.checked);
-      item.appendChild(label);
-      target.appendChild(item);
+      const box = checkbox(group.rader, group.namn);
+      box.dataset.lager = `grupp:${group.grupp}`;
+      label.appendChild(box);
+      if (single) label.appendChild(legendSwatch(group.rader[0], data.svg));
+      label.appendChild(Object.assign(document.createElement("span"), { className: "namn", textContent: group.namn }));
+      if (inView) {
+        label.appendChild(Object.assign(document.createElement("span"),
+          { className: "vy-tecken", textContent: "i vyn", title: "Temat som avsnittet du läser visar" }));
+      }
+      head.appendChild(label);
+      item.appendChild(head);
+      if (open) {
+        const rows = document.createElement("ul");
+        for (const entry of group.rader) {
+          const row = document.createElement("li");
+          const shown = textMap.isShown(entry);
+          row.classList.toggle("slackt", !shown);
+          const rowLabel = document.createElement("label");
+          const text = entry.varde || "innehållstyp ej vald";
+          const rowBox = checkbox([entry], text);
+          rowBox.dataset.lager = `rad:${legendKey(entry)}`;
+          rowLabel.append(rowBox, legendSwatch(entry, data.svg), document.createTextNode(text));
+          row.appendChild(rowLabel);
+          rows.appendChild(row);
+        }
+        item.appendChild(rows);
+      }
+      layerList.appendChild(item);
     }
+    if (focused) {
+      const again = [...layerList.querySelectorAll("[data-lager]")].find((e) => e.dataset.lager === focused);
+      if (again) again.focus();
+    }
+    const changed = textMap.changedLayers();
+    const themeName = theme === BOUNDARY ? "Planområdet" : (themes.find((t) => t.grupp === theme) || {}).namn || "Hela planen";
+    document.getElementById("lager-vy").textContent = changed
+      ? `Vyn: ${themeName}, med ${changed} lager som du har ändrat`
+      : `Vyn: ${themeName}`;
+    resetButton.disabled = !changed;
+    // en diskret prick på knappen i kartan: kartan visar något annat än vyn
+    layerButton.classList.toggle("andrad", changed > 0);
+    layerButton.title = changed ? "Kartans lager (du har tänt eller släckt lager)" : "Kartans lager";
   }
-
-  function toggleLegend(key, visible) {
-    const hidden = textMap.hidden();
-    if (visible) hidden.delete(key);
-    else hidden.add(key);
-    textMap.setHidden(hidden);
-    drawLegend(...legendState);
-  }
+  resetButton.addEventListener("click", () => {
+    textMap.resetLayers();
+    folds.clear();
+    drawLayers();
+    layerList.focus();
+  });
 
 
   function showInfo(found) {
@@ -1470,7 +1595,7 @@ async function start({ createMap = ownMap } = {}) {
   document.getElementById("hela-planen").addEventListener("click", () => textMap.showAll());
   setUpToc();
   setUpZoom(view);
-  setUpLegendToggle();
+  setUpLayerPanel(map);
   setUpQuietTools(textBox);
   const wheel = setUpSmoothWheel(textBox);
   current = undefined;

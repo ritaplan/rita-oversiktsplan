@@ -37,7 +37,18 @@ button { font: inherit; padding: .3rem .7rem; border: 1px solid var(--hjalplinje
 /* innehållet, texten och kartan bredvid varandra; avdelaren mellan texten och kartan går att dra */
 .sida {
   position: relative; flex: 1; min-height: 0; display: grid;
-  grid-template-columns: 15.5rem minmax(280px, var(--textbredd, 1fr)) 7px minmax(280px, 1fr);
+  grid-template-columns: 15.5rem minmax(280px, var(--textbredd, 1fr)) 7px auto minmax(280px, 1fr);
+}
+/* fasta kolumner: lagerpanelen är dold (och tar ingen plats) tills den fälls ut */
+#innehall { grid-area: 1 / 1; }
+#text { grid-area: 1 / 2; }
+#delare { grid-area: 1 / 3; }
+#lagerpanel { grid-area: 1 / 4; }
+#kartdel { grid-area: 1 / 5; }
+/* mellanbred skärm: panelen får inte plats bredvid kartan utan att sidan blir för bred, så den ligger över kartans
+   vänstra kant i stället */
+@media (min-width: 901px) and (max-width: 1199px) {
+  #lagerpanel { grid-area: 1 / 5; justify-self: start; z-index: 4; height: 100%; box-shadow: 4px 0 14px rgba(0, 0, 0, .14); }
 }
 
 /* innehållsförteckningen: kapitel i fetstil, underrubriker indragna längs en tunn hjälplinje */
@@ -248,36 +259,98 @@ body.drar #karta, body.drar #text { pointer-events: none; }
 /* egen knapp i kartan, nere till höger, skild från rutan med temat */
 #hela-planen {
   all: unset; box-sizing: border-box; position: absolute; right: .5rem; bottom: 1.8rem; display: flex; align-items: center;
-  gap: .4rem; height: var(--kartknapp); padding: 0 .75rem; /* samma höjd och linje som teckenförklaringen */ border-radius: 9px; cursor: pointer; font-size: .8rem; font-weight: 600;
+  gap: .4rem; height: var(--kartknapp); padding: 0 .75rem; /* samma höjd och linje som knappen Lager */ border-radius: 9px; cursor: pointer; font-size: .8rem; font-weight: 600;
   color: var(--tusch); background: rgba(255, 255, 255, .96); box-shadow: var(--kort);
 }
 #hela-planen::before { content: "⤢"; font-size: 1rem; line-height: 1; color: var(--gummiband); }
 #hela-planen:hover { background: #fff; text-decoration: underline; text-decoration-color: var(--gummiband); }
 #hela-planen:focus-visible { outline: 2px solid var(--fokus); }
 
-#teckenforklaring {
-  position: absolute; left: .5rem; bottom: 1.8rem; max-width: 20rem; max-height: 45%; display: flex; flex-direction: column;
-  background: rgba(255, 255, 255, .96); border-radius: 9px; box-shadow: var(--kort); font-size: .78rem;
+/* knappen Lager nere till vänster i kartan: fäller ut lagerpanelen */
+#lager-knapp {
+  all: unset; box-sizing: border-box; position: absolute; left: .5rem; bottom: var(--tecken-botten, 1.8rem);
+  display: flex; align-items: center; gap: .4rem; height: var(--kartknapp); padding: 0 .7rem; border-radius: 9px;
+  cursor: pointer; font-size: .68rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--tusch); background: rgba(255, 255, 255, .96); box-shadow: var(--kort);
+  --ikon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2 1.5 7.5 12 13l10.5-5.5zM4.3 10.9 1.5 12.4 12 17.9l10.5-5.5-2.8-1.5L12 14.9zm0 4.9-2.8 1.5L12 22.8l10.5-5.5-2.8-1.5L12 19.8z'/%3E%3C/svg%3E");
 }
-#tecken-knapp {
-  all: unset; box-sizing: border-box; display: flex; align-items: center; gap: .5rem; height: var(--kartknapp); padding: 0 .65rem;
-  cursor: pointer; font-size: .68rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--tusch);
+#lager-knapp::before {
+  content: ""; width: .95rem; height: .95rem; background: var(--kartknapp-ikon);
+  -webkit-mask: var(--ikon) center / contain no-repeat; mask: var(--ikon) center / contain no-repeat;
 }
-#tecken-knapp::after {
-  content: ""; margin-left: auto; width: .3rem; height: .3rem; border: solid currentColor; border-width: 0 1.5px 1.5px 0;
-  transform: rotate(45deg); transition: transform .15s;
+#lager-knapp:hover { background: #fff; }
+#lager-knapp[aria-expanded="true"] { background: var(--tusch); color: #fff; --kartknapp-ikon: #fff; }
+#lager-knapp:focus-visible { outline: 2px solid var(--fokus); }
+/* kartan visar något annat än vyn: en liten prick i Gummiband */
+#lager-knapp.andrad::after {
+  content: ""; position: absolute; top: -2px; right: -2px; width: .5rem; height: .5rem; border-radius: 50%;
+  background: var(--gummiband); box-shadow: 0 0 0 2px #fff;
 }
-#tecken-knapp[aria-expanded="false"]::after { transform: rotate(-135deg) translate(-1px, -1px); }
-#tecken-knapp:focus-visible { outline: 2px solid var(--fokus); border-radius: 9px; }
-#teckenlista { list-style: none; margin: 0; padding: 0 .65rem .5rem; overflow: auto; }
-#tecken-knapp[aria-expanded="false"] + #teckenlista { display: none; }
-#teckenlista li { display: flex; align-items: center; gap: .45rem; margin: .1rem 0; line-height: 1.2; }
-#teckenlista li.grupp { font-weight: 600; margin-top: .35rem; }
-#teckenlista canvas { flex: none; }
-#teckenlista label { display: flex; align-items: center; gap: .45rem; cursor: pointer; }
-#teckenlista input[type="checkbox"] { flex: none; margin: 0; accent-color: var(--tusch); cursor: pointer; }
-#teckenlista li.slackt label { color: #8a8a85; }
-#teckenlista li.slackt canvas { opacity: .35; }
+
+/* lagerpanelen mellan texten och kartan: smal och lugn, i samma stil som innehållsförteckningen */
+#lagerpanel {
+  width: 16.5rem; min-height: 0; overflow: hidden; display: flex; flex-direction: column; background: #fff;
+  border-right: 1px solid var(--hjalplinje); font-size: .8rem;
+}
+#lagerpanel[hidden] { display: none; }
+.lager-topp {
+  flex: none; display: flex; align-items: center; justify-content: space-between;
+  padding: .55rem .6rem .2rem 1rem; background: #fff;
+}
+#lagerpanel h2 {
+  margin: 0; font-size: .68rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #6b7075;
+}
+#stang-lager {
+  all: unset; width: 1.5rem; height: 1.5rem; border-radius: 5px; text-align: center; line-height: 1.5rem; font-size: 1.1rem;
+  color: #6b7075; cursor: pointer;
+}
+#stang-lager:hover { background: #f1f1ee; color: var(--tusch); }
+#stang-lager:focus-visible { outline: 2px solid var(--fokus); }
+#lager-vy { flex: none; margin: 0 1rem .45rem; font-size: .74rem; line-height: 1.3; color: #5d6267; }
+#aterstall-lager {
+  flex: none; align-self: flex-start; margin: 0 1rem .6rem; padding: .22rem .6rem; border-radius: 5px; font-size: .74rem;
+  color: #a8341f; border-color: #e7b9ae; background: #fff;
+}
+#aterstall-lager:hover:not(:disabled) { background: #fbe9e5; }
+#aterstall-lager:disabled { color: #9a9a95; border-color: #e3e3de; cursor: default; }
+#aterstall-lager:focus-visible { outline: 2px solid var(--fokus); }
+/* bara listan rullar: vyn och Återställ står kvar överst */
+#lagerlista { flex: 1; min-height: 0; overflow: auto; list-style: none; margin: 0; padding: .3rem .5rem 1rem;
+  border-top: 1px solid #ececE8; }
+#lagerlista:focus { outline: none; }
+#lagerlista ul { list-style: none; margin: 0 0 .3rem 1.65rem; padding: 0 0 0 .2rem; border-left: 1px solid #e3e3de; }
+.lagergrupp { margin-top: .15rem; }
+.lagerrubrik { display: flex; align-items: center; gap: .1rem; }
+.lagerrubrik label { flex: 1; min-width: 0; }
+.lagergrupp:not(:has(.fall)) .lagerrubrik { padding-left: 1.2rem; }
+#lagerlista label {
+  display: flex; align-items: center; gap: .4rem; padding: .18rem .4rem; border-radius: 5px; cursor: pointer; line-height: 1.22;
+  color: #43484d;
+}
+#lagerlista label:hover { background: #f1f1ee; color: var(--tusch); }
+.lagerrubrik label { font-weight: 600; color: var(--tusch); }
+.lagerrubrik .namn { flex: 1; min-width: 0; }
+.lagergrupp.i-vyn > .lagerrubrik label { box-shadow: inset 3px 0 0 var(--gummiband); background: #fbe9e5; }
+.vy-tecken {
+  flex: none; font-size: .62rem; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: #a8341f;
+}
+#lagerlista input[type="checkbox"] { flex: none; margin: 0; accent-color: var(--tusch); cursor: pointer; }
+#lagerlista input[type="checkbox"]:focus-visible { outline: 2px solid var(--fokus); outline-offset: 1px; }
+#lagerlista canvas { flex: none; }
+#lagerlista .slackt label { color: #8a8a85; }
+#lagerlista .slackt canvas { opacity: .35; }
+#lagerlista .fall {
+  all: unset; flex: none; display: flex; align-items: center; justify-content: center; width: 1.1rem; height: 1.1rem;
+  border-radius: 4px; color: #6b7075; cursor: pointer;
+}
+#lagerlista .fall::before {
+  content: ""; width: .32rem; height: .32rem; border: solid currentColor; border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg); transition: transform .15s;
+}
+#lagerlista .fall[aria-expanded="true"]::before { transform: rotate(45deg) translate(-1px, -1px); }
+#lagerlista .fall:hover { background: #f1f1ee; color: var(--tusch); }
+#lagerlista .fall:focus-visible { outline: 2px solid var(--fokus); }
+@media (prefers-reduced-motion: reduce) { #lagerlista .fall::before { transition: none; } }
 
 .info {
   position: absolute; right: .5rem; bottom: 1.8rem; width: min(22rem, 70%); max-height: 45%; overflow: auto; padding: .6rem .8rem;
@@ -310,10 +383,15 @@ body.drar #karta, body.drar #text { pointer-events: none; }
   #text { grid-column: 1; grid-row: 3; }
   /* kartan hopfälld (listen dragen hela vägen upp): bara listen syns, och den drar ned kartan igen */
   .sida.karta-hopfalld #kartdel { visibility: hidden; }
-  #teckenforklaring { max-height: 40%; }
+  /* lagerpanelen ligger bara över kartan (texten syns under), vid kartans högra kant; en sida med knappen Lager till
+     höger lägger den till vänster (--lager-vanster) */
+  #lagerpanel {
+    position: absolute; z-index: 6; top: 0; right: var(--lager-hoger, 0); left: var(--lager-vanster, auto);
+    height: var(--karthojd); width: min(18rem, 85vw); border-right: 0; box-shadow: 0 0 18px rgba(0, 0, 0, .28);
+  }
   /* knapparna i kartan blir runda symboler, som zoomknapparna, så att de tar mindre plats (texten finns kvar för
      skärmläsare) */
-  #hela-planen, #tecken-knapp[aria-expanded="false"] {
+  #hela-planen, #lager-knapp {
     width: var(--kartknapp); height: var(--kartknapp); padding: 0; gap: 0; justify-content: center; font-size: 0;
     border-radius: 50%;
   }
@@ -322,16 +400,12 @@ body.drar #karta, body.drar #text { pointer-events: none; }
     background: #fff; box-shadow: var(--kartknapp-skugga); bottom: auto; right: auto;
     top: var(--hela-topp, calc(.5rem + 2 * var(--kartknapp) + .5rem)); left: var(--hela-vanster, .5rem);
   }
-  #hela-planen::before, #tecken-knapp[aria-expanded="false"]::before {
+  #hela-planen::before, #lager-knapp::before {
     content: ""; width: 1.1rem; height: 1.1rem; background: var(--kartknapp-ikon);
     -webkit-mask: var(--ikon) center / contain no-repeat; mask: var(--ikon) center / contain no-repeat;
   }
+  #lager-knapp { background: #fff; box-shadow: var(--kartknapp-skugga); }
   #hela-planen { --ikon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M15 3l2.3 2.3-2.89 2.87 1.42 1.42L18.7 6.7 21 9V3h-6zM3 9l2.3-2.3 2.87 2.89 1.42-1.42L6.7 5.3 9 3H3v6zm6 12l-2.3-2.3 2.89-2.87-1.42-1.42L5.3 17.3 3 15v6h6zm12-6l-2.3 2.3-2.87-2.89-1.42 1.42 2.89 2.87L15 21h6v-6z'/%3E%3C/svg%3E"); }
-  #tecken-knapp { --ikon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 4h4v4H3zM3 10h4v4H3zM3 16h4v4H3zM9 5h12v2H9zM9 11h12v2H9zM9 17h12v2H9z'/%3E%3C/svg%3E"); }
-  #tecken-knapp[aria-expanded="false"]::after { display: none; }
-  #teckenforklaring:has(> #tecken-knapp[aria-expanded="false"]) {
-    border-radius: 50%; background: #fff; box-shadow: var(--kartknapp-skugga);
-  }
   /* texten med temat: en rad, kortas av */
   #kartrubrik { flex-wrap: nowrap; gap: .4rem; padding: .15rem .35rem; }
   #kartans-tema { margin: 0; font-size: .74rem; white-space: nowrap; }

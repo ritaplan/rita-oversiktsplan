@@ -2,6 +2,25 @@
 
 Formatet följer [Keep a Changelog](https://keepachangelog.com/sv/1.1.0/), versionsnumren [Semantic Versioning](https://semver.org/lang/sv/).
 
+## [0.1.37] – lagerpanel i webbkartan
+
+- **Lagerpanel i stället för teckenförklaring.** Knappen **Lager** i kartan fäller ut en smal panel mellan texten och
+  kartan (i ett fönster under 1 200 punkter brett ligger den över kartans kant, i mobilen bara över kartan). Knappen
+  står bland kartans andra verktyg: i Origo som en rund knapp under *Hela planen* uppe till vänster, i Hajk som en
+  fyrkantig knapp under *Hela planen* uppe till höger, i den fristående webbkartan nere till vänster. Panelen har alla planens lager i grupper per tema, med symbolerna, och är därmed också
+  teckenförklaringen. Varje lager och varje tema har en kryssruta, så att man kan tända och släcka vad som helst,
+  också lager i andra teman än det avsnittet visar. Temat som avsnittet visar (*vyn*) är markerat och utfällt.
+- **Återställ till vyn.** Det man tänt och släckt gäller i alla avsnitt tills man trycker *Återställ till vyn*; då
+  visar kartan igen bara det som avsnittet visar. Så länge kartan visar något annat än vyn har knappen Lager en liten
+  röd prick, och panelen säger hur många lager som är ändrade.
+- I Origo och Hajk ritar GeoServer nu de lager som är tända, också från andra teman (`LAYERS` och `CQL_FILTER` ur
+  `Textkarta.wmsParams` utan tema). En sida vars `teman.json`/`hajk.json` saknar `lagerinfo` (före 0.1.35) visar som
+  förut bara temat.
+- Teknik: `createTextMap` har `isShown`, `inView`, `setShown`, `resetLayers` och `changedLayers` i stället för
+  `hidden`/`setHidden`; Origo-sidan mäter inte längre skalstocken (knappen står inte där); `onHidden(rader, teckenförklaring)` anropas nu också när temat byts, med allt som inte syns.
+  Ändrat: `webbkarta/index.html`, `textkarta.js`, `textkarta.css`, `origo/origo.js`, `origo/origo.css`,
+  `hajk/hajk.js`, `hajk/hajk.css`.
+
 ## [0.1.36] – skalstocken i Origo-kartan
 
 - **Origo-kartan:** skalstocken kunde täcka teckenförklaringens nedersta rader i bredare fönster. Teckenförklaringen

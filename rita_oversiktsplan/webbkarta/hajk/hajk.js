@@ -17,7 +17,7 @@ ${RESET}, div:has(> ${RESET}) { display: none !important; }
 `;
 const GAP = 8; // Hajks avstånd mellan knappgrupperna (px)
 
-// Hela planen står under Hajks zoomknappar, i en egen ruta som Hajks (hajk.css): läget räknas ut från zoomknapparna,
+// Hela planen och Lager står under Hajks zoomknappar, i en egen ruta som Hajks (hajk.css): läget räknas ut från zoomknapparna,
 // som flyttar sig med Hajks layout (fönsterbredd, mobil). Hajk ritar knapparna efter kartan, så de väntas in; hittas de
 // inte står Hela planen där Hajks knappar brukar sluta (standardläget i hajk.css), hellre än att inte synas alls.
 async function placeButtons(frame) {
@@ -29,7 +29,9 @@ async function placeButtons(frame) {
     const group = minus.parentElement.getBoundingClientRect(); // rutan med + och − (i iframens koordinater)
     const area = kartdel.getBoundingClientRect();
     const box = frame.getBoundingClientRect();
-    kartdel.style.setProperty("--hela-topp", `${Math.round(box.top - area.top + group.bottom + GAP)}px`);
+    const whole = box.top - area.top + group.bottom + GAP;
+    kartdel.style.setProperty("--hela-topp", `${Math.round(whole)}px`);
+    kartdel.style.setProperty("--lager-topp", `${Math.round(whole + group.width + GAP)}px`); // Lager under Hela planen
     kartdel.style.setProperty("--hela-hoger", `${Math.round(area.right - box.left - group.right)}px`);
     kartdel.style.setProperty("--hajk-knapp", `${Math.round(group.width)}px`);
   };
@@ -134,12 +136,14 @@ async function hajkMap() {
   frame.contentDocument.head.appendChild(style);
   placeButtons(frame); // väntar inte: kartan och texten startar medan Hajk ritar sina knappar
 
-  // temat och det som är släckt i teckenförklaringen avgör vad GeoServer ritar (Textkarta.wmsParams)
-    let theme;
+  // lagren som syns (temat i vyn och det läsaren tänt och släckt i lagerpanelen) avgör vad GeoServer ritar
+  // (Textkarta.wmsParams). Utan lagerinfo i hajk.json (en sida från före 0.1.35) bara temat.
+  let theme;
   let hidden = [];
   let legend = [];
+  const all = () => setup.lagerinfo && legend.length;
   const update = () => {
-    layer.getSource().updateParams(wmsParams(setup, theme, hidden, legend));
+    layer.getSource().updateParams(wmsParams(setup, all() ? null : theme, hidden, legend));
     layer.setVisible(true);
   };
   const onTheme = (chosen) => { theme = chosen; update(); };

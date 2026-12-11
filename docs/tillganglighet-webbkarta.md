@@ -15,12 +15,12 @@ hand.
 
 - **Texten är huvudsaken.** Planhandlingen är vanlig webbtext med rubriker i rätt nivåer, listor och tabeller, i
   läsordning. Kartan visar det avsnitt man läser, men allt kartan visar står också i texten: kartan är ett
-  komplement, inte det enda sättet att få innehållet (WCAG 1.1.1, 1.3.1). Teckenförklaringen är text.
+  komplement, inte det enda sättet att få innehållet (WCAG 1.1.1, 1.3.1). Lagerpanelen (som också är teckenförklaringen) är text med kryssrutor.
 - **Sidans delar är landmärken**: sidhuvud, `main`, innehållsförteckningen (`nav`), planhandlingen och kartan
   (avsnitt med namn), och kartan har en beskrivning för skärmläsare (2.4.1, 1.3.1).
 - **Språk och titel**: `lang="sv"`, och sidans titel är planens titel (3.1.1, 2.4.2).
 - **Tangentbordet**: innehållsförteckningen, sökningen (förslag med piltangenterna, Enter och Esc), textens storlek,
-  avdelaren mellan texten och kartan (piltangenterna), teckenförklaringen och *Hela planen* går att använda utan mus,
+  avdelaren mellan texten och kartan (piltangenterna), lagerpanelen (Esc stänger den) och *Hela planen* går att använda utan mus,
   med synlig fokus (2.1.1, 2.4.7). Esc stänger innehållsförteckningen i mobilen och rutan med objektinfo.
 - **Förstoring och liten skärm**: textens storlek går att ändra på sidan, och i en smal skärm ligger kartan ovanför
   texten i en spalt (1.4.4, 1.4.10).
@@ -52,7 +52,7 @@ en knapp som stänger den.
   Det kan bli pratigt; prova med skärmläsare.
 - **Knapparnas ramar** har låg kontrast (1,5:1), men knapparna känns igen på sin text.
 - **Planens färger i kartan** följer Boverkets och pluginets symboler. Ytor skiljs åt med färg (en del också med mönster);
-  teckenförklaringen och texten säger vad de betyder.
+  lagerpanelen och texten säger vad de betyder.
 
 ## Det kommunen behöver kontrollera
 

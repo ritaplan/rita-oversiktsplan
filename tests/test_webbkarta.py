@@ -191,6 +191,30 @@ class DocumentTests(unittest.TestCase):
         self.assertIn("går inte att läsa", webbkarta.DocumentCheck([], [], error="trasig").summary())
 
 
+class PageTests(unittest.TestCase):
+    """Webbkartans sida: det som textkarta.js letar upp finns i index.html."""
+
+    WEB = ROOT / "rita_oversiktsplan" / "webbkarta"
+
+    def test_every_element_the_script_looks_for_is_on_the_page(self):
+        import re
+        page = (self.WEB / "index.html").read_text(encoding="utf-8")
+        script = (self.WEB / "textkarta.js").read_text(encoding="utf-8")
+        ids = set(re.findall(r'getElementById\("([^"]+)"\)', script))
+        self.assertIn("lagerpanel", ids)
+        for name in sorted(ids - {"planen-andrad"}):  # upplysningen skapas av skriptet
+            self.assertIn(f'id="{name}"', page, name)
+
+    def test_the_layer_button_opens_the_layer_panel_and_the_old_legend_is_gone(self):
+        page = (self.WEB / "index.html").read_text(encoding="utf-8")
+        self.assertIn('id="lager-knapp" aria-expanded="false" aria-controls="lagerpanel"', page)
+        self.assertIn('id="aterstall-lager"', page)
+        self.assertNotIn("teckenlista", page)
+        # panelen står mellan texten och kartan
+        self.assertLess(page.index('id="delare"'), page.index('id="lagerpanel"'))
+        self.assertLess(page.index('id="lagerpanel"'), page.index('id="kartdel"'))
+
+
 class PreviewTests(unittest.TestCase):
     def test_the_folder_is_served_on_this_computer_only_with_module_types(self):
         with tempfile.TemporaryDirectory() as folder:
