@@ -3,7 +3,7 @@
 /* textkartans knappar ser ut som Origos (vita, runda i mobilen, samma storlek, skugga och symbolfärg) och står i samma
    linje som zoomknapparna, 16 px från kanten */
 #kartdel { --kartknapp: 34px; --kartknapp-skugga: 0 4px 6px rgba(0, 0, 0, .2); --kartknapp-ikon: #4a4a4a; }
-#kartdel #teckenforklaring { left: 16px; }
+#kartdel #teckenforklaring { left: 16px; bottom: var(--tecken-botten, 1.8rem); }
 #kartdel .info { right: 16px; }
 /* Origos knapp för stor karta behövs inte (kartan har redan sin del av skärmen); Hela planen tar dess plats under
    zoomknapparna, som en rund knapp med symbol i Origos stil, i alla fönsterbredder (origo.js räknar ut läget) */

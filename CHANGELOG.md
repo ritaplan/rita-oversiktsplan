@@ -2,6 +2,12 @@
 
 Formatet följer [Keep a Changelog](https://keepachangelog.com/sv/1.1.0/), versionsnumren [Semantic Versioning](https://semver.org/lang/sv/).
 
+## [0.1.36] – skalstocken i Origo-kartan
+
+- **Origo-kartan:** skalstocken kunde täcka teckenförklaringens nedersta rader i bredare fönster. Teckenförklaringen
+  ställer sig nu ovanför skalstocken, var Origo än placerar den (`origo.js` mäter skalstocken när kartan ritats och
+  sätter `--tecken-botten`; aldrig lägre än förut).
+
 ## [0.1.35] – Lantmäteriets Test 5 och tänd och släck i teckenförklaringen
 
 - **Lantmäteriets Test 5.** Specifikationen för översiktsplan finns i en ny testversion (publicerad 17 november 2026).

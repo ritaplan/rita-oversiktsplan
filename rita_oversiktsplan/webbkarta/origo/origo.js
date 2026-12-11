@@ -75,8 +75,25 @@ function origoMap() {
             kartdel.style.setProperty("--hela-vanster", `${Math.round(below.left - area.left)}px`);
           }
         };
-        placeHeading();
-        new ResizeObserver(placeHeading).observe(document.getElementById("kartdel"));
+        // Teckenförklaringen står ovanför Origos skalstock, var den än hamnar: Origo placerar och fyller den olika efter
+        // fönsterbredd, typsnitt och skalning, så ett fast avstånd räckte inte alltid (skalstocken täckte
+        // teckenförklaringen). Den står aldrig lägre än förvalet i textkarta.css (1,8rem).
+        const kartdel = document.getElementById("kartdel");
+        const placeLegend = () => {
+          const scale = document.querySelector("#app-wrapper .ol-scale-line");
+          const box = scale && scale.getBoundingClientRect();
+          if (!box || !box.height) return;
+          const least = 1.8 * parseFloat(getComputedStyle(document.documentElement).fontSize);
+          const above = kartdel.getBoundingClientRect().bottom - box.top + 6;
+          const value = `${Math.round(Math.max(least, above))}px`;
+          if (kartdel.style.getPropertyValue("--tecken-botten") !== value) kartdel.style.setProperty("--tecken-botten", value);
+        };
+        const placeAll = () => { placeHeading(); placeLegend(); };
+        placeAll();
+        new ResizeObserver(placeAll).observe(kartdel);
+        // skalstocken ändras (text, bredd, läge) när kartan ritas
+        map.on("rendercomplete", placeLegend);
+        map.on("moveend", placeLegend);
         resolve({ map: viewer.getMap(), onTheme, onHidden, symbols: false, labels: true });
       } catch (error) {
         reject(error);
