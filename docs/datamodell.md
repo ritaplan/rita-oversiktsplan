@@ -5,7 +5,7 @@ Pluginet lagrar en översiktsplan i en GeoPackage-fil med samma tabeller och kol
 version **0.4** (från pluginets version 0.1.15; tidigare 0.3). Enligt Boverket följer den versionen test 5 av
 Lantmäteriets
 [nationella specifikation för översiktsplan](https://www.lantmateriet.se/sv/nationella-geodataplattformen/datamangder/oversiktsplan/),
-som ännu inte är publicerad; exporten följer fortfarande test 4 (se [Kända begränsningar](kanda-begransningar.md)).
+som publicerades 17 november 2026; exporten följer den (se [Kända begränsningar](kanda-begransningar.md)).
 Värdena kommer från Boverkets [ÖP-katalog](https://www.boverket.se/sv/om-boverket/oppna-data/api-for-op-katalogen/),
 version **2.3**. Modellen finns i koden i `rita_oversiktsplan/core/model.py`.
 

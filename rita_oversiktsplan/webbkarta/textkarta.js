@@ -219,16 +219,20 @@ function featureStyles(props, geometry, { factor = 1, highlighted = false, legen
 // -- kartan -------------------------------------------------------------------------------------------------------
 // Med ``symbols: false`` ritar en annan tjänst symbolerna (GeoServer, via ``onTheme(tema)`` som tänder temats lager):
 // lagret här ritar då bara markeringen, och osynliga ytor så att objekten går att klicka på.
-function createTextMap(map, data, { onChoose = () => {}, onTheme = null, symbols = true, labels: withLabels = true } = {}) {
+function createTextMap(map, data, { onChoose = () => {}, onTheme = null, onHidden = null, symbols = true,
+  labels: withLabels = true } = {}) {
   const projection = map.getView().getProjection();
   const mercator = projection.getCode() === "EPSG:3857";
   const format = new ol.format.GeoJSON();
   const source = new ol.source.Vector({
     features: format.readFeatures(data.objekt, { dataProjection: "EPSG:3857", featureProjection: projection }),
   });
-  const state = { section: null, theme: undefined, ids: new Set() };
+  // hidden: teckenförklaringens rader som läsaren har släckt (legendKey), gäller i alla teman
+  const state = { section: null, theme: undefined, ids: new Set(), hidden: new Set() };
   // Planens gräns syns i alla teman; annars syns bara temats innehåll (null = allt, när planen saknar teman).
-  const inTheme = (feature) => !state.theme || feature.get("grupp") === state.theme || feature.get("grupp") === BOUNDARY;
+  // Det som är släckt i teckenförklaringen syns inte, går inte att klicka på och markeras inte.
+  const inTheme = (feature) => (!state.theme || feature.get("grupp") === state.theme || feature.get("grupp") === BOUNDARY)
+    && !state.hidden.has(legendKey(feature.getProperties()));
   const layer = new ol.layer.Vector({
     source,
     style: (feature) => {
@@ -335,8 +339,56 @@ function createTextMap(map, data, { onChoose = () => {}, onTheme = null, symbols
     map.getView().fit(fullExtent, { padding: [90, 40, 60, 40], duration: glide() });
   }
 
+  // Tänder och släcker rader i teckenförklaringen (legendKey). En annan tjänst som ritar symbolerna (GeoServer) får
+  // veta det genom ``onHidden(entries, legend)``: de släckta raderna och hela teckenförklaringen.
+  function setHidden(keys) {
+    state.hidden = new Set(keys);
+    if (onHidden) onHidden(data.teckenforklaring.filter((e) => state.hidden.has(legendKey(e))), data.teckenforklaring);
+    layer.changed();
+    labels.changed();
+  }
+
   return { layer, source, show, showAll, themeOf, wholeThemeOf, fullExtent, theme: () => state.theme,
+    hidden: () => new Set(state.hidden), setHidden,
     sectionsFor: (id) => data.avsnitt.filter((s) => s.objekt.includes(id)) };
+}
+
+// En rad i teckenförklaringen: kategori, värde och geometri (samma nyckel för objekten i kartan).
+function legendKey(props) {
+  return `${props.grupp}|${props.varde || ""}|${props.geometri || ""}`;
+}
+
+// Parametrarna till GeoServer för Origo- och Hajk-sidan, där GeoServer ritar planens symboler i ETT WMS-lager:
+// temats tabeller (LAYERS, i ritordningen ur setup.ordning, planens gräns alltid med), stilarna utan etiketter
+// (<lager>_utan_text; namnen ritar textkartan, annars blir de dubbla; planens gräns behåller sin stil "") och ett
+// filter per lager för det som är släckt i teckenförklaringen (CQL_FILTER, samma ordning som LAYERS). Ett lager där
+// allt är släckt hämtas inte alls. ``setup`` är teman.json/hajk.json, ``hidden`` de släckta raderna.
+function wmsParams(setup, theme, hidden = [], legend = []) {
+  const boundary = new Set(setup.teman[BOUNDARY] || []);
+  const info = setup.lagerinfo || {};
+  const wanted = new Set(theme ? [...(setup.teman[theme] || []), ...boundary] : Object.values(setup.teman).flat());
+  const rowsIn = (rows, name) => rows.filter((e) => info[name] && e.grupp === info[name].grupp
+    && (e.geometri || "") === info[name].geometri);
+  const allHidden = (name) => {
+    const rows = rowsIn(legend, name);
+    return rows.length > 0 && rowsIn(hidden, name).length >= rows.length;
+  };
+  const filterFor = (name) => {
+    const off = rowsIn(hidden, name);
+    if (!off.length) return "INCLUDE";
+    const field = `"${info[name].falt.replace(/"/g, '""')}"`;
+    const quoted = off.filter((e) => e.varde).map((e) => `'${e.varde.replace(/'/g, "''")}'`);
+    const keep = [];
+    if (quoted.length) keep.push(`(${field} IS NULL OR ${field} NOT IN (${quoted.join(",")}))`);
+    if (off.some((e) => !e.varde)) keep.push(`(${field} IS NOT NULL AND ${field} <> '')`);
+    return keep.join(" AND ");
+  };
+  const names = setup.ordning.filter((name) => wanted.has(name) && !allHidden(name));
+  const params = { LAYERS: names.join(","), STYLES: names.map((n) => (boundary.has(n) ? "" : `${n}_utan_text`)).join(",") };
+  const filters = names.map(filterFor);
+  // utan något släckt: inget filter alls (OpenLayers skickar inte parametrar som är undefined)
+  params.CQL_FILTER = filters.some((f) => f !== "INCLUDE") ? filters.join(";") : undefined;
+  return params;
 }
 
 // -- typsnitten -----------------------------------------------------------------------------------------------------
@@ -1313,11 +1365,15 @@ async function start({ createMap = ownMap } = {}) {
     drawLegend(shown, theme);
   }
 
-  // Teckenförklaringen: hela temat (utan teman: det markerade, annars allt).
+  // Teckenförklaringen: hela temat (utan teman: det markerade, annars allt). Varje rad har en kryssruta som tänder
+  // och släcker den i kartan; det släckta gäller tills läsaren tänder det igen, även i andra teman.
+  let legendState = [[], null];
   function drawLegend(features, theme) {
-    const wanted = new Set(features.map((f) => `${f.get("grupp")}|${f.get("varde")}|${f.get("geometri")}`));
+    legendState = [features, theme];
+    const hidden = textMap.hidden();
+    const wanted = new Set(features.map((f) => legendKey(f.getProperties())));
     const entries = data.teckenforklaring.filter((e) => (theme ? e.grupp === theme
-      : !wanted.size || wanted.has(`${e.grupp}|${e.varde}|${e.geometri}`)));
+      : !wanted.size || wanted.has(legendKey(e)) || hidden.has(legendKey(e))));
     const target = document.getElementById("teckenlista");
     target.textContent = "";
     let group = null;
@@ -1329,12 +1385,31 @@ async function start({ createMap = ownMap } = {}) {
         heading.textContent = group;
         target.appendChild(heading);
       }
+      const key = legendKey(entry);
       const item = document.createElement("li");
-      item.appendChild(legendSwatch(entry, data.svg));
-      item.appendChild(document.createTextNode(entry.varde || "innehållstyp ej vald"));
+      const label = document.createElement("label");
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.checked = !hidden.has(key);
+      box.addEventListener("change", () => toggleLegend(key, box.checked));
+      const text = entry.varde || "innehållstyp ej vald";
+      box.setAttribute("aria-label", `Visa ${text} i kartan`);
+      label.append(box, legendSwatch(entry, data.svg), document.createTextNode(text));
+      label.title = box.checked ? "Släck i kartan" : "Tänd i kartan";
+      item.classList.toggle("slackt", !box.checked);
+      item.appendChild(label);
       target.appendChild(item);
     }
   }
+
+  function toggleLegend(key, visible) {
+    const hidden = textMap.hidden();
+    if (visible) hidden.delete(key);
+    else hidden.add(key);
+    textMap.setHidden(hidden);
+    drawLegend(...legendState);
+  }
+
 
   function showInfo(found) {
     info.textContent = "";
@@ -1418,6 +1493,6 @@ function reportFailure(error) {
   console.error(error);
 }
 // En sida som har en egen karta (<html data-annan-karta>) startar själv, med sin karta.
-window.Textkarta = { start, createTextMap, featureStyles, reportFailure, checkChanged };
+window.Textkarta = { start, createTextMap, featureStyles, reportFailure, checkChanged, wmsParams };
 if (!document.documentElement.hasAttribute("data-annan-karta")) start().catch(reportFailure);
 })();

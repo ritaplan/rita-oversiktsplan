@@ -23,14 +23,25 @@ Välj ett av dem och klicka på knappen längst ned, som byter text efter valet.
 En anmärkning som kommer från en av Lantmäteriets regler börjar med regelns id, till exempel `[OP-JSON-042]`, så att du
 kan slå upp den. Några exempel på vad som kontrolleras:
 
-- planen har minst ett **underlag**,
+- planen har minst ett **underlag** av typen *Översiktsplan*, *Miljökonsekvensbeskrivning* eller *Länsstyrelsens
+  granskningsyttrande* (andra typer följer inte med i filen, se nedan),
 - en antagen plan har underlagen *Länsstyrelsens granskningsyttrande* och *Miljökonsekvensbeskrivning*, och ett
   beslut,
 - *Plangeometri* och *Område* har geometri,
 - linjer och ytkanter korsar inte sig själva och har inga **spikar** (vinklar på 12° eller mindre),
 - planhandlingen är ett Word-dokument.
 
-> Kontrollen är pluginets tolkning av Lantmäteriets specifikation (test 4). Lantmäteriets egen validering i NGP kan
+Lantmäteriets uppladdning tar inte emot allt som en plan får innehålla. Exporten anpassar då **filen, inte planen**,
+och säger det som en varning (regel OP-JSON-060–062):
+
+- underlag av andra typer, till exempel *Planeringsunderlag*, följer inte med i filen,
+- *Energiproduktion* blir *Teknisk infrastruktur* i filen,
+- *Teknisk infrastruktur*, *Sjöfart*, *Vägtrafik*, *Järnväg* och *Luftfart* skickas utan precisering och
+  kompletterande innehållstyp.
+
+Planen behåller sina värden, så planhandlingen, webbkartan och arkivpaketet visar det som kommunen beslutat.
+
+> Kontrollen är pluginets tolkning av Lantmäteriets specifikation (Test 5). Lantmäteriets egen validering i NGP kan
 > hitta mer.
 
 ## Spara som JSON-fil

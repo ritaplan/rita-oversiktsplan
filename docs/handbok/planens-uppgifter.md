@@ -52,7 +52,9 @@ De dokument planen bygger på, ett per rad:
 
 Bra att veta:
 
-- Lantmäteriets format kräver **minst ett underlag**.
+- Lantmäteriets format kräver **minst ett underlag**, och Lantmäteriet tar bara emot typerna *Översiktsplan*,
+  *Miljökonsekvensbeskrivning* och *Länsstyrelsens granskningsyttrande*. Övriga typer finns kvar i planen men följer
+  inte med i exporten. Ett nytt underlag får typen *Översiktsplan* som förval.
 - En antagen plan ska ha underlagen *Länsstyrelsens granskningsyttrande* och *Miljökonsekvensbeskrivning*.
 - Dokument med samma underlagstyp samlas under samma underlag i exporten.
 - Bara webbadresser följer med som länkar i exporten.

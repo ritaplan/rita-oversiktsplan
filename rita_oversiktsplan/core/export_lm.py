@@ -290,8 +290,9 @@ def _plan_feature(plan: _Plan, sections: dict, documents: dict) -> tuple[Optiona
     if underlag:
         props["underlag"] = underlag
     else:
-        plan.problem(FEL, "Planen har inget underlag (minst ett krävs, till exempel planeringsunderlag). Lägg till "
-                          "det under Planens uppgifter, fliken Underlag.", table, row.id())
+        plan.problem(FEL, "Planen har inget underlag som Lantmäteriet tar emot. Minst ett krävs, av typen "
+                          f"{', '.join(rules.NGP_UNDERLAG[:-1])} eller {rules.NGP_UNDERLAG[-1]}. Lägg till det "
+                          "under Planens uppgifter, fliken Underlag.", table, row.id())
     _put(props, "dokument", sections.get(identity))
     return _feature(props), identity
 
@@ -302,15 +303,22 @@ def _underlag(plan: _Plan, row, documents: dict) -> list[dict]:
         if _text(link["underlag_id"]) and _text(link["dokumentreferens_id"]):
             links.setdefault(_text(link["underlag_id"]), []).append(_text(link["dokumentreferens_id"]))
     result = []
+    left_out: dict[str, int] = {}
     for item in plan.rows("oversiktsplan_underlag"):
         underlag_id = _text(item["underlag_id"])
         kind = plan.value(model.UNDERLAGSTYP_LOOKUP.name, item["underlagstyp_varde"], "Underlagstypen",
                           "oversiktsplan_underlag", item.id())
         docs = [documents[d] for d in links.get(underlag_id, []) if d in documents]
-        if kind and docs:
+        if kind and docs and kind["varde"] not in rules.NGP_UNDERLAG:
+            left_out[kind["varde"]] = left_out.get(kind["varde"], 0) + len(docs)  # OP-JSON-062
+        elif kind and docs:
             result.append({"underlagstyp": kind, "underlag": docs})
         else:
             plan.problem(FEL, "Ett underlag saknar underlagstyp eller dokument.", "oversiktsplan_underlag", item.id())
+    for kind, count in sorted(left_out.items()):
+        plan.problem(VARNING, f"[OP-JSON-062] {count} dokument av typen {kind} följer inte med i filen: Lantmäteriet "
+                              f"tar bara emot underlag av typen {', '.join(rules.NGP_UNDERLAG[:-1])} och "
+                              f"{rules.NGP_UNDERLAG[-1]}. Dokumenten finns kvar i planen.")
     return result
 
 
@@ -368,6 +376,7 @@ def _content_features(plan: _Plan, plan_identity: Optional[str], sections: dict,
                       plan_decision: Optional[str] = None) -> list[dict]:
     result = []
     pending = _pending(plan, plan_decision)
+    adapted: dict[tuple[str, str], int] = {}  # (regel, innehållstyp) → antal objekt som rättats för uppladdningen
     for layer_def in model.CONTENT_LAYERS:
         layer = plan.layer(layer_def.name)
         if layer is None:
@@ -423,6 +432,7 @@ def _content_features(plan: _Plan, plan_identity: Optional[str], sections: dict,
                     "tidsstampel": when or datetime.datetime.now().astimezone().replace(microsecond=0).isoformat(),
                     "avser": "Riksintresse"}]
             what = f"{category.alias}: {kind['varde'] if kind else 'innehåll'}"
+            _adapt_for_upload(plan, category, props, adapted, table, fid)
             for key, text in (("planhandelse", "planhändelse"), ("datumPlanhandelse", "datum för planhändelsen")):
                 if key not in props:
                     plan.problem(FEL, f"{what} saknar {text}.", table, fid)
@@ -435,7 +445,32 @@ def _content_features(plan: _Plan, plan_identity: Optional[str], sections: dict,
                 plan.problem(VARNING, f"{what}: geometrin är ogiltig (till exempel en yta som korsar sig själv).",
                              table, fid)
             result.append(_feature(props))
+    for (rule, kind), count in sorted(adapted.items()):
+        objects = f"{count} objekt" if count > 1 else "Ett objekt"
+        if rule == "OP-JSON-060":
+            text = (f"{objects} med innehållstypen {kind} blir {rules.REPLACED_TYPES[kind]} i filen, eftersom "
+                    f"Lantmäteriet inte tar emot {kind}. I planen är de kvar som {kind}.")
+        else:
+            text = (f"{objects} med innehållstypen {kind} lämnas utan precisering och kompletterande innehållstyp i "
+                    "filen, eftersom Lantmäteriet inte tar emot dem för den typen. I planen finns de kvar.")
+        plan.problem(VARNING, f"[{rule}] {text}")
     return result
+
+
+def _adapt_for_upload(plan: _Plan, category, props: dict, adapted: dict, table: str, fid: int) -> None:
+    """Rättar ett innehåll efter Lantmäteriets krav på uppladdningen (OP-JSON-060 och 061). Bara filen ändras, inte
+    planen. ``adapted`` räknar vad som rättats, så att exporten kan säga det en gång per innehållstyp."""
+    kind = (props.get("innehallstyp") or {}).get("varde")
+    if kind in rules.REPLACED_TYPES:
+        replacement = plan.value(category.lookup, rules.REPLACED_TYPES[kind], "Innehållstypen", table, fid)
+        if replacement is not None:
+            props["innehallstyp"] = replacement
+            adapted[("OP-JSON-060", kind)] = adapted.get(("OP-JSON-060", kind), 0) + 1
+            kind = replacement["varde"]
+    if kind in rules.WITHOUT_DETAILS:
+        removed = [props.pop(key) for key in ("precisering", "kompletterandeInnehallstyp") if key in props]
+        if removed:
+            adapted[("OP-JSON-061", kind)] = adapted.get(("OP-JSON-061", kind), 0) + 1
 
 
 def export(group) -> tuple[dict, list[Problem]]:

@@ -5,9 +5,8 @@
 // Ett vanligt skript efter textkarta.js (window.Textkarta), som textkartan.
 (() => {
 "use strict";
-const { start, reportFailure, checkChanged } = window.Textkarta;
+const { start, reportFailure, checkChanged, wmsParams } = window.Textkarta;
 
-const BOUNDARY = "plangeometri";
 const WAIT = 30000; // så länge Hajk får på sig att starta (ms)
 const ZOOM_OUT = 'button[aria-label="Zooma ut"]';
 const RESET = 'button[aria-label="Återställ kartan till startläget"]';
@@ -135,18 +134,17 @@ async function hajkMap() {
   frame.contentDocument.head.appendChild(style);
   placeButtons(frame); // väntar inte: kartan och texten startar medan Hajk ritar sina knappar
 
-  const all = Object.values(setup.teman).flat();
-  const boundary = new Set(setup.teman[BOUNDARY] || []);
-  const onTheme = (theme) => {
-    const wanted = new Set(theme ? [...(setup.teman[theme] || []), ...boundary] : all);
-    const names = setup.ordning.filter((name) => wanted.has(name));
-    // GeoServer ritar stilarna utan etiketter (<lager>_utan_text); namnen ritar textkartan, annars blir de dubbla.
-    // Planens gräns har ingen text och behåller sin stil ("").
-    const styles = names.map((name) => (boundary.has(name) ? "" : `${name}_utan_text`));
-    layer.getSource().updateParams({ LAYERS: names.join(","), STYLES: styles.join(",") });
+  // temat och det som är släckt i teckenförklaringen avgör vad GeoServer ritar (Textkarta.wmsParams)
+    let theme;
+  let hidden = [];
+  let legend = [];
+  const update = () => {
+    layer.getSource().updateParams(wmsParams(setup, theme, hidden, legend));
     layer.setVisible(true);
   };
-  return { map, onTheme, symbols: false, labels: true };
+  const onTheme = (chosen) => { theme = chosen; update(); };
+  const onHidden = (entries, rows) => { hidden = entries; legend = rows; update(); };
+  return { map, onTheme, onHidden, symbols: false, labels: true };
 }
 
 start({ createMap: hajkMap }).catch(reportFailure);

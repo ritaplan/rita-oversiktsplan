@@ -23,8 +23,8 @@ from pathlib import Path
 from typing import Optional
 
 from . import kartval, storage, webbkarta
-from .origo import (GEOSERVER_FOLDER, LAYER_LIST, ORIGO, README, SCRIPT, change_check, map_notes, plan_layers,
-                    style_notes, write_styles, _boundary)
+from .origo import (GEOSERVER_FOLDER, LAYER_LIST, ORIGO, README, SCRIPT, change_check, layer_info, map_notes,
+                    plan_layers, style_notes, write_styles, _boundary)
 from .project import plan_storage
 
 HAJK = webbkarta.VIEWER / "hajk"
@@ -84,6 +84,7 @@ def page_setup(layers: list[dict], workspace: str, address: str, map_name: str, 
         "lager": f"{workspace}:{_boundary(layers)}",
         "ordning": [f"{workspace}:{l['lager']}" for l in layers],
         "teman": themes,
+        "lagerinfo": layer_info(layers, workspace),
         "projektioner": [{"code": p["code"], "definition": p["definition"]} for p in projections
                          if p["code"] == projection],
         "bakgrund": background.as_setup(),

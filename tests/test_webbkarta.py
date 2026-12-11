@@ -397,6 +397,16 @@ class ExportTests(ToolCase):
         self.assertIn('id="sokresultat"', page)
         self.assertIn("function setUpSearch", (folder / "textkarta.js").read_text(encoding="utf-8"))
 
+    def assert_layer_info(self, setup, web):
+        """Per lager: gruppen, geometrin och fältet, så att sidan kan släcka värden ur teckenförklaringen."""
+        plan = json.loads((web / "plan.json").read_text(encoding="utf-8"))
+        legend = {(e["grupp"], e["geometri"]) for e in plan["teckenforklaring"]}
+        self.assertEqual(set(setup["lagerinfo"]), set(setup["ordning"]))
+        for name, info in setup["lagerinfo"].items():
+            self.assertTrue(info["falt"], name)
+            if info["grupp"] != "plangeometri":
+                self.assertIn((info["grupp"], info["geometri"]), legend, name)
+
     def test_the_origo_package_has_the_page_and_what_geoserver_needs(self):
         folder = Path(self.tmp.name) / "origo"
         index, told, url = self._export(webbkarta_dialog.ORIGO, folder)
@@ -421,6 +431,7 @@ class ExportTests(ToolCase):
             self.assertTrue((config / f"{layer['lager']}.sld").is_file(), layer["lager"])
         themes = json.loads((web / "teman.json").read_text(encoding="utf-8"))
         self.assertEqual(themes["ordning"], [f"op:{layer['lager']}" for layer in layers])
+        self.assert_layer_info(themes, web)
         self.assertTrue((config / "konfigurera_geoserver.py").is_file())
         readme = (folder / "LASMIG.txt").read_text(encoding="utf-8")
         self.assertIn("GEOSERVER_ARBETSYTA=op", readme)
@@ -519,6 +530,7 @@ class ExportTests(ToolCase):
         self.assertEqual([p["code"] for p in setup["projektioner"]], ["EPSG:3006"])
         layers = json.loads((config / "geoserver-lager.json").read_text(encoding="utf-8"))
         self.assertEqual(setup["ordning"], [f"op:{layer['lager']}" for layer in layers])
+        self.assert_layer_info(setup, web)
         for layer in layers:
             self.assertTrue((config / f"{layer['lager']}.sld").is_file(), layer["lager"])
         self.assertTrue((config / "konfigurera_geoserver.py").is_file())

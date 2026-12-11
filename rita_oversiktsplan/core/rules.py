@@ -2,8 +2,13 @@
 
 Källa: Lantmäteriet, *Nationell dataproduktspecifikation för översiktsplan* 1.0 test 4 (kapitel 6, kvalitetskraven
 ÖP-X01–X07) och *Objekttypskatalog, informationsutbytesmodell Översiktsplan* 1.0 test 4 (reglerna OP-JSON-001–044),
-lästa 2026-10-19. Specifikationen är i testversion och reglerna kan ändras. Det här är pluginets tolkning av texten;
+lästa 2026-10-19, och samma dokument i 1.0 Test 5 (publicerade 2026-11-17, lästa 2026-12-11), som lade till
+OP-JSON-060–062. Specifikationen är i testversion och reglerna kan ändras. Det här är pluginets tolkning av texten;
 Lantmäteriets egen validering i NGP är det som gäller.
+
+OP-JSON-060–062 är enligt Lantmäteriet "krav på system för uppladdning, ej NGP": en fil som bryter mot dem stoppas, och
+kommunens system ska rätta filen före uppladdningen. :mod:`export_lm` gör det (se ``REPLACED_TYPES``,
+``WITHOUT_DETAILS`` och ``NGP_UNDERLAG``), så reglerna här slår bara till på filer som byggts på annat sätt.
 
 Varje fynd har regelns id, så att det går att slå upp i specifikationen. ``check`` tar emot FeatureCollection från
 :mod:`export_lm` och returnerar en lista med :class:`Finding`. Det som :mod:`export_lm` redan kontrollerar när filen
@@ -27,6 +32,12 @@ DECIDED = {"Antagen", "Fastställd som aktuell", "Fastställd som inaktuell", "F
            "Ersatt av ny plan"}
 REQUIRED_UNDERLAG = ("Länsstyrelsens granskningsyttrande", "Miljökonsekvensbeskrivning")
 GEOMETRY_REQUIRED = ("Plangeometri", "Område")  # OP-JSON-034, OP-JSON-038
+# OP-JSON-060: innehållstyper som inte får laddas upp, och vad de ska bli i stället
+REPLACED_TYPES = {"Energiproduktion": "Teknisk infrastruktur"}
+# OP-JSON-061: innehållstyper som inte får ha precisering eller kompletterande innehållstyp
+WITHOUT_DETAILS = ("Teknisk infrastruktur", "Sjöfart", "Vägtrafik", "Järnväg", "Luftfart")
+# OP-JSON-062: de enda underlagstyper som en översiktsplan får ha i leveransen
+NGP_UNDERLAG = ("Länsstyrelsens granskningsyttrande", "Miljökonsekvensbeskrivning", "Översiktsplan")
 SPIKE_DEGREES = 12.0  # ÖP-X05
 OOXML = (".docx", ".docm", ".dotx")  # ÖP-X07: Office Open XML (ISO/IEC 29500)
 
@@ -231,6 +242,27 @@ def check(collection: dict, catalog=None) -> list[Finding]:
         if group in GEOMETRY_REQUIRED and not content.get("geometri"):
             rule = "OP-JSON-034" if group == "Plangeometri" else "OP-JSON-038"
             add(FEL, rule, f"{group} ska ha geometri.", content.get("objektidentitet"))
+
+    # OP-JSON-062: bara tre underlagstyper får följa med planen
+    for kind in sorted({(u.get("underlagstyp") or {}).get("varde") or "" for u in plan.get("underlag") or []}):
+        if kind not in NGP_UNDERLAG:
+            add(FEL, "OP-JSON-062", f"Underlagstypen {kind or '(ingen)'} får inte finnas i leveransen. Lantmäteriet "
+                                    f"tar bara emot {', '.join(NGP_UNDERLAG[:-1])} och {NGP_UNDERLAG[-1]}.",
+                plan.get("objektidentitet"))
+
+    # OP-JSON-060, 061: innehållstyper som Lantmäteriets uppladdning inte tar emot eller vill ha utan detaljer
+    for content in contents:
+        kind = (content.get("innehallstyp") or {}).get("varde")
+        if kind in REPLACED_TYPES:
+            add(FEL, "OP-JSON-060", f"{_name(content)}: innehållstypen {kind} får inte laddas upp. Den ska vara "
+                                    f"{REPLACED_TYPES[kind]} i leveransen.", content.get("objektidentitet"))
+        if kind in WITHOUT_DETAILS:
+            extra = [text for key, text in (("precisering", "precisering"),
+                                            ("kompletterandeInnehallstyp", "kompletterande innehållstyp"))
+                     if content.get(key) not in (None, "", [])]
+            if extra:
+                add(FEL, "OP-JSON-061", f"{_name(content)}: {kind} får inte ha {' eller '.join(extra)} i "
+                                        "leveransen.", content.get("objektidentitet"))
 
     # OP-JSON-003: bokmärkenas namn; ÖP-X07: planhandlingen i Office Open XML
     for props in [plan, *contents]:

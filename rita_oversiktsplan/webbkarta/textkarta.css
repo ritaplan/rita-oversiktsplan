@@ -274,6 +274,10 @@ body.drar #karta, body.drar #text { pointer-events: none; }
 #teckenlista li { display: flex; align-items: center; gap: .45rem; margin: .1rem 0; line-height: 1.2; }
 #teckenlista li.grupp { font-weight: 600; margin-top: .35rem; }
 #teckenlista canvas { flex: none; }
+#teckenlista label { display: flex; align-items: center; gap: .45rem; cursor: pointer; }
+#teckenlista input[type="checkbox"] { flex: none; margin: 0; accent-color: var(--tusch); cursor: pointer; }
+#teckenlista li.slackt label { color: #8a8a85; }
+#teckenlista li.slackt canvas { opacity: .35; }
 
 .info {
   position: absolute; right: .5rem; bottom: 1.8rem; width: min(22rem, 70%); max-height: 45%; overflow: auto; padding: .6rem .8rem;

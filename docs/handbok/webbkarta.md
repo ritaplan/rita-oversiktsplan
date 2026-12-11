@@ -61,7 +61,10 @@ tagen direkt ur Word-dokumentet, och bredvid den en karta som följer med när m
   tillbaka utgångsläget. Webbläsaren minns bredden, textstorleken och om teckenförklaringen är ihopfälld till nästa
   besök.
 - **Teckenförklaringen** är ihopfälld från början, så att den inte täcker kartan. Den visar temat som syns och
-  fälls ut och ihop med pilen. Knappen **Hela planen** nere till höger i
+  fälls ut och ihop med pilen. Varje rad har en kryssruta som **tänder och släcker** just det innehållet i kartan,
+  till exempel *Bostadsbebyggelse* eller *Grönområde*. Det släckta syns inte, går inte att klicka på och markeras
+  inte; det förblir släckt i alla teman tills man tänder det igen eller laddar om sidan. I Origo och Hajk ber sidan
+  GeoServer att inte rita det släckta (filtret `CQL_FILTER`, ett per lager). Knappen **Hela planen** nere till höger i
   kartan zoomar ut till hela planområdet.
 - Symbolerna är planens egna, desamma som i QGIS (även de du ändrat i Symbolhanteraren).
 - På en smal skärm (mobil) ligger kartan överst och texten under, innehållsförteckningen bakom fliken *Innehåll* vid textens

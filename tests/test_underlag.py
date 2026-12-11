@@ -74,20 +74,40 @@ class StorageTests(UnderlagCase):
     def test_the_export_takes_the_underlag_and_no_longer_reports_them_missing(self):
         _, problems = export_lm.export(self.group)
         self.assertTrue(any("underlag" in p.text for p in problems))
-        save_underlag(self.group, [Underlag("Planeringsunderlag", "Grönplan", "https://kommun.se/gronplan.pdf",
+        save_underlag(self.group, [Underlag("Översiktsplan", "ÖP 2040", "https://kommun.se/op2040.pdf",
                                             datetime.date(2026, 5, 1)),
-                                   Underlag("Planeringsunderlag", "Trafikstrategi", r"C:\planer\trafik.pdf")])
+                                   Underlag("Översiktsplan", "ÖP 2040 bilagor", r"C:\planer\bilagor.pdf")])
         collection, problems = export_lm.export(self.group)
         self.assertFalse(any("underlag" in p.text for p in problems))
         underlag = collection["features"][0]["properties"]["underlag"]
         self.assertEqual(len(underlag), 1)
-        self.assertEqual(underlag[0]["underlagstyp"]["varde"], "Planeringsunderlag")
-        self.assertEqual(sorted(d["namn"] for d in underlag[0]["underlag"]), ["Grönplan", "Trafikstrategi"])
-        green = next(d for d in underlag[0]["underlag"] if d["namn"] == "Grönplan")
-        self.assertEqual(green["externReferens"]["lank"], "https://kommun.se/gronplan.pdf")
-        self.assertEqual(green["externReferens"]["avser"], "Planeringsunderlag")
-        trafik = next(d for d in underlag[0]["underlag"] if d["namn"] == "Trafikstrategi")
-        self.assertNotIn("lank", trafik["externReferens"])  # en sökväg på datorn är ingen webbadress
+        self.assertEqual(underlag[0]["underlagstyp"]["varde"], "Översiktsplan")
+        self.assertEqual(sorted(d["namn"] for d in underlag[0]["underlag"]), ["ÖP 2040", "ÖP 2040 bilagor"])
+        plan = next(d for d in underlag[0]["underlag"] if d["namn"] == "ÖP 2040")
+        self.assertEqual(plan["externReferens"]["lank"], "https://kommun.se/op2040.pdf")
+        self.assertEqual(plan["externReferens"]["avser"], "Översiktsplan")
+        bilagor = next(d for d in underlag[0]["underlag"] if d["namn"] == "ÖP 2040 bilagor")
+        self.assertNotIn("lank", bilagor["externReferens"])  # en sökväg på datorn är ingen webbadress
+
+    def test_underlag_that_lantmateriet_does_not_take_stay_in_the_plan_but_not_in_the_file(self):
+        # OP-JSON-062 (Test 5): bara granskningsyttrande, MKB och översiktsplan får följa med
+        save_underlag(self.group, [Underlag("Planeringsunderlag", "Grönplan"),
+                                   Underlag("Planeringsunderlag", "Trafikstrategi"),
+                                   Underlag("Miljökonsekvensbeskrivning", "MKB ÖP 2040")])
+        collection, problems = export_lm.export(self.group)
+        underlag = collection["features"][0]["properties"]["underlag"]
+        self.assertEqual([u["underlagstyp"]["varde"] for u in underlag], ["Miljökonsekvensbeskrivning"])
+        notes = [p for p in problems if "OP-JSON-062" in p.text]
+        self.assertEqual([(p.level, "2 dokument av typen Planeringsunderlag" in p.text) for p in notes],
+                         [(export_lm.VARNING, True)])
+        self.assertEqual(len(read_underlag(self.group)), 3)
+
+    def test_a_plan_with_only_other_underlag_is_an_error(self):
+        save_underlag(self.group, [Underlag("Planeringsunderlag", "Grönplan")])
+        collection, problems = export_lm.export(self.group)
+        self.assertNotIn("underlag", collection["features"][0]["properties"])
+        self.assertTrue(any(p.level == export_lm.FEL and "inget underlag som Lantmäteriet tar emot" in p.text
+                            for p in problems))
 
 
 class DialogTests(UnderlagCase):
@@ -103,7 +123,7 @@ class DialogTests(UnderlagCase):
                          ["Planen", "Planhändelse", "Beslut", "Underlag", "Utbyggnadsordning", "Standardvärden för innehåll"])
         self.assertEqual(dialog.underlag(), [Underlag("Miljökonsekvensbeskrivning", "MKB", "", datetime.date(2026, 1, 2))])
         row = dialog.add_underlag()
-        self.assertEqual(dialog.underlag_table.cellWidget(row, 0).currentText(), "Planeringsunderlag")
+        self.assertEqual(dialog.underlag_table.cellWidget(row, 0).currentText(), "Översiktsplan")
         self.assertEqual(len(dialog.underlag()), 1)  # en tom rad räknas inte
         dialog.underlag_table.item(row, 1).setText("Grönplan")
         self.assertEqual(dialog.underlag()[1].namn, "Grönplan")
@@ -116,7 +136,7 @@ class DialogTests(UnderlagCase):
         with mock.patch("rita_oversiktsplan.gui.plan_info_dialog.QFileDialog.getOpenFileName",
                         return_value=(r"C:\planer\Grönplan 2026.pdf", "")):
             dialog.add_underlag_file()
-        self.assertEqual(dialog.underlag(), [Underlag("Planeringsunderlag", "Grönplan 2026",
+        self.assertEqual(dialog.underlag(), [Underlag("Översiktsplan", "Grönplan 2026",
                                                       r"C:\planer\Grönplan 2026.pdf")])
 
     def test_plan_info_saves_the_underlag(self):
@@ -132,8 +152,8 @@ class DialogTests(UnderlagCase):
 
         with mock.patch.object(PlanInfoDialog, "exec", new=fill):
             plugin.open_info()
-        self.assertEqual(read_underlag(self.group), [Underlag("Planeringsunderlag", "Grönplan")])
-        self.assertIn("Planeringsunderlag", plan_storage(self.group).read_lookup(model.UNDERLAGSTYP_LOOKUP))
+        self.assertEqual(read_underlag(self.group), [Underlag("Översiktsplan", "Grönplan")])
+        self.assertIn("Översiktsplan", plan_storage(self.group).read_lookup(model.UNDERLAGSTYP_LOOKUP))
 
 
 if __name__ == "__main__":

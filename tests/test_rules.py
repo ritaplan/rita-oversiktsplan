@@ -44,7 +44,7 @@ def collection():
     plan = {"feature:typ": "oversiktsplan", "objektidentitet": PLAN_ID, "kommunkod": "1494",
             "kommunnamn": "Lidköping", "planhandelse": catalog_value("Planhändelse", "Samrådsunderlag färdigställt"),
             "digitaltUrsprung": True,
-            "underlag": [{"underlagstyp": catalog_value("Underlag", "Planeringsunderlag"), "underlag": []}]}
+            "underlag": [{"underlagstyp": catalog_value("Underlag", "Översiktsplan"), "underlag": []}]}
     content = {"feature:typ": "innehallOP", "objektidentitet": CONTENT_ID, "oversiktsplan": PLAN_ID,
                "innehallstyp": value(MVA), "geometri": SQUARE}
     return {"type": "FeatureCollection", "features": [{"type": "Feature", "geometry": None, "properties": p}
@@ -128,6 +128,45 @@ class RuleTests(unittest.TestCase):
         props(data, "innehallOP")["innehallstyp"]["vardereferens"] = "00000000-0000-4000-8000-000000000000"
         found = rules.check(data, CATALOG)
         self.assertEqual([(f.level, f.rule) for f in found], [(rules.VARNING, "OP-JSON-006")])
+
+    def test_energy_production_may_not_be_uploaded(self):
+        # OP-JSON-060 (Test 5)
+        data = collection()
+        props(data, "innehallOP")["innehallstyp"] = catalog_value("Mark- och vattenanvändning", "Energiproduktion")
+        self.assertEqual(rule_ids(data), ["OP-JSON-060"])
+        props(data, "innehallOP")["innehallstyp"] = catalog_value("Mark- och vattenanvändning",
+                                                                   "Teknisk infrastruktur")
+        self.assertEqual(rule_ids(data), [])
+
+    def test_infrastructure_and_transport_have_no_details(self):
+        # OP-JSON-061 (Test 5): de fem typerna får inte ha precisering eller kompletterande innehållstyp
+        for name in rules.WITHOUT_DETAILS:
+            with self.subTest(name):
+                data = collection()
+                content = props(data, "innehallOP")
+                content["innehallstyp"] = catalog_value("Mark- och vattenanvändning", name)
+                self.assertEqual(rule_ids(data), [])
+                content["precisering"] = "Ny väg"
+                self.assertEqual(rule_ids(data), ["OP-JSON-061"])
+        data = collection()
+        props(data, "innehallOP")["precisering"] = "Kvarter vid stationen"  # Bostadsbebyggelse får ha det
+        self.assertEqual(rule_ids(data), [])
+
+    def test_only_three_kinds_of_underlag_may_be_delivered(self):
+        # OP-JSON-062 (Test 5)
+        data = collection()
+        plan = props(data, "oversiktsplan")
+        plan["underlag"] = [{"underlagstyp": catalog_value("Underlag", name), "underlag": []}
+                            for name in rules.NGP_UNDERLAG]
+        self.assertEqual(rule_ids(data), [])
+        plan["underlag"].append({"underlagstyp": catalog_value("Underlag", "Planeringsunderlag"), "underlag": []})
+        self.assertEqual(rule_ids(data), ["OP-JSON-062"])
+
+    def test_the_new_rules_name_values_that_are_in_the_catalog(self):
+        for name in (*rules.REPLACED_TYPES, *rules.REPLACED_TYPES.values(), *rules.WITHOUT_DETAILS):
+            self.assertIsNotNone(CATALOG.find("Mark- och vattenanvändning", name), name)
+        for name in rules.NGP_UNDERLAG:
+            self.assertIsNotNone(CATALOG.find("Underlag", name), name)
 
     def test_digitised_plans_follow_their_own_rules(self):
         data = collection()

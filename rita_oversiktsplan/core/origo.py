@@ -22,7 +22,7 @@ from typing import Optional
 
 from qgis.core import QgsAggregateCalculator, QgsSldExportContext
 
-from . import kartval, model, sld, storage, webbkarta
+from . import kartval, model, sld, storage, styles, webbkarta
 from .project import layer_in_group, plan_storage
 
 ORIGO = webbkarta.VIEWER / "origo"
@@ -76,9 +76,18 @@ def plan_layers(plan: dict, postgis: bool = True) -> list[dict]:
         entry = found.setdefault(source, {
             "tabell": source, "lager": storage.db_name(source) if postgis else source, "grupp": group,
             "geometri": "polygon" if group in POLYGON_ONLY else GEOMETRY.get(geometry, geometry),
+            "teckengeometri": geometry,  # geometrin som i teckenförklaringen (yta, linje, punkt)
             "titel": props.get("gruppnamn") or group, "antal": 0})
         entry["antal"] += 1
     return sorted(found.values(), key=lambda e: (e["grupp"] == BOUNDARY, DRAWING_ORDER.get(e["geometri"], 0)))
+
+
+def layer_info(layers: list[dict], workspace: str) -> dict[str, dict]:
+    """Per lager i GeoServer: gruppen, geometrin och fältet som teckenförklaringens värden kommer ur. Med dem ber
+    sidan (``Textkarta.wmsParams``) GeoServer att inte rita det som läsaren släckt i teckenförklaringen
+    (``CQL_FILTER``). Kolumnerna heter som i planens tabeller, även i PostGIS."""
+    return {f"{workspace}:{layer['lager']}": {"grupp": layer["grupp"], "geometri": layer.get("teckengeometri", ""),
+                                              "falt": styles.field_for(layer["grupp"])} for layer in layers}
 
 
 def _boundary(layers: list[dict]) -> str:
@@ -126,13 +135,14 @@ def origo_config(plan: dict, layers: list[dict], wms: str, workspace: str,
 
 def themes(layers: list[dict], workspace: str, background: kartval.Background = kartval.Background(),
            check: Optional[dict] = None) -> dict:
-    """teman.json för origo.js: lagret i Origo, ritordningen, tema (gruppen i plan.json) -> lagernamn, bakgrunden
+    """teman.json för origo.js: lagret i Origo, ritordningen, tema (gruppen i plan.json) -> lagernamn, lagrens
+    grupp, geometri och fält (``layer_info``, för teckenförklaringens kryssrutor), bakgrunden
     och kontrollen av att planen inte ändrats efter exporten (``change_check``)."""
     result: dict[str, list[str]] = {}
     for layer in layers:
         result.setdefault(layer["grupp"], []).append(f"{workspace}:{layer['lager']}")
     setup = {"lager": f"{workspace}:{_boundary(layers)}", "ordning": [f"{workspace}:{l['lager']}" for l in layers],
-             "teman": result, "bakgrund": background.as_setup()}
+             "teman": result, "lagerinfo": layer_info(layers, workspace), "bakgrund": background.as_setup()}
     if check:
         setup["kontroll"] = check
     return setup

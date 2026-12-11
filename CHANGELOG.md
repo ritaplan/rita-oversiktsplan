@@ -2,6 +2,30 @@
 
 Formatet följer [Keep a Changelog](https://keepachangelog.com/sv/1.1.0/), versionsnumren [Semantic Versioning](https://semver.org/lang/sv/).
 
+## [0.1.35] – Lantmäteriets Test 5 och tänd och släck i teckenförklaringen
+
+- **Lantmäteriets Test 5.** Specifikationen för översiktsplan finns i en ny testversion (publicerad 17 november 2026).
+  Filformatet är detsamma, men tre nya regler stoppar en uppladdning, och exporten följer dem nu. Planen ändras inte;
+  bara filen anpassas, och exporten säger vad den har gjort:
+  - Underlag får bara vara av typen *Länsstyrelsens granskningsyttrande*, *Miljökonsekvensbeskrivning* eller
+    *Översiktsplan* (OP-JSON-062). Dokument av andra typer, till exempel *Planeringsunderlag*, finns kvar i planen
+    men följer inte med i filen. Minst ett underlag av de tre typerna krävs.
+  - *Energiproduktion* blir *Teknisk infrastruktur* i filen (OP-JSON-060).
+  - *Teknisk infrastruktur*, *Sjöfart*, *Vägtrafik*, *Järnväg* och *Luftfart* skickas utan precisering och
+    kompletterande innehållstyp (OP-JSON-061).
+- Ett nytt underlag under *Planens uppgifter* får typen *Översiktsplan* som förval i stället för
+  *Planeringsunderlag*, och fliken förklarar vilka typer Lantmäteriet tar emot.
+- Det nya frivilliga fältet *användningsstatus* finns inte i pluginet än. Jämförelsen mellan Test 4 och Test 5 finns i
+  [docs/test5-jamforelse.md](docs/test5-jamforelse.md).
+- **Tänd och släck i teckenförklaringen.** Varje rad i webbkartans teckenförklaring har en kryssruta som tänder och
+  släcker just det innehållet i kartan. Det släckta förblir släckt när temat byts. Gäller den fristående webbkartan,
+  Origo och Hajk. I Origo och Hajk ber sidan GeoServer att inte rita det släckta (`CQL_FILTER` per lager; ett helt
+  släckt lager hämtas inte alls); `teman.json` och `hajk.json` har fått `lagerinfo` (grupp, geometri och fältet med
+  värdet för varje lager). Inte provat mot en riktig GeoServer.
+- Fil för fil: `core/rules.py`, `core/export_lm.py`, `gui/plan_info_dialog.py`, `core/origo.py` (`layer_info`),
+  `core/hajk.py`, `webbkarta/textkarta.js` (`legendKey`, `wmsParams`), `webbkarta/textkarta.css`,
+  `webbkarta/origo/origo.js`, `webbkarta/hajk/hajk.js`.
+
 ## [0.1.34] – tangentbordet i Origo-kartan och minskad rörelse
 
 - **Tillgänglighet i webbkartan:** i Origo går kartan nu att nå med Tab och flytta och zooma med tangentbordet

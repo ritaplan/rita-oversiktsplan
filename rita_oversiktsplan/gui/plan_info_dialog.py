@@ -22,6 +22,8 @@ from ..core.utbyggnad import Stage
 
 NONE = "– ingen än –"
 NO_LIMIT = "Ingen vertikal avgränsning"
+# förvalet för ett nytt underlag: en typ som Lantmäteriet tar emot (OP-JSON-062)
+DEFAULT_UNDERLAG = "Översiktsplan"
 
 
 class OptionalDate(QWidget):
@@ -205,10 +207,12 @@ class PlanInfoDialog(QDialog):
         for button in (add, add_file, remove):
             buttons.addWidget(button)
         buttons.addStretch(1)
-        note = QLabel("Underlag är de dokument planen bygger på, till exempel planeringsunderlag och "
-                      "miljökonsekvensbeskrivning. Lantmäteriets format kräver minst ett. Dokument med samma "
-                      "underlagstyp samlas under samma underlag. En webbadress följer med i exporten; en sökväg på "
-                      "datorn gör det inte.")
+        note = QLabel("Underlag är de dokument planen bygger på, till exempel översiktsplanen själv, "
+                      "miljökonsekvensbeskrivningen och planeringsunderlag. Lantmäteriet tar bara emot typerna "
+                      "Länsstyrelsens granskningsyttrande, Miljökonsekvensbeskrivning och Översiktsplan, och kräver "
+                      "minst ett av dem. Övriga typer finns kvar i planen men följer inte med i exporten. Dokument "
+                      "med samma underlagstyp samlas under samma underlag. En webbadress följer med i exporten; en "
+                      "sökväg på datorn gör det inte.")
         note.setWordWrap(True)
         note.setEnabled(False)
         page = QWidget()
@@ -309,7 +313,7 @@ class PlanInfoDialog(QDialog):
         table.insertRow(row)
         typ = QComboBox()
         typ.addItems(self.underlagstyper)
-        wanted = item.typ if item else "Planeringsunderlag"
+        wanted = item.typ if item else DEFAULT_UNDERLAG
         typ.setCurrentIndex(max(typ.findText(wanted), 0))
         table.setCellWidget(row, 0, typ)
         table.setItem(row, 1, QTableWidgetItem(item.namn if item else ""))
@@ -329,7 +333,7 @@ class PlanInfoDialog(QDialog):
         row = self.add_underlag(Underlag(self.underlagstyper[0] if self.underlagstyper else "", Path(path).stem,
                                          path))
         typ = self.underlag_table.cellWidget(row, 0)
-        typ.setCurrentIndex(max(typ.findText("Planeringsunderlag"), 0))
+        typ.setCurrentIndex(max(typ.findText(DEFAULT_UNDERLAG), 0))
         return row
 
     def remove_underlag(self) -> None:

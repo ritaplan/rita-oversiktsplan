@@ -3,9 +3,8 @@
 // Ett vanligt skript efter textkarta.js (window.Textkarta), som textkartan.
 (() => {
 "use strict";
-const { start, reportFailure, checkChanged } = window.Textkarta;
+const { start, reportFailure, checkChanged, wmsParams } = window.Textkarta;
 
-const BOUNDARY = "plangeometri";
 const MAP_LABEL = "Karta över planen. Flytta med piltangenterna, zooma med plus och minus.";
 
 // Kartan går att flytta och zooma med tangentbordet (pilarna, + och −) när den har fokus, som webbkartans egen karta:
@@ -52,16 +51,13 @@ function origoMap() {
         // Origo tar bort arbetsytan ur lagrets namn (oversiktsplan:innehall_op_… blir innehall_op_…)
         const layer = viewer.getLayer(setup.lager) || viewer.getLayer(setup.lager.split(":").pop());
         if (!layer) throw new Error(`Origo saknar lagret ${setup.lager}`);
-        const all = Object.values(setup.teman).flat();
-        const onTheme = (theme) => {
-          const wanted = new Set(theme ? [...(setup.teman[theme] || []), ...(setup.teman[BOUNDARY] || [])] : all);
-          const names = setup.ordning.filter((name) => wanted.has(name));
-          // GeoServer ritar stilarna utan etiketter (stilarna i paketets mapp geoserver/: <lager>_utan_text); namnen ritar textkartan,
-          // annars blir de dubbla. Planens gräns har ingen text och behåller sin stil ("").
-          const boundary = new Set(setup.teman[BOUNDARY] || []);
-          const styles = names.map((name) => (boundary.has(name) ? "" : `${name}_utan_text`));
-          layer.getSource().updateParams({ LAYERS: names.join(","), STYLES: styles.join(",") });
-        };
+        // temat och det som är släckt i teckenförklaringen avgör vad GeoServer ritar (Textkarta.wmsParams)
+                let theme;
+        let hidden = [];
+        let legend = [];
+        const update = () => layer.getSource().updateParams(wmsParams(setup, theme, hidden, legend));
+        const onTheme = (chosen) => { theme = chosen; update(); };
+        const onHidden = (entries, rows) => { hidden = entries; legend = rows; update(); };
         // Texten med temat börjar till höger om Origos zoomknappar (överst i kartan, ovanför +)
         const heading = document.getElementById("kartrubrik");
         const placeHeading = () => {
@@ -81,7 +77,7 @@ function origoMap() {
         };
         placeHeading();
         new ResizeObserver(placeHeading).observe(document.getElementById("kartdel"));
-        resolve({ map: viewer.getMap(), onTheme, symbols: false, labels: true });
+        resolve({ map: viewer.getMap(), onTheme, onHidden, symbols: false, labels: true });
       } catch (error) {
         reject(error);
       }

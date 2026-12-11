@@ -18,7 +18,7 @@ under [Issues](https://github.com/ritaplan/rita-oversiktsplan/issues).
 - **Pilspetsarna i GeoServer är inte provade.** Stilfilerna från *Spara stilar för GeoServer (SLD)…* använder GeoServers funktioner `endPoint`/`endAngle`; vridningen är beräknad, inte provad. Etiketternas placering i GeoServer kan skilja sig från QGIS.
 - **Kartbilden är inte färdig.** Arbete pågår med hur planen visas i kartan: symbologin (färger, kantlinjer och punktsymboler per innehållstyp) och presentationen i övrigt kommer att ändras. Se [Symbologi](symbologi.md).
 - **Kontroll mot specifikationen.** Exporten kontrollerar Lantmäteriets regler (OP-JSON-… och ÖP-X…) så som pluginet
-  tolkar dem ur objekttypskatalogen och dataproduktspecifikationen (test 4). Den är inte provad mot Lantmäteriets
+  tolkar dem ur objekttypskatalogen och dataproduktspecifikationen (Test 5). Den är inte provad mot Lantmäteriets
   validering i NGP, och den validerar inte mot JSON-schemat (ÖP-X01).
 - **Ändring av översiktsplanen** är pluginets tolkning av hur en ändring ska se ut i Lantmäteriets format: ändringen
   är ett eget beslut som påverkar innehållet i ändringen, och innehållet har ändringens datum påbörjat och
@@ -90,9 +90,12 @@ under [Issues](https://github.com/ritaplan/rita-oversiktsplan/issues).
 
 ## Underlagen ändras fortfarande
 
-- **Lantmäteriets nationella specifikation för översiktsplan** har status *test* (test 4) under 2026 och är inte
-  fastställd. Boverket skriver att databasmodell 0.4 följer *test 5*, men Lantmäteriet har inte publicerat den (läst
-  2026-11-07). Exporten följer därför fortfarande test 4 (schemat `oversiktsplan-2.0`).
+- **Lantmäteriets nationella specifikation för översiktsplan** har status *test* (Test 5, publicerad 17 november
+  2026) och är inte fastställd. Exporten följer Test 5 (schemat `oversiktsplan-2.0`, oförändrat från test 4), utom
+  det nya frivilliga fältet *användningsstatus*, som pluginet inte har. För att klara Lantmäteriets uppladdning
+  anpassar exporten filen men inte planen: underlag av andra typer än granskningsyttrande, MKB och översiktsplan
+  lämnas utanför, *Energiproduktion* blir *Teknisk infrastruktur*, och infrastruktur och kommunikationer skickas utan
+  precisering och kompletterande innehållstyp. Se [jämförelsen med Test 5](test5-jamforelse.md).
 - **Boverkets GIS-databasmodell** (version 0.4, november 2026), som pluginets tabeller följer, uppdateras under teståret
   allteftersom specifikationen testas. Pluginet avviker medvetet från mallen på några punkter, se
   [Datamodell](datamodell.md).

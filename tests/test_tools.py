@@ -331,6 +331,26 @@ class ExportTests(ToolCase):
         self.assertTrue(own)
         self.assertEqual(own[0].fid, candidate.fid)
 
+    def test_the_file_follows_lantmateriets_upload_rules_but_the_plan_is_unchanged(self):
+        # OP-JSON-060 och 061 (Test 5): Energiproduktion blir Teknisk infrastruktur, utan precisering
+        candidate = self.assigned(values={"innehallstyp_varde": "Energiproduktion", "namn": "Vindkraft",
+                                          "precisering": "Vindkraftpark"})
+        self.assigned("MULTIPOLYGON(((500 500, 600 500, 600 600, 500 600, 500 500)))",
+                      values={"innehallstyp_varde": "Bostadsbebyggelse", "precisering": "Kvarter"})
+        collection, problems = export_lm.export(self.group)
+        items = {f["properties"]["namn"] if "namn" in f["properties"] else "bostad": f["properties"]
+                 for f in collection["features"] if f["properties"]["feature:typ"] == "innehallOP"}
+        self.assertEqual(items["Vindkraft"]["innehallstyp"]["varde"], "Teknisk infrastruktur")
+        self.assertNotIn("precisering", items["Vindkraft"])
+        self.assertEqual(items["bostad"]["precisering"], "Kvarter")  # andra typer får ha precisering
+        texts = [p.text for p in problems if p.level == export_lm.VARNING]
+        self.assertTrue(any(t.startswith("[OP-JSON-060]") for t in texts), texts)
+        self.assertTrue(any(t.startswith("[OP-JSON-061]") for t in texts), texts)
+        self.assertFalse(any(p.level == export_lm.FEL and ("OP-JSON-060" in p.text or "OP-JSON-061" in p.text)
+                             for p in problems))
+        row = next(candidate.layer.getFeatures())
+        self.assertEqual((row["innehallstyp_varde"], row["precisering"]), ("Energiproduktion", "Vindkraftpark"))
+
     def test_unassigned_objects_are_left_out_with_a_warning(self):
         self.draft()
         collection, problems = export_lm.export(self.group)

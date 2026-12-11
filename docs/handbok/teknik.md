@@ -33,7 +33,7 @@ Pluginet följer tre underlag:
 |---|---|---|
 | Boverkets **GIS-databasmodell** för ÖP-modellen | 0.4 | Tabellernas och kolumnernas namn. |
 | Boverkets **ÖP-katalog** | 2.3 | Värdena: innehållstyper, planhändelser, avsnittstyper med mera. |
-| Lantmäteriets **nationella specifikation** för översiktsplan | test 4 | Exportformatet och reglerna i kontrollen. |
+| Lantmäteriets **nationella specifikation** för översiktsplan | Test 5 | Exportformatet och reglerna i kontrollen. |
 
 En plan som pluginet skapar har alltså samma struktur som Boverkets mall, med några medvetna avvikelser som beskrivs i
 [Datamodell](../datamodell.md).
