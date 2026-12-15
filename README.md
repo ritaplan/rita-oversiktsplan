@@ -67,8 +67,8 @@ I en översiktsplan är texten det viktiga och kartan ett stöd. Webbkartan visa
 **karta bredvid som följer läsningen**: när du läser ett avsnitt visar kartan temat och markerar det som avsnittet
 handlar om. Kopplingen mellan text och karta är bokmärkena som du sätter med *Skapa bokmärken i planhandling*.
 
-**Prova testkartan:** <https://31.70.120.92/oversiktsplan/> – en påhittad översiktsplan för Exempelstads kommun,
-publicerad med Origo och GeoServer. Samma plan i Hajk: <https://31.70.120.92/hajk/oversiktsplan/>.
+**Prova testkartan:** <https://ritaplan.xyz/oversiktsplan/> – en påhittad översiktsplan för Exempelstads kommun,
+publicerad med Origo och GeoServer. Samma plan i Hajk: <https://ritaplan.xyz/hajk/oversiktsplan/>.
 
 <p align="center">
   <img src="docs/images/webbkarta-avsnitt.png" alt="Webbkartan: avsnittet om Norrby i texten, och kartan zoomad till utvecklingsområdet Norrby som är markerat" width="720">

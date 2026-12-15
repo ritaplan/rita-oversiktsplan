@@ -92,8 +92,8 @@ tagen direkt ur Word-dokumentet, och bredvid den en karta som följer med när m
 
 *Sökningen högst upp i innehållsförteckningen: först rubriker, sedan stycken i texten.*
 
-**Prova testkartan:** exempelplanen nedan är publicerad med [Origo](https://31.70.120.92/oversiktsplan/) och med
-[Hajk](https://31.70.120.92/hajk/oversiktsplan/), båda med GeoServer.
+**Prova testkartan:** exempelplanen nedan är publicerad med [Origo](https://ritaplan.xyz/oversiktsplan/) och med
+[Hajk](https://ritaplan.xyz/hajk/oversiktsplan/), båda med GeoServer.
 
 ## Så gör du
 
