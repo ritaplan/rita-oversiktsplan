@@ -22,7 +22,7 @@ from pathlib import Path
 
 from typing import Optional
 
-from . import kartval, storage, webbkarta
+from . import kartval, storage, utseende, webbkarta
 from .origo import (GEOSERVER_FOLDER, LAYER_LIST, ORIGO, README, SCRIPT, change_check, layer_info, map_notes,
                     plan_layers, style_notes, write_styles, _boundary)
 from .project import plan_storage
@@ -257,7 +257,8 @@ def _previous_map(layer_file: Path) -> Optional[str]:
 def export(group, document_path: str | Path, folder: str | Path, address: str = DEFAULT_ADDRESS,
            map_name: str = DEFAULT_MAP, workspace: str = DEFAULT_WORKSPACE,
            projection: str = PROJECTION, background: kartval.Background = kartval.Background(),
-           problems: Optional[list[str]] = None) -> Path:
+           problems: Optional[list[str]] = None,
+           appearance: Optional[utseende.Appearance] = None) -> Path:
     """Skriver Hajk-paketet i ``folder`` (``webb/``, ``hajk/`` och ``geoserver/``). Det QGIS hoppar över i stilarna
     läggs i ``problems`` (se ``origo.write_styles``) och i LASMIG.txt. Returnerar sidans ``index.html``."""
     check_map_name(map_name)
@@ -265,7 +266,7 @@ def export(group, document_path: str | Path, folder: str | Path, address: str = 
     problems = [] if problems is None else problems
     folder = Path(folder)
     web = folder / WEB_FOLDER
-    index = webbkarta.export(group, document_path, web)
+    index = webbkarta.export(group, document_path, web, appearance)
     plan = json.loads((web / webbkarta.DATA_NAME).read_text(encoding="utf-8"))
     plan_store = plan_storage(group)
     layers = plan_layers(plan, isinstance(plan_store, storage.PostgisStorage))

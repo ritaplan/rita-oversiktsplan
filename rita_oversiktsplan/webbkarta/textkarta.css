@@ -1,10 +1,15 @@
 /* Webbkarta där texten styr kartan – Rita Översiktsplan (prov). Färgerna är Rita-märkets. */
 :root {
   --tusch: #16181a;
-  --gummiband: #e2553a;
+  --gummiband: #e2553a; /* accentfärgen (Rita-märkets Gummiband om ingen egen är vald, se utseende i plan.json) */
+  --accent-ljus: #fbe9e5; /* bakgrund bakom det valda; textkarta.js räknar om de här tre ur en egen accentfärg */
+  --accent-mork: #a8341f; /* text i accentfärgen: minst 4,5:1 mot vitt och mot --accent-ljus */
   --ritpapper: #f5f5f2;
   --hjalplinje: #c9c9c2;
   --text: #1f2326;
+  --topp-bakgrund: var(--tusch); /* toppfältet */
+  --topp-text: #fff;
+  --topp-hojd: 2.4rem; /* toppfältets höjd (utseende i plan.json kan ändra den) */
   --fokus: #b5391f; /* fokusringen: minst 3:1 mot vitt och mot det grå */
   --karthojd: 35vh; /* kartans höjd på smal skärm (mobil); resten är text; listen emellan går att dra */
   --glapp: 1.1rem; /* listen mellan kartan och texten på smal skärm, stor nog för ett finger */
@@ -18,8 +23,14 @@ body { display: flex; flex-direction: column; }
 button { font: inherit; padding: .3rem .7rem; border: 1px solid var(--hjalplinje); background: #fff; border-radius: 3px; cursor: pointer; }
 
 /* toppfältet: lågt, så att texten och kartan får höjden */
-.topp { display: flex; align-items: center; gap: .8rem; padding: .3rem 1rem; background: var(--tusch); color: #fff; min-height: 2.4rem; }
-.topp h1 { font-size: 1rem; margin: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.topp { --h: var(--topp-hojd); display: flex; flex: none; align-items: center; gap: .8rem; padding: .3rem 1rem;
+  background: var(--topp-bakgrund); color: var(--topp-text); height: var(--h); min-height: 2.4rem; }
+/* kommunens logotyp: fältets höjd utom kanterna, aldrig så bred att rubriken försvinner */
+#logotyp { flex: none; display: block; height: min(var(--logostorlek, 100vh), calc(var(--h) - .6rem)); width: auto; max-width: calc(var(--h) * 4);
+  object-fit: contain; }
+#logotyp[hidden] { display: none; }
+/* rubriken växer lite med ett högre fält */
+.topp h1 { font-family: var(--topp-typsnitt, inherit); font-size: var(--topp-rubrikstorlek, clamp(1rem, calc(var(--h) * .36), 1.6rem)); margin: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .topp p { margin: 0; opacity: .7; font-size: .85rem; white-space: nowrap; }
 /* fliken Innehåll (bara på smal skärm): en flik med pil vid textens vänsterkant, som drar fram innehållsförteckningen */
 #visa-innehall {
@@ -68,7 +79,7 @@ button { font: inherit; padding: .3rem .7rem; border: 1px solid var(--hjalplinje
   url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237a7f84' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='M15.5 15.5 21 21'/%3E%3C/svg%3E");
 }
 #sokruta::placeholder { color: #6b7075; }
-#sokruta:focus { outline: none; border-color: var(--fokus); background-color: #fff; box-shadow: 0 0 0 3px rgba(226, 85, 58, .15); }
+#sokruta:focus { outline: none; border-color: var(--fokus); background-color: #fff; box-shadow: 0 0 0 3px color-mix(in srgb, var(--gummiband) 15%, transparent); }
 #sokresultat { font-size: .8rem; line-height: 1.3; }
 #sokresultat .forslagsgrupp {
   margin: .5rem .5rem .25rem; font-size: .66rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
@@ -76,10 +87,10 @@ button { font: inherit; padding: .3rem .7rem; border: 1px solid var(--hjalplinje
 }
 #sokresultat .forslagsgrupp:first-child { margin-top: .1rem; }
 #sokresultat .forslag { padding: .3rem .5rem; border-radius: 5px; cursor: pointer; color: #43484d; }
-#sokresultat .forslag:hover, #sokresultat .forslag[aria-selected="true"] { background: #fbe9e5; color: var(--tusch); }
+#sokresultat .forslag:hover, #sokresultat .forslag[aria-selected="true"] { background: var(--accent-ljus); color: var(--tusch); }
 #sokresultat .forslag[aria-selected="true"] { box-shadow: inset 3px 0 0 var(--gummiband); }
 #sokresultat .rubrik { font-weight: 600; color: var(--tusch); }
-#sokresultat .avsnitt { display: block; font-size: .7rem; font-weight: 600; color: #a8341f; margin-bottom: .1rem; }
+#sokresultat .avsnitt { display: block; font-size: .7rem; font-weight: 600; color: var(--accent-mork); margin-bottom: .1rem; }
 #sokresultat .utdrag { display: block; color: #4a4f54; }
 #sokresultat mark { background: #fde2a7; color: inherit; border-radius: 2px; padding: 0 .05em; }
 #sokresultat .fler { margin: .5rem; font-size: .74rem; color: #6b7075; }
@@ -94,7 +105,7 @@ button { font: inherit; padding: .3rem .7rem; border: 1px solid var(--hjalplinje
 #avsnittslista button:hover { background: #f1f1ee; color: var(--tusch); }
 #avsnittslista button:focus-visible { outline: 2px solid var(--fokus); outline-offset: -2px; }
 #avsnittslista button[aria-current="true"] {
-  background: #fbe9e5; color: #a8341f; font-weight: 600; box-shadow: inset 3px 0 0 var(--gummiband);
+  background: var(--accent-ljus); color: var(--accent-mork); font-weight: 600; box-shadow: inset 3px 0 0 var(--gummiband);
 }
 #avsnittslista .karttecken {
   flex: none; margin-left: auto; width: .4rem; height: .4rem; border-radius: 50%; background: var(--gummiband); opacity: .85;
@@ -113,7 +124,7 @@ button { font: inherit; padding: .3rem .7rem; border: 1px solid var(--hjalplinje
 }
 #avsnittslista li.oppen .fall::before { transform: rotate(45deg) translate(-1px, -1px); }
 #avsnittslista li.niva-1:not(.kapitel) { padding-left: 1.1rem; }
-#avsnittslista li.aktivt-kapitel > button:last-child { color: #a8341f; }
+#avsnittslista li.aktivt-kapitel > button:last-child { color: var(--accent-mork); }
 #avsnittslista li:not(.niva-1) { border-left: 1px solid #e3e3de; }
 #avsnittslista li:not(.niva-1).last { border-left-color: var(--gummiband); }
 #avsnittslista li.niva-2:not(.dold) + li.niva-1 { margin-top: .45rem; }
@@ -218,8 +229,8 @@ button { font: inherit; padding: .3rem .7rem; border: 1px solid var(--hjalplinje
 .namnlank {
   all: unset; cursor: pointer; border-bottom: 1px dotted rgba(22, 24, 26, .4);
 }
-.dokument section.last .namnlank { border-bottom-color: rgba(226, 85, 58, .7); }
-.namnlank:hover { border-bottom: 1px solid var(--gummiband); background: rgba(226, 85, 58, .1); }
+.dokument section.last .namnlank { border-bottom-color: color-mix(in srgb, var(--gummiband) 70%, transparent); }
+.namnlank:hover { border-bottom: 1px solid var(--gummiband); background: color-mix(in srgb, var(--gummiband) 10%, transparent); }
 .namnlank:focus-visible { outline: 2px solid var(--fokus); }
 .laddar { color: #43484d; }
 
@@ -270,30 +281,28 @@ body.drar #karta, body.drar #text { pointer-events: none; }
 #kartans-tema { margin: 0 .3rem; font-size: .82rem; font-weight: 600; color: var(--tusch); }
 #kartans-tema:empty { display: none; }
 #kartan-visar { margin: 0 .3rem; font-size: .76rem; color: #3d4247; flex: 1 1 12rem; }
-/* egen knapp i kartan, nere till höger, skild från rutan med temat */
-#hela-planen {
-  all: unset; box-sizing: border-box; position: absolute; right: .5rem; bottom: 1.8rem; display: flex; align-items: center;
-  gap: .4rem; height: var(--kartknapp); padding: 0 .75rem; /* samma höjd och linje som knappen Lager */ border-radius: 9px; cursor: pointer; font-size: .8rem; font-weight: 600;
-  color: var(--tusch); background: rgba(255, 255, 255, .96); box-shadow: var(--kort);
+/* Hela planen och Lager: små symbolknappar under zoomknapparna, som i Origo och Hajk (texten finns kvar för
+   skärmläsare). En sida med en annan karta anger läget med --hela-topp/--hela-vanster och --lager-topp. */
+#hela-planen, #lager-knapp {
+  all: unset; box-sizing: border-box; position: absolute; display: flex; align-items: center; justify-content: center;
+  width: var(--kartknapp); height: var(--kartknapp); padding: 0; font-size: 0; border-radius: 4px; cursor: pointer;
+  color: var(--tusch); background: #fff; box-shadow: var(--kartknapp-skugga);
 }
-#hela-planen::before { content: "⤢"; font-size: 1rem; line-height: 1; color: var(--gummiband); }
-#hela-planen:hover { background: #fff; text-decoration: underline; text-decoration-color: var(--gummiband); }
-#hela-planen:focus-visible { outline: 2px solid var(--fokus); }
-
-/* knappen Lager nere till vänster i kartan: fäller ut lagerpanelen */
+#hela-planen {
+  top: var(--hela-topp, calc(.5rem + 2 * var(--kartknapp) + .7rem)); left: var(--hela-vanster, .5rem);
+  --ikon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M15 3l2.3 2.3-2.89 2.87 1.42 1.42L18.7 6.7 21 9V3h-6zM3 9l2.3-2.3 2.87 2.89 1.42-1.42L6.7 5.3 9 3H3v6zm6 12l-2.3-2.3 2.89-2.87-1.42-1.42L5.3 17.3 3 15v6h6zm12-6l-2.3 2.3-2.87-2.89-1.42 1.42 2.89 2.87L15 21h6v-6z'/%3E%3C/svg%3E");
+}
 #lager-knapp {
-  all: unset; box-sizing: border-box; position: absolute; left: .5rem; bottom: var(--tecken-botten, 1.8rem);
-  display: flex; align-items: center; gap: .4rem; height: var(--kartknapp); padding: 0 .7rem; border-radius: 9px;
-  cursor: pointer; font-size: .68rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
-  color: var(--tusch); background: rgba(255, 255, 255, .96); box-shadow: var(--kort);
+  top: var(--lager-topp, calc(.5rem + 3 * var(--kartknapp) + 1.1rem)); left: var(--hela-vanster, .5rem);
   --ikon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2 1.5 7.5 12 13l10.5-5.5zM4.3 10.9 1.5 12.4 12 17.9l10.5-5.5-2.8-1.5L12 14.9zm0 4.9-2.8 1.5L12 22.8l10.5-5.5-2.8-1.5L12 19.8z'/%3E%3C/svg%3E");
 }
-#lager-knapp::before {
-  content: ""; width: .95rem; height: .95rem; background: var(--kartknapp-ikon);
+#hela-planen::before, #lager-knapp::before {
+  content: ""; width: 1.05rem; height: 1.05rem; background: var(--kartknapp-ikon);
   -webkit-mask: var(--ikon) center / contain no-repeat; mask: var(--ikon) center / contain no-repeat;
 }
-#lager-knapp:hover { background: #fff; }
-#lager-knapp[aria-expanded="true"] { background: var(--tusch); color: #fff; --kartknapp-ikon: #fff; }
+#hela-planen:hover, #lager-knapp:hover:not([aria-expanded="true"]) { background: #f1f1ee; }
+#hela-planen:focus-visible { outline: 2px solid var(--fokus); }
+#lager-knapp[aria-expanded="true"] { background: var(--tusch); --kartknapp-ikon: #fff; }
 #lager-knapp:focus-visible { outline: 2px solid var(--fokus); }
 /* kartan visar något annat än vyn: en liten prick i Gummiband */
 #lager-knapp.andrad::after {
@@ -323,9 +332,9 @@ body.drar #karta, body.drar #text { pointer-events: none; }
 #lager-vy { flex: none; margin: 0 1rem .45rem; font-size: .74rem; line-height: 1.3; color: #5d6267; }
 #aterstall-lager {
   flex: none; align-self: flex-start; margin: 0 1rem .6rem; padding: .22rem .6rem; border-radius: 5px; font-size: .74rem;
-  color: #a8341f; border-color: #e7b9ae; background: #fff;
+  color: var(--accent-mork); border-color: color-mix(in srgb, var(--gummiband) 40%, #fff); background: #fff;
 }
-#aterstall-lager:hover:not(:disabled) { background: #fbe9e5; }
+#aterstall-lager:hover:not(:disabled) { background: var(--accent-ljus); }
 #aterstall-lager:disabled { color: #9a9a95; border-color: #e3e3de; cursor: default; }
 #aterstall-lager:focus-visible { outline: 2px solid var(--fokus); }
 /* bara listan rullar: vyn och Återställ står kvar överst */
@@ -344,9 +353,9 @@ body.drar #karta, body.drar #text { pointer-events: none; }
 #lagerlista label:hover { background: #f1f1ee; color: var(--tusch); }
 .lagerrubrik label { font-weight: 600; color: var(--tusch); }
 .lagerrubrik .namn { flex: 1; min-width: 0; }
-.lagergrupp.i-vyn > .lagerrubrik label { box-shadow: inset 3px 0 0 var(--gummiband); background: #fbe9e5; }
+.lagergrupp.i-vyn > .lagerrubrik label { box-shadow: inset 3px 0 0 var(--gummiband); background: var(--accent-ljus); }
 .vy-tecken {
-  flex: none; font-size: .62rem; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: #a8341f;
+  flex: none; font-size: .62rem; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--accent-mork);
 }
 #lagerlista input[type="checkbox"] { flex: none; margin: 0; accent-color: var(--tusch); cursor: pointer; }
 #lagerlista input[type="checkbox"]:focus-visible { outline: 2px solid var(--fokus); outline-offset: 1px; }
@@ -403,23 +412,6 @@ body.drar #karta, body.drar #text { pointer-events: none; }
     position: absolute; z-index: 6; top: 0; right: var(--lager-hoger, 0); left: var(--lager-vanster, auto);
     height: var(--karthojd); width: min(18rem, 85vw); border-right: 0; box-shadow: 0 0 18px rgba(0, 0, 0, .28);
   }
-  /* knapparna i kartan blir runda symboler, som zoomknapparna, så att de tar mindre plats (texten finns kvar för
-     skärmläsare) */
-  #hela-planen, #lager-knapp {
-    width: var(--kartknapp); height: var(--kartknapp); padding: 0; gap: 0; justify-content: center; font-size: 0;
-    border-radius: 50%;
-  }
-  /* Hela planen står under zoomknapparna (en sida med en annan karta anger var med --hela-topp/--hela-vanster) */
-  #hela-planen {
-    background: #fff; box-shadow: var(--kartknapp-skugga); bottom: auto; right: auto;
-    top: var(--hela-topp, calc(.5rem + 2 * var(--kartknapp) + .5rem)); left: var(--hela-vanster, .5rem);
-  }
-  #hela-planen::before, #lager-knapp::before {
-    content: ""; width: 1.1rem; height: 1.1rem; background: var(--kartknapp-ikon);
-    -webkit-mask: var(--ikon) center / contain no-repeat; mask: var(--ikon) center / contain no-repeat;
-  }
-  #lager-knapp { background: #fff; box-shadow: var(--kartknapp-skugga); }
-  #hela-planen { --ikon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M15 3l2.3 2.3-2.89 2.87 1.42 1.42L18.7 6.7 21 9V3h-6zM3 9l2.3-2.3 2.87 2.89 1.42-1.42L6.7 5.3 9 3H3v6zm6 12l-2.3-2.3 2.89-2.87-1.42-1.42L5.3 17.3 3 15v6h6zm12-6l-2.3 2.3-2.87-2.89-1.42 1.42 2.89 2.87L15 21h6v-6z'/%3E%3C/svg%3E"); }
   /* texten med temat: en rad, kortas av */
   #kartrubrik { flex-wrap: nowrap; gap: .4rem; padding: .15rem .35rem; }
   #kartans-tema { margin: 0; font-size: .74rem; white-space: nowrap; }
@@ -428,6 +420,8 @@ body.drar #karta, body.drar #text { pointer-events: none; }
   #text { --arkmarginal: 1.3em; --sidhuvud: 2.6em; --sidfot: 3.4em; }
   #sidor { padding-left: .4rem; padding-right: .4rem; }
   .topp p { display: none; }
+  .topp { --h: min(var(--topp-hojd), 3.2rem); } /* i mobilen behöver texten och kartan höjden */
+  .topp h1 { font-size: min(var(--topp-rubrikstorlek, 1.6rem), 1.6rem); }
 }
 
 /* Upplysningen om att planen ändrats efter exporten (Origo och Hajk, se checkChanged i textkarta.js) */

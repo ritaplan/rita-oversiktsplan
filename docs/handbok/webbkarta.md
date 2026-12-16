@@ -68,8 +68,8 @@ tagen direkt ur Word-dokumentet, och bredvid den en karta som följer med när m
   avsnittet du valt under tiden. Webbläsaren minns valet. Gäller den fristående webbkartan, Origo och Hajk, i ett
   fönster bredare än 900 punkter (i mobilen dras listen mellan kartan och texten som förut).
 - **Lagerpanelen** fälls ut med knappen **Lager** i kartan och står då mellan texten och kartan (i ett fönster som
-  inte är så brett ligger den över kartans kant). Knappen står nere till vänster i den fristående webbkartan, under
-  *Hela planen* uppe till vänster i Origo (rund) och uppe till höger i Hajk (fyrkantig). Den är också kartans teckenförklaring:
+  inte är så brett ligger den över kartans kant). Knappen står under
+  *Hela planen*, uppe till vänster under zoomknapparna i den fristående webbkartan och i Origo (rund) och uppe till höger i Hajk (fyrkantig). Den är också kartans teckenförklaring:
   alla planens lager, i grupper per tema, med sina symboler. Det som avsnittet du läser visar kallas **vyn**: temat i
   vyn är markerat (*i vyn*) och utfällt. Kryssrutorna **tänder och släcker** vad som helst, ett lager i taget
   (till exempel *Jordbruk*) eller ett helt tema (rutan vid temats namn), också lager i andra teman än vyns. Det släckta
@@ -77,7 +77,7 @@ tagen direkt ur Word-dokumentet, och bredvid den en karta som följer med när m
   tills du trycker på **Återställ till vyn**; då visar kartan igen bara det som avsnittet visar. Så länge kartan
   visar något annat än vyn har knappen Lager en liten röd prick. I Origo och Hajk ber sidan GeoServer att rita
   just de lager som är tända (`LAYERS`, och filtret `CQL_FILTER` per lager för det som är släckt). Knappen
-  **Hela planen** nere till höger i kartan zoomar ut till hela planområdet.
+  **Hela planen** (symbolen med fyra pilar under zoomknapparna) zoomar ut till hela planområdet.
 - Symbolerna är planens egna, desamma som i QGIS (även de du ändrat i Symbolhanteraren).
 - På en smal skärm (mobil) ligger kartan överst och texten under, innehållsförteckningen bakom fliken *Innehåll* vid textens
   vänsterkant; ett tryck på pilen drar fram den över texten. *Lager* och *Hela planen* är runda symbolknappar
@@ -109,11 +109,43 @@ tagen direkt ur Word-dokumentet, och bredvid den en karta som följer med när m
    Välj planhandlingen (kopian med bokmärken). Dialogen kontrollerar att dokumentet har bokmärkena och att de stämmer
    med planens kopplingar. Har du inte kopplat planhandlingen än öppnar länken i den blå rutan *Skapa bokmärken i
    planhandling*.
-3. Klicka **Förhandsvisa i webbläsaren**. Webbkartan öppnas i din webbläsare, och dialogen är kvar: ändra i planen
+3. Vill du ha kommunens utseende: fäll ut **Utseende** och välj rubrik, logotyp och färger, se
+   [Utseende](#utseende).
+4. Klicka **Förhandsvisa i webbläsaren**. Webbkartan öppnas i din webbläsare, och dialogen är kvar: ändra i planen
    eller dokumentet och klicka igen för att se ändringen. Förhandsvisningen fungerar bara på din dator, så länge QGIS
    är öppet, och sparar inget i mappen du väljer.
-4. När den ser ut som du vill: välj ett paket under **Exportera för webbservern**, välj mapp och klicka
+5. När den ser ut som du vill: välj ett paket under **Exportera för webbservern**, välj mapp och klicka
    **Exportera**. Se [Exportera för webbservern](#exportera-för-webbservern).
+
+### Utseende
+
+Rutan **Utseende** i dialogen gäller förhandsvisningen och alla tre paketen. Utan val har webbkartan Rita-märkets
+färger (mörkt toppfält, röd accent) och planens titel.
+
+- **Rubrik**: texten i toppfältet och i webbläsarens flik. Tom = planens titel (*Planens uppgifter*).
+- **Logotyp**: kommunens logotyp till vänster om rubriken, som PNG, JPEG, SVG, WebP eller GIF (högst 2 MB). Den
+  kopieras till webbkartans mapp som `logotyp.png` (eller `.svg` …) och visas lika hög som en textrad. Välj en
+  version som syns mot toppfältets färg, till exempel en vit logotyp på ett mörkt fält.
+- **Toppfältets färg**: fältet högst upp.
+- **Rubrikens färg**: *Automatisk* (förvalet) gör texten vit eller svart, det som syns bäst mot fältet. Väljer du en
+  egen färg som är svår att läsa mot fältet (kontrast under 4,5:1) varnar dialogen, men exporten går ändå.
+- **Rubrikens typsnitt**: förvalet är samma som resten av sidan. Listan har typsnitt som de flesta datorer har
+  (Arial, Calibri, Georgia …). Skriver du ett annat namn syns det bara hos den som har typsnittet. Vill du att rubriken
+  ser likadan ut hos alla: välj en **typsnittsfil** (WOFF2, WOFF, TTF eller OTF, högst 2 MB), till exempel kommunens
+  profiltypsnitt. Den följer med webbkartan som `rubriktypsnitt.woff2` (eller `.ttf` …). Kontrollera att licensen
+  tillåter att typsnittet används på webben.
+- **Logotypens storlek**: höjden i punkter, 16–150. *Automatisk* (förvalet) gör den lika hög som fältet. Den blir
+  aldrig högre än fältet: gör fältet högre om logotypen ska bli större.
+- **Rubrikens storlek** i punkter, 12–48. *Automatisk* (förvalet) gör rubriken större ju högre fältet är (16–26
+  punkter). I mobilen blir rubriken högst 26 punkter.
+- **Toppfältets höjd** i punkter, 32–160 (förvalet 38). Logotypen blir lika hög som fältet och rubriken lite större i
+  ett högt fält. I mobilen blir fältet högst 51 punkter, så att texten och kartan får plats.
+- **Accentfärg**: i stället för Rita-märkets röda. Den används för markeringen i kartan och i texten, strecket mellan
+  texten och kartan, läsmarkören, sökträffar och det valda i listorna. Ljusare och mörkare toner räknas fram ur den,
+  så att text i accentfärgen går att läsa (minst 4,5:1 mot bakgrunden).
+
+Pluginet minns logotypen, färgerna, typsnittet, storlekarna och höjden till nästa gång, för alla planer, och rubriken för varje plan. Knappen
+**Återställ standard** gör allt i rutan som förvalet igen.
 
 **Sidindelningen.** Word sparar i dokumentet var sidorna bröts när det senast sparades i Word, och webbkartan bryter
 sidorna på samma ställen. Öppna och spara därför kopian med bokmärken i Word innan du gör webbkartan, om du har

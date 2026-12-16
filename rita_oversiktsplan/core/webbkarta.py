@@ -32,7 +32,7 @@ from typing import Optional
 from qgis.core import (QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsExpressionContext,
                        QgsExpressionContextUtils, QgsFeatureRequest, QgsGeometry, QgsProject, QgsRenderContext)
 
-from . import documents, model, planhandling, planhandling_html, styles, symbol_settings
+from . import documents, model, planhandling, planhandling_html, styles, symbol_settings, utseende
 from .content import plain
 from .project import layer_in_group
 
@@ -299,8 +299,21 @@ def _sections(group, document_path, toc: Optional[list[tuple[Optional[str], str,
     return sections
 
 
-def export(group, document_path: str | Path, folder: str | Path) -> Path:
-    """Skriver webbkartan i ``folder`` (skapas vid behov; visarens filer skrivs över). Returnerar ``index.html``."""
+def plan_title(group) -> str:
+    """Planens titel, som webbkartan visar i toppfältet om ingen egen rubrik är vald."""
+    layer = layer_in_group(group, model.OVERSIKTSPLAN.name)
+    plan = next(layer.getFeatures(), None) if layer is not None else None
+    return (plain(plan["planens_titel"]) if plan is not None else None) or "Översiktsplan"
+
+
+def export(group, document_path: str | Path, folder: str | Path,
+           appearance: Optional[utseende.Appearance] = None) -> Path:
+    """Skriver webbkartan i ``folder`` (skapas vid behov; visarens filer skrivs över). ``appearance`` är en egen
+    rubrik, logotyp och egna färger (se :mod:`utseende`). Returnerar ``index.html``."""
+    if appearance is not None:  # innan något skrivs
+        problem = utseende.logo_problem(appearance.logo) or utseende.font_problem(appearance.font, appearance.font_file)
+        if problem:
+            raise ValueError(problem)
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     for name in VIEWER_FILES:
@@ -329,6 +342,9 @@ def export(group, document_path: str | Path, folder: str | Path) -> Path:
     data["typsnitt"] = planhandling_html.fonts(document_path)  # som i Word, om typsnitten finns hos läsaren
     data["formatering"] = planhandling_html.formatting(document_path)  # storlekar och avstånd som förhållanden
     data["exporterad"] = datetime.now().replace(microsecond=0).isoformat()  # när webbkartan gjordes
+    look = utseende.write(appearance, folder)
+    if look:
+        data["utseende"] = look
     (folder / DATA_NAME).write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     (folder / SCRIPT_NAME).write_text(data_script(data, text), encoding="utf-8")
     return folder / "index.html"

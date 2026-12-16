@@ -22,7 +22,7 @@ from typing import Optional
 
 from qgis.core import QgsAggregateCalculator, QgsSldExportContext
 
-from . import kartval, model, sld, storage, styles, webbkarta
+from . import kartval, model, sld, storage, styles, utseende, webbkarta
 from .project import layer_in_group, plan_storage
 
 ORIGO = webbkarta.VIEWER / "origo"
@@ -298,14 +298,15 @@ Mappen geoserver/ ska inte läggas på webbservern.
 
 def export(group, document_path: str | Path, folder: str | Path, wms: str,
            workspace: str = DEFAULT_WORKSPACE, projection: str = kartval.DEFAULT_PROJECTION,
-           background: kartval.Background = kartval.Background(), problems: Optional[list[str]] = None) -> Path:
+           background: kartval.Background = kartval.Background(), problems: Optional[list[str]] = None,
+           appearance: Optional[utseende.Appearance] = None) -> Path:
     """Skriver Origo-paketet i ``folder`` (``webb/`` och ``geoserver/``). Det QGIS hoppar över i stilarna läggs i
     ``problems`` (se ``write_styles``) och i LASMIG.txt. Returnerar sidans ``index.html``."""
     kartval.projection(projection)  # ett okänt koordinatsystem stoppar exporten innan något skrivs
     problems = [] if problems is None else problems
     folder = Path(folder)
     web = folder / WEB_FOLDER
-    index = webbkarta.export(group, document_path, web)
+    index = webbkarta.export(group, document_path, web, appearance)
     plan = json.loads((web / webbkarta.DATA_NAME).read_text(encoding="utf-8"))
     plan_store = plan_storage(group)
     layers = plan_layers(plan, isinstance(plan_store, storage.PostgisStorage))

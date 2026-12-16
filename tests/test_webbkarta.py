@@ -24,9 +24,11 @@ get_app()
 
 from qgis.core import QgsFeature, QgsGeometry  # noqa: E402
 from qgis.PyQt.QtCore import QDateTime, Qt  # noqa: E402
+from qgis.PyQt.QtGui import QColor  # noqa: E402
 from qgis.PyQt.QtWidgets import QDialog  # noqa: E402
 
-from rita_oversiktsplan.core import documents, planhandling, styles, svg_symbols, symbol_settings, webbkarta  # noqa: E402
+from rita_oversiktsplan.core import (documents, planhandling, styles, svg_symbols, symbol_settings,  # noqa: E402
+                                     utseende, webbkarta)
 from rita_oversiktsplan.core.preview_server import PreviewServer  # noqa: E402
 from rita_oversiktsplan.core.project import layer_in_group  # noqa: E402
 from rita_oversiktsplan.gui import webbkarta_dialog  # noqa: E402
@@ -214,6 +216,21 @@ class PageTests(unittest.TestCase):
         self.assertLess(page.index('id="delare"'), page.index('id="lagerpanel"'))
         self.assertLess(page.index('id="lagerpanel"'), page.index('id="kartdel"'))
 
+    def test_the_logo_and_colours_are_variables_the_script_can_change(self):
+        page = (self.WEB / "index.html").read_text(encoding="utf-8")
+        script = (self.WEB / "textkarta.js").read_text(encoding="utf-8")
+        style = (self.WEB / "textkarta.css").read_text(encoding="utf-8")
+        self.assertLess(page.index('id="logotyp"'), page.index('id="titel"'))  # logotypen till vänster om rubriken
+        self.assertIn("applyAppearance(data.utseende)", script)
+        for name in ("--gummiband", "--accent-ljus", "--accent-mork", "--fokus", "--topp-bakgrund", "--topp-text",
+                     "--topp-hojd", "--topp-typsnitt", "--topp-rubrikstorlek",
+                     "--logostorlek"):
+            self.assertIn(f'setProperty("{name}"', script)
+        # inga fasta toner av Gummiband utanför variablerna överst
+        rules = style.split("}", 1)[1]
+        for fixed in ("#e2553a", "#fbe9e5", "#a8341f", "226, 85, 58"):
+            self.assertNotIn(fixed, rules.lower(), fixed)
+
     def test_the_divider_itself_folds_away_the_text_or_the_map(self):
         page = (self.WEB / "index.html").read_text(encoding="utf-8")
         script = (self.WEB / "textkarta.js").read_text(encoding="utf-8")
@@ -249,6 +266,76 @@ class PreviewTests(unittest.TestCase):
                 server.stop()
             self.assertFalse(server.running)
 
+
+
+class AppearanceExportTests(unittest.TestCase):
+    """utseende.write: logotypen kopieras, en gammal tas bort, och bara det som skiljer sig från förvalet följer med."""
+
+    def test_only_what_differs_from_the_default_is_written(self):
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)
+            logo = folder / "Vapen.JPEG"
+            logo.write_bytes(b"\xff\xd8bild")
+            web = folder / "webb"
+            web.mkdir()
+            (web / "logotyp.png").write_bytes(b"gammal")
+            (web / "logotyp.txt").write_bytes(b"inte en bild: rors inte")
+            look = utseende.write(utseende.Appearance("  Min   plan ", str(logo), utseende.BAR, "#1A7F5A"), web)
+            self.assertEqual(look, {"rubrik": "Min plan", "logotyp": "logotyp.jpg", "accent": "#1a7f5a"})
+            self.assertFalse((web / "logotyp.png").exists())
+            self.assertTrue((web / "logotyp.txt").exists())
+            self.assertEqual((web / "logotyp.jpg").read_bytes(), b"\xff\xd8bild")
+            self.assertEqual(utseende.write(utseende.Appearance(), web), {})  # utan logotyp tas den gamla bort
+            self.assertFalse((web / "logotyp.jpg").exists())
+            self.assertEqual(utseende.write(None, web), {})
+
+    def test_a_bad_logo_or_colour_is_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)
+            self.assertIn("finns inte", utseende.logo_problem(str(folder / "borta.png")))
+            (folder / "vapen.bmp").write_bytes(b"BM")
+            self.assertIn("PNG, JPEG, SVG", utseende.logo_problem(str(folder / "vapen.bmp")))
+            big = folder / "stor.png"
+            big.write_bytes(b"0" * (utseende.LOGO_MAX_BYTES + 1))
+            self.assertIn("2 MB", utseende.logo_problem(str(big)))
+            self.assertIsNone(utseende.logo_problem(""))
+            with self.assertRaises(ValueError):
+                utseende.write(utseende.Appearance(logo=str(big)), folder)
+            with self.assertRaises(ValueError):
+                utseende.color("röd", utseende.ACCENT)
+            self.assertEqual(utseende.color("#E2553A", utseende.ACCENT), "")  # förvalet = inget val
+            with self.assertRaises(ValueError):
+                utseende.write(utseende.Appearance(height=500), folder)
+            with self.assertRaises(ValueError):
+                utseende.write(utseende.Appearance(title_size=200), folder)
+            with self.assertRaises(ValueError):
+                utseende.write(utseende.Appearance(logo_size=5), folder)
+            self.assertEqual(utseende.write(utseende.Appearance(height=utseende.HEIGHT), folder), {})
+
+    def test_the_title_font_is_a_name_or_a_file_that_follows_the_map(self):
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)
+            web = folder / "webb"
+            web.mkdir()
+            font = folder / "Kommunsans-Bold.WOFF2"
+            font.write_bytes(b"wOF2")
+            look = utseende.write(utseende.Appearance(font="Kommun Sans", font_file=str(font)), web)
+            self.assertEqual(look, {"typsnitt": {"namn": "Kommun Sans", "fil": "rubriktypsnitt.woff2"}})
+            self.assertEqual((web / "rubriktypsnitt.woff2").read_bytes(), b"wOF2")
+            look = utseende.write(utseende.Appearance(font="Georgia"), web)  # bara ett namn: filen tas bort
+            self.assertEqual(look, {"typsnitt": {"namn": "Georgia"}})
+            self.assertFalse((web / "rubriktypsnitt.woff2").exists())
+            self.assertIsNone(utseende.font_problem("Åbo Sans 2", ""))
+            self.assertIn("bara ha bokstäver", utseende.font_problem('Arial"; } body { x', ""))
+            self.assertIn("WOFF2", utseende.font_problem("", str(folder / "typsnitt.zip")))
+            with self.assertRaises(ValueError):
+                utseende.write(utseende.Appearance(font_file=str(folder / "borta.ttf")), web)
+
+    def test_a_title_colour_that_is_hard_to_read_gets_a_warning(self):
+        self.assertIsNone(utseende.text_problem("", "#f6d55c"))  # automatisk
+        self.assertIsNone(utseende.text_problem("#ffffff", ""))  # vitt på Tusch
+        self.assertIn("4,5:1", utseende.text_problem("#ffffff", "#f6d55c"))
+        self.assertAlmostEqual(utseende.contrast("#ffffff", "#000000"), 21.0)
 
 
 class ExportTests(ToolCase):
@@ -386,6 +473,7 @@ class ExportTests(ToolCase):
             return QDialog.DialogCode.Rejected
         with mock.patch.object(WebbkartaDialog, "exec", new=preview), \
                 mock.patch("rita_oversiktsplan.plugin.QDesktopServices.openUrl") as opened, \
+                mock.patch("rita_oversiktsplan.plugin.QgsSettings", FakeSettings), \
                 mock.patch.object(type(self.plugin), "_warn") as warned:
             self.assertIsNone(self.plugin.open_webbkarta())
         self.addCleanup(self.plugin.preview.stop)
@@ -396,8 +484,10 @@ class ExportTests(ToolCase):
         with urllib.request.urlopen(url.replace("index.html", "planhandling.html")) as answer:
             self.assertIn(NORRBY, answer.read().decode("utf-8"))
 
-    def _export(self, package, folder):
+    def _export(self, package, folder, choose=None):
         def accept(dialog):
+            if choose is not None:
+                choose(dialog)
             dialog.radios[package].setChecked(True)
             dialog.folder.setText(str(folder))
             if package == webbkarta_dialog.ORIGO:
@@ -433,6 +523,44 @@ class ExportTests(ToolCase):
         self.assertLess(page.index('id="sokruta"'), page.index('id="avsnittslista"'))
         self.assertIn('id="sokresultat"', page)
         self.assertIn("function setUpSearch", (folder / "textkarta.js").read_text(encoding="utf-8"))
+
+    def test_the_appearance_follows_the_export_and_is_remembered(self):
+        logo = Path(self.tmp.name) / "kommunvapen.svg"
+        logo.write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/>'
+                        '</svg>', encoding="utf-8")
+        seen = []
+
+        def choose(dialog):
+            seen.append(dialog.appearance())
+            self.assertEqual(dialog.title.placeholderText(), "ÖP 2040")  # planens titel om ingen egen rubrik
+            dialog.title.setText("Översiktsplan för Exempelstad")
+            dialog.logo.setText(str(logo))
+            dialog.bar_color.setColor(QColor("#003366"))
+            dialog.accent_color.setColor(QColor("#1a7f5a"))
+            dialog.text_color.setColor(QColor("#f6d55c"))
+            dialog.bar_height.setValue(64)
+            dialog.font_name.setCurrentText("Georgia")
+            dialog.title_size.setValue(30)
+            dialog.logo_size.setValue(40)
+        FakeSettings.values = {}
+        self.addCleanup(setattr, FakeSettings, "values", {})  # logotypen ligger i en mapp som tas bort efteråt
+        folder = Path(self.tmp.name) / "utseende"
+        self._export(webbkarta_dialog.HAJK, folder, choose)
+        self.assertEqual(seen, [utseende.Appearance()])  # första gången: inga val
+        web = folder / "webb"
+        look = json.loads((web / "plan.json").read_text(encoding="utf-8"))["utseende"]
+        self.assertEqual(look, {"rubrik": "Översiktsplan för Exempelstad", "logotyp": "logotyp.svg",
+                                "topp": "#003366", "accent": "#1a7f5a", "text": "#f6d55c", "hojd": 64,
+                                "typsnitt": {"namn": "Georgia"}, "rubrikstorlek": 30, "logostorlek": 40})
+        self.assertEqual((web / "logotyp.svg").read_bytes(), logo.read_bytes())
+        self.assertIn('id="logotyp"', (web / "index.html").read_text(encoding="utf-8"))  # också i Hajk-sidan
+        # nästa gång står valen kvar, och rubriken hör till planen
+        self._export(webbkarta_dialog.STANDALONE, Path(self.tmp.name) / "igen", lambda d: seen.append(d.appearance()))
+        self.assertEqual(seen[-1], utseende.Appearance("Översiktsplan för Exempelstad", str(logo), "#003366",
+                                                       "#1a7f5a", 64, "#f6d55c", "Georgia", "", 30, 40))
+        identity = documents.plan_identity(self.group)
+        self.assertEqual(FakeSettings.values[f"rita_oversiktsplan/webbkarta_rubrik/{identity}"],
+                         "Översiktsplan för Exempelstad")
 
     def assert_layer_info(self, setup, web):
         """Per lager: gruppen, geometrin och fältet, så att sidan kan släcka värden ur teckenförklaringen."""
@@ -768,7 +896,7 @@ class DialogTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             docx = Path(folder) / "plan_bokmarken.docx"
             docx.write_bytes(b"")
-            dialog = WebbkartaDialog([docx], lambda d: "", preview=lambda d: "Kunde inte göra webbkartan: fel")
+            dialog = WebbkartaDialog([docx], lambda d: "", preview=lambda d, a: "Kunde inte göra webbkartan: fel")
             self.addCleanup(dialog.deleteLater)
             self.assertTrue(dialog.preview_button.isEnabled())
             dialog.preview_button.click()
@@ -776,6 +904,54 @@ class DialogTests(unittest.TestCase):
             without = WebbkartaDialog([docx], lambda d: "")
             self.addCleanup(without.deleteLater)
             self.assertFalse(without.preview_button.isEnabled())  # utan förhandsvisning
+
+    def test_the_appearance_box_is_folded_until_something_is_chosen(self):
+        with tempfile.TemporaryDirectory() as folder:
+            docx = Path(folder) / "plan_bokmarken.docx"
+            docx.write_bytes(b"")
+            dialog = WebbkartaDialog([docx], lambda d: "", plan_title="ÖP 2040")
+            self.addCleanup(dialog.deleteLater)
+            self.assertTrue(dialog.appearance_box.isCollapsed())
+            self.assertEqual(dialog.appearance(), utseende.Appearance())
+            self.assertEqual(dialog.title.placeholderText(), "ÖP 2040")
+            ok = dialog.buttons.button(dialog.buttons.StandardButton.Ok)
+            self.assertTrue(ok.isEnabled())
+            dialog.logo.setText(str(Path(folder) / "borta.png"))  # en logotyp som inte finns stoppar exporten
+            self.assertFalse(ok.isEnabled())
+            self.assertFalse(dialog.preview_button.isEnabled())
+            self.assertIn("finns inte", dialog.logo_status.text())
+            dialog.logo.clear()
+            self.assertTrue(ok.isEnabled())
+            dialog.accent_color.setColor(QColor("#1A7F5A"))
+            self.assertEqual(dialog.appearance().accent, "#1a7f5a")
+            self.assertEqual((dialog.appearance().text, dialog.appearance().height), ("", 0))  # automatisk, förval
+            self.assertEqual((dialog.appearance().font, dialog.appearance().font_file), ("", ""))  # sidans typsnitt
+            dialog.font_name.setCurrentText("Georgia")
+            self.assertEqual(dialog.appearance().font, "Georgia")
+            dialog.font_file.setText(str(Path(folder) / "borta.woff2"))  # en fil som inte finns stoppar exporten
+            self.assertFalse(ok.isEnabled())
+            self.assertIn("finns inte", dialog.font_status.text())
+            dialog.font_file.clear()
+            self.assertTrue(ok.isEnabled())
+            self.assertTrue(dialog.text_status.isHidden())
+            dialog.bar_color.setColor(QColor("#f6d55c"))
+            dialog.text_color.setColor(QColor("#ffffff"))  # vitt på gult: varnar, men stoppar inte
+            self.assertIn("svår att läsa", dialog.text_status.text())
+            self.assertFalse(dialog.text_status.isHidden())
+            self.assertTrue(ok.isEnabled())
+            chosen = WebbkartaDialog([docx], lambda d: "", appearance=utseende.Appearance(bar="#003366"))
+            self.addCleanup(chosen.deleteLater)
+            self.assertFalse(chosen.appearance_box.isCollapsed())
+            self.assertEqual(chosen.appearance().bar, "#003366")
+            dialog.title.setText("Egen")
+            dialog.text_color.setColor(QColor("#ffffff"))
+            dialog.bar_height.setValue(80)
+            dialog.title_size.setValue(20)
+            dialog.logo_size.setValue(30)
+            self.assertEqual((dialog.appearance().title_size, dialog.appearance().logo_size), (20, 30))
+            dialog.reset_appearance()  # knappen Återställ standard
+            self.assertEqual(dialog.appearance(), utseende.Appearance())
+            self.assertTrue(dialog.text_status.isHidden())
 
     def test_a_document_that_is_gone_cannot_be_used(self):
         with tempfile.TemporaryDirectory() as folder:

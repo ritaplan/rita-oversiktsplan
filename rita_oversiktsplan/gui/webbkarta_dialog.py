@@ -2,7 +2,7 @@
 
 Texten i webbkartan görs direkt ur Word-dokumentet (se :mod:`..core.planhandling_html`). Dialogen kontrollerar direkt
 att dokumentet har bokmärkena ``op_…`` och att de stämmer med planens kopplingar (se
-:func:`..core.webbkarta.check_document`). Förhandsvisningen (``preview(dokument)``) gör pluginet medan dialogen är
+:func:`..core.webbkarta.check_document`). Förhandsvisningen (``preview(dokument, utseende)``) gör pluginet medan dialogen är
 öppen; exporten gör pluginet när dialogen stängts med Exportera, efter ``package()``."""
 from __future__ import annotations
 
@@ -10,12 +10,14 @@ from pathlib import Path
 from typing import Callable, Optional
 
 from qgis.PyQt.QtCore import QRegularExpression, Qt
-from qgis.PyQt.QtGui import QRegularExpressionValidator
+from qgis.PyQt.QtGui import QColor, QFontDatabase, QRegularExpressionValidator
 from qgis.PyQt.QtWidgets import (QButtonGroup, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout,
-                                 QGroupBox, QHBoxLayout, QLabel, QLineEdit, QPushButton, QRadioButton, QVBoxLayout,
+                                 QGroupBox, QHBoxLayout, QLabel, QLineEdit, QPushButton, QRadioButton, QSpinBox, QVBoxLayout,
                                  QWidget)
 
-from ..core import kartval
+from qgis.gui import QgsCollapsibleGroupBox, QgsColorButton
+
+from ..core import kartval, utseende
 
 INTRO = ("Gör en webbkarta där planhandlingens text visas bredvid kartan och kartan följer läsningen: den zoomar "
          "till och markerar det avsnittet handlar om. Texten tas direkt ur Word-dokumentet med bokmärken, med "
@@ -51,22 +53,30 @@ DEFAULT_WORKSPACE = "oversiktsplan"
 DEFAULT_HAJK = "/hajk/"
 DEFAULT_HAJK_MAP = "oversiktsplan"
 MAP_NAME = QRegularExpression(r"^[A-Za-z0-9_-]+$")
+LOGO_FILTER = "Bilder (*.png *.jpg *.jpeg *.svg *.webp *.gif)"
+FONT_FILTER = "Typsnitt (*.woff2 *.woff *.ttf *.otf)"
+SYSTEM_FONT = "Som resten av sidan"
+APPEARANCE_TEXT = ("Gäller förhandsvisningen och alla paketen. Utan val har webbkartan Rita-märkets färger och "
+                   "planens titel.")
 BACKGROUNDS = {kartval.OSM: "OpenStreetMap", kartval.WMS: "WMS (kommunens egen eller Lantmäteriets)"}
 
 
 class WebbkartaDialog(QDialog):
     """``documents`` är planhandlingarna som planen har kopplingar till; ``check(dokument)`` ger en text om
-    dokumentets bokmärken (``webbkarta.check_document``). ``preview(dokument)`` visar webbkartan i webbläsaren och
-    ger ett felmeddelande eller None. ``open_bookmarks`` öppnar Skapa bokmärken i planhandling (länken i
+    dokumentets bokmärken (``webbkarta.check_document``). ``preview(dokument, utseende)`` visar webbkartan i
+    webbläsaren och ger ett felmeddelande eller None. ``open_bookmarks`` öppnar Skapa bokmärken i planhandling (länken i
     upplysningen); dialogen stängs då. ``wms`` och ``workspace`` är förra exportens värden för Origo och Hajk,
     ``hajk`` och ``hajk_map`` förra Hajk-exportens adress till Hajk och kartans namn, ``projection`` och
-    ``background`` kartans koordinatsystem och bakgrund (förra exportens, eller planens koordinatsystem)."""
+    ``background`` kartans koordinatsystem och bakgrund (förra exportens, eller planens koordinatsystem).
+    ``appearance`` är webbkartans rubrik, logotyp och färger (förra gångens) och ``plan_title`` planens titel, som
+    står i toppfältet när ingen egen rubrik är vald."""
 
     def __init__(self, documents: list[Path], check: Callable[[Path], str], parent=None,
                  open_bookmarks: Optional[Callable[[], object]] = None,
-                 preview: Optional[Callable[[Path], Optional[str]]] = None,
+                 preview: Optional[Callable[[Path, utseende.Appearance], Optional[str]]] = None,
                  wms: str = "", workspace: str = "", hajk: str = "", hajk_map: str = "",
-                 projection: str = "", background: Optional[kartval.Background] = None):
+                 projection: str = "", background: Optional[kartval.Background] = None,
+                 appearance: Optional[utseende.Appearance] = None, plan_title: str = ""):
         super().__init__(parent)
         self.setWindowTitle("Webbkarta")
         self.resize(WIDTH, 0)
@@ -93,6 +103,8 @@ class WebbkartaDialog(QDialog):
         top = QFormLayout()
         top.addRow("Planhandling (Word)", self.document)
         top.addRow("", self.status)
+
+        self.appearance_box = self._appearance_box(appearance or utseende.Appearance(), plan_title)
 
         # förhandsvisning
         preview_box = QGroupBox("Förhandsvisa")
@@ -217,6 +229,7 @@ class WebbkartaDialog(QDialog):
         layout.addWidget(intro)
         layout.addWidget(self.note)
         layout.addLayout(top)
+        layout.addWidget(self.appearance_box)
         layout.addWidget(preview_box)
         layout.addWidget(export_box)
         layout.addWidget(self.buttons)
@@ -227,6 +240,214 @@ class WebbkartaDialog(QDialog):
         self._document_changed()
         self._background_changed()
         self._package_changed()
+
+    def _appearance_box(self, appearance: utseende.Appearance, plan_title: str) -> QgsCollapsibleGroupBox:
+        """Rutan Utseende: rubrik och logotyp i toppfältet, toppfältets färg och accentfärgen. Hopfälld tills något
+        är valt."""
+        box = QgsCollapsibleGroupBox("Utseende")
+        box.setSaveCollapsedState(False)
+        form = QFormLayout(box)
+        text = QLabel(APPEARANCE_TEXT)
+        text.setWordWrap(True)
+        form.addRow(text)
+        self.title = QLineEdit(appearance.title)
+        self.title.setPlaceholderText(plan_title or "Planens titel")
+        self.title.setToolTip("Rubriken i webbkartans toppfält och i webbläsarens flik. Tom = planens titel.")
+        form.addRow("Rubrik", self.title)
+        self.logo = QLineEdit(appearance.logo)
+        self.logo.setPlaceholderText("Ingen logotyp")
+        self.logo.setToolTip("Kommunens logotyp, till vänster om rubriken: PNG, JPEG, SVG, WebP eller GIF. Den "
+                             "kopieras till webbkartans mapp. Välj en som syns mot toppfältets färg.")
+        choose = QPushButton("Välj…")
+        choose.clicked.connect(self._choose_logo)
+        remove = QPushButton("Ta bort")
+        remove.clicked.connect(self.logo.clear)
+        logo_row = QHBoxLayout()
+        logo_row.addWidget(self.logo, 1)
+        logo_row.addWidget(choose)
+        logo_row.addWidget(remove)
+        form.addRow("Logotyp", logo_row)
+        self.logo_size = QSpinBox()
+        self.logo_size.setRange(utseende.MIN_LOGO_SIZE - 1, utseende.MAX_LOGO_SIZE)
+        self.logo_size.setSpecialValueText("Automatisk")  # det lägsta värdet: lika hög som fältet
+        self.logo_size.setSuffix(" px")
+        self.logo_size.setValue(appearance.logo_size or self.logo_size.minimum())
+        self.logo_size.setToolTip("Logotypens höjd i punkter. Automatisk = lika hög som toppfältet (utom kanterna). "
+                                  "Den blir aldrig högre än fältet: gör fältet högre för en större logotyp.")
+        logo_size_row = QHBoxLayout()
+        logo_size_row.addWidget(self.logo_size)
+        logo_size_row.addStretch(1)
+        form.addRow("Logotypens storlek", logo_size_row)
+        self.logo_status = QLabel()
+        self.logo_status.setWordWrap(True)
+        self.logo_status.setStyleSheet("color: #b3261e;")
+        self.logo_status.hide()
+        form.addRow("", self.logo_status)
+        self.bar_color = self._color_button(appearance.bar, utseende.BAR, "Toppfältets färg",
+                                            "Toppfältets färg. Texten blir vit eller svart, det som syns bäst.")
+        self.accent_color = self._color_button(appearance.accent, utseende.ACCENT, "Accentfärg",
+                                               "Markeringen i kartan och texten, strecket mellan texten och kartan, "
+                                               "läsmarkören och det valda i listorna. Ljusare och mörkare toner "
+                                               "räknas fram så att texten går att läsa.")
+        form.addRow("Toppfältets färg", self.bar_color)
+        self.text_color = self._color_button(appearance.text, "#ffffff", "Rubrikens färg",
+                                             "Rubrikens färg i toppfältet. Automatisk = vit eller svart, det som "
+                                             "syns bäst mot fältet.")
+        self.text_color.setShowNull(True, "Automatisk")
+        self.text_color.setDefaultColor(QColor())  # Förvald = Automatisk
+        if not appearance.text:
+            self.text_color.setToNull()
+        self.text_auto = QLabel("Automatisk: vit eller svart, det som syns bäst")
+        self.text_auto.setEnabled(False)  # grå, som en upplysning
+        text_row = QHBoxLayout()
+        text_row.addWidget(self.text_color)
+        text_row.addWidget(self.text_auto, 1)
+        form.addRow("Rubrikens färg", text_row)
+        self.font_name = QComboBox()
+        self.font_name.setEditable(True)
+        self.font_name.addItem(SYSTEM_FONT, "")
+        for name in utseende.FONTS:
+            self.font_name.addItem(name, name)
+        self.font_name.setCurrentText(appearance.font or SYSTEM_FONT)
+        self.font_name.setToolTip("Rubrikens typsnitt. De i listan har de flesta datorer. Skriver du ett annat namn syns det "
+                             "bara hos den som har typsnittet; välj då hellre en typsnittsfil.")
+        self.font_file = QLineEdit(appearance.font_file)
+        self.font_file.setPlaceholderText("Ingen typsnittsfil")
+        self.font_file.setToolTip("En typsnittsfil (WOFF2, WOFF, TTF eller OTF) som följer med webbkartan, så att "
+                                  "rubriken ser likadan ut hos alla. Kontrollera att licensen tillåter användning på "
+                                  "webben.")
+        choose_font = QPushButton("Välj fil…")
+        choose_font.clicked.connect(self._choose_font)
+        remove_font = QPushButton("Ta bort")
+        remove_font.clicked.connect(self.font_file.clear)
+        font_row = QHBoxLayout()
+        font_row.addWidget(self.font_name, 1)
+        font_row.addWidget(self.font_file, 1)
+        font_row.addWidget(choose_font)
+        font_row.addWidget(remove_font)
+        form.addRow("Rubrikens typsnitt", font_row)
+        self.title_size = QSpinBox()
+        self.title_size.setRange(utseende.MIN_TITLE_SIZE - 1, utseende.MAX_TITLE_SIZE)
+        self.title_size.setSpecialValueText("Automatisk")  # det lägsta värdet: storleken följer fältets höjd
+        self.title_size.setSuffix(" px")
+        self.title_size.setValue(appearance.title_size or self.title_size.minimum())
+        self.title_size.setToolTip("Rubrikens storlek i punkter. Automatisk = efter toppfältets höjd (16–26 punkter). "
+                                   "I mobilen blir rubriken högst 26 punkter.")
+        size_row = QHBoxLayout()
+        size_row.addWidget(self.title_size)
+        size_row.addStretch(1)
+        form.addRow("Rubrikens storlek", size_row)
+        self.font_status = QLabel()
+        self.font_status.setWordWrap(True)
+        self.font_status.setStyleSheet("color: #b3261e;")
+        self.font_status.hide()
+        form.addRow("", self.font_status)
+        self.font_name.currentTextChanged.connect(self._update)
+        self.font_file.textChanged.connect(self._update)
+        self.text_status = QLabel()
+        self.text_status.setWordWrap(True)
+        self.text_status.setStyleSheet("color: #b3261e;")
+        self.text_status.hide()
+        form.addRow("", self.text_status)
+        for button in (self.bar_color, self.text_color):
+            button.colorChanged.connect(self._text_contrast)
+        self.bar_height = QSpinBox()
+        self.bar_height.setRange(utseende.MIN_HEIGHT, utseende.MAX_HEIGHT)
+        self.bar_height.setSuffix(" px")
+        self.bar_height.setValue(appearance.height or utseende.HEIGHT)
+        self.bar_height.setToolTip(f"Toppfältets höjd i punkter; förvalet är {utseende.HEIGHT}. Logotypen blir lika "
+                                   "hög som fältet och rubriken lite större i ett högt fält. I mobilen blir fältet "
+                                   "högst 51 punkter, så att texten och kartan får plats.")
+        height_row = QHBoxLayout()
+        height_row.addWidget(self.bar_height)
+        height_row.addStretch(1)
+        form.addRow("Toppfältets höjd", height_row)
+        form.addRow("Accentfärg", self.accent_color)
+        reset = QPushButton("Återställ standard")
+        reset.setToolTip("Rita-märkets färger, planens titel, ingen logotyp och sidans typsnitt.")
+        reset.clicked.connect(self.reset_appearance)
+        reset_row = QHBoxLayout()
+        reset_row.addStretch(1)
+        reset_row.addWidget(reset)
+        form.addRow(reset_row)
+        self.logo.textChanged.connect(self._update)
+        self._text_contrast()
+        box.setCollapsed(appearance == utseende.Appearance())
+        box.collapsedStateChanged.connect(self._refit)
+        return box
+
+    def _color_button(self, value: str, default: str, title: str, tip: str) -> QgsColorButton:
+        button = QgsColorButton()
+        button.setColorDialogTitle(title)
+        button.setAllowOpacity(False)
+        button.setDefaultColor(QColor(default))  # menyn har Förvald färg
+        button.setShowNoColor(False)
+        button.setColor(QColor(value or default))
+        button.setToolTip(tip)
+        button.setMinimumWidth(120)
+        return button
+
+    def appearance(self) -> utseende.Appearance:
+        """Webbkartans utseende som det är valt (färger som är förvalet blir tomma)."""
+        return utseende.Appearance(
+            title=self.title.text().strip(), logo=self.logo.text().strip(),
+            bar=utseende.color(self.bar_color.color().name(), utseende.BAR),
+            accent=utseende.color(self.accent_color.color().name(), utseende.ACCENT),
+            font="" if self.font_name.currentText().strip() == SYSTEM_FONT else self.font_name.currentText().strip(),
+            font_file=self.font_file.text().strip(),
+            logo_size=0 if self.logo_size.value() == self.logo_size.minimum() else self.logo_size.value(),
+            title_size=0 if self.title_size.value() == self.title_size.minimum() else self.title_size.value(),
+            text="" if self.text_color.isNull() else self.text_color.color().name(),
+            height=0 if self.bar_height.value() == utseende.HEIGHT else self.bar_height.value())
+
+    def _text_contrast(self, *_) -> None:
+        """Varnar (men stoppar inget) när rubrikens färg är svår att läsa mot toppfältet."""
+        look = self.appearance()
+        self.text_auto.setVisible(not look.text)
+        problem = utseende.text_problem(look.text, look.bar)
+        self.text_status.setText(problem or "")
+        if self.text_status.isHidden() == bool(problem):
+            self.text_status.setVisible(bool(problem))
+            self._refit()
+
+    def reset_appearance(self) -> None:
+        """Knappen Återställ standard: allt i rutan Utseende som förvalet."""
+        self.title.clear()
+        self.logo.clear()
+        self.font_name.setCurrentText(SYSTEM_FONT)
+        self.font_file.clear()
+        self.bar_color.setColor(QColor(utseende.BAR))
+        self.accent_color.setColor(QColor(utseende.ACCENT))
+        self.text_color.setToNull()
+        self.bar_height.setValue(utseende.HEIGHT)
+        self.title_size.setValue(self.title_size.minimum())
+        self.logo_size.setValue(self.logo_size.minimum())
+        self._text_contrast()
+        self._update()
+
+    def _choose_font(self) -> None:
+        """Väljer en typsnittsfil; typsnittets namn läses ur filen när Qt kan det."""
+        start = self.font_file.text().strip() or str(self.document_path().parent if self.document_path() else "")
+        path, _ = QFileDialog.getOpenFileName(self, "Välj typsnittsfil", start, FONT_FILTER)
+        if not path:
+            return
+        self.font_file.setText(path)
+        loaded = QFontDatabase.addApplicationFont(path)
+        if loaded >= 0:
+            families = QFontDatabase.applicationFontFamilies(loaded)
+            if families:
+                self.font_name.setCurrentText(families[0])
+
+    def _choose_logo(self) -> None:
+        start = self.logo.text().strip() or str(self.document_path().parent if self.document_path() else "")
+        path, _ = QFileDialog.getOpenFileName(self, "Välj logotyp", start, LOGO_FILTER)
+        if path:
+            self.logo.setText(path)
+
+    def _refit(self, *_) -> None:
+        if self.isVisible():
+            self.setMinimumHeight(0)
+            self._fit()
 
     # -- val ----------------------------------------------------------------------------------------------------------
     def document_path(self) -> Optional[Path]:
@@ -338,7 +559,7 @@ class WebbkartaDialog(QDialog):
         document = self.document_path()
         if document is None or self._preview is None:
             return
-        error = self._preview(document)
+        error = self._preview(document, self.appearance())
         self.preview_result.setText(error or "Webbkartan visas i webbläsaren.")
         self.preview_result.show()
         if self.isVisible():
@@ -357,7 +578,14 @@ class WebbkartaDialog(QDialog):
         else:
             text = self._check(document)
         self.status.setText(text)
-        ok = self._document_ok()
+        logo = utseende.logo_problem(self.logo.text())
+        self.logo_status.setText(logo or "")
+        self.logo_status.setVisible(bool(logo))
+        look = self.appearance()
+        font = utseende.font_problem(look.font, look.font_file)
+        self.font_status.setText(font or "")
+        self.font_status.setVisible(bool(font))
+        ok = self._document_ok() and not logo and not font
         self.preview_button.setEnabled(ok and self._preview is not None)
         export = ok and self.folder_path() is not None
         if self.package() in (ORIGO, HAJK):

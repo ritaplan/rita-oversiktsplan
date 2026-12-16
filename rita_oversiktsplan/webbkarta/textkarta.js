@@ -21,7 +21,7 @@
 
 
 const MM = 96 / 25.4; // pixlar per millimeter på skärmen
-const HIGHLIGHT = "#e2553a"; // Gummiband
+let highlight = "#e2553a"; // markeringen i kartan: accentfärgen (Gummiband om ingen egen är vald)
 const READING_LINE = 0.25; // avsnittet som korsar den här höjden i textrutan (andel uppifrån) är det man läser
 const MAX_ZOOM = 15; // ungefär 1:17 000: en översiktsplan ska inte läsas som en detaljkarta
 // Den som har valt minskad rörelse i datorns inställningar får kartan och texten att hoppa direkt i stället för att glida.
@@ -163,8 +163,8 @@ function hitStyles(geometry, highlighted) {
     : new ol.style.Style({ fill: new ol.style.Fill({ color: INVISIBLE }) })];
   if (highlighted) {
     styles.push(new ol.style.Style(kind.endsWith("Point")
-      ? { image: new ol.style.Circle({ radius: 9, stroke: new ol.style.Stroke({ color: HIGHLIGHT, width: 2.5 }) }) }
-      : { stroke: new ol.style.Stroke({ color: HIGHLIGHT, width: 2.5 }) }));
+      ? { image: new ol.style.Circle({ radius: 9, stroke: new ol.style.Stroke({ color: highlight, width: 2.5 }) }) }
+      : { stroke: new ol.style.Stroke({ color: highlight, width: 2.5 }) }));
   }
   return styles;
 }
@@ -209,8 +209,8 @@ function featureStyles(props, geometry, { factor = 1, highlighted = false, legen
   }
   if (highlighted) {
     const ring = geometry.getType().endsWith("Point")
-      ? { image: new ol.style.Circle({ radius: 9, stroke: new ol.style.Stroke({ color: HIGHLIGHT, width: 2.5 }) }) }
-      : { stroke: new ol.style.Stroke({ color: HIGHLIGHT, width: 2.5 }) };
+      ? { image: new ol.style.Circle({ radius: 9, stroke: new ol.style.Stroke({ color: highlight, width: 2.5 }) }) }
+      : { stroke: new ol.style.Stroke({ color: highlight, width: 2.5 }) };
     styles.push(new ol.style.Style({ ...ring, zIndex: 10 }));
   }
   return styles;
@@ -1159,11 +1159,96 @@ function setUpSearch({ anchors, sectionsByName, pages, goTo, showBlock }) {
   input.addEventListener("search", () => { if (!input.value) search(); });
 }
 
+// -- utseende: egen rubrik, logotyp och färger (plan.json "utseende", valda i pluginets dialog Webbkarta) ------------
+function hexRgb(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+function rgbHex(rgb) {
+  return "#" + rgb.map((v) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, "0")).join("");
+}
+// relativ luminans och kontrast enligt WCAG 2
+function luminance(hex) {
+  const [r, g, b] = hexRgb(hex).map((v) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+function contrast(a, b) {
+  const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+}
+function mix(hex, other, share) {
+  const a = hexRgb(hex), b = hexRgb(other);
+  return rgbHex(a.map((v, i) => v * share + b[i] * (1 - share)));
+}
+// samma färgton, mörkare tills den har kontrasten mot alla bakgrunderna
+function darkEnough(hex, backgrounds, needed) {
+  for (let step = 0; step <= 20; step++) {
+    const candidate = mix(hex, "#000000", 1 - step * 0.05);
+    if (backgrounds.every((bg) => contrast(candidate, bg) >= needed)) return candidate;
+  }
+  return "#000000";
+}
+const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+function applyAppearance(look) {
+  if (!look) return;
+  const root = document.documentElement.style;
+  if (look.rubrik) {
+    document.title = look.rubrik;
+    document.getElementById("titel").textContent = look.rubrik;
+  }
+  if (look.logotyp) {
+    const logo = document.getElementById("logotyp");
+    logo.src = look.logotyp;
+    logo.hidden = false;
+    logo.addEventListener("error", () => { logo.hidden = true; });
+  }
+  if (Number.isFinite(look.hojd) && look.hojd >= 32 && look.hojd <= 160) {
+    root.setProperty("--topp-hojd", `${look.hojd}px`);
+  }
+  if (HEX_COLOR.test(look.topp || "")) {
+    root.setProperty("--topp-bakgrund", look.topp);
+    // vit eller mörk text, den som syns bäst mot fältet
+    root.setProperty("--topp-text", contrast("#ffffff", look.topp) >= contrast("#16181a", look.topp) ? "#fff" : "#16181a");
+  }
+  if (HEX_COLOR.test(look.text || "")) root.setProperty("--topp-text", look.text); // en egen färg på rubriken
+  if (Number.isFinite(look.logostorlek) && look.logostorlek >= 16 && look.logostorlek <= 150) {
+    root.setProperty("--logostorlek", `${look.logostorlek}px`); // aldrig högre än fältet
+  }
+  if (Number.isFinite(look.rubrikstorlek) && look.rubrikstorlek >= 12 && look.rubrikstorlek <= 48) {
+    root.setProperty("--topp-rubrikstorlek", `${look.rubrikstorlek}px`);
+  }
+  // rubrikens typsnitt: ett namn (finns det inte hos läsaren blir det systemets) eller en fil som följer med
+  const font = look.typsnitt;
+  if (font && /^[\p{L}\p{N} ._-]{1,60}$/u.test(font.namn || "")) {
+    const fallback = 'system-ui, "Segoe UI", Roboto, Arial, sans-serif';
+    if (font.fil && /^rubriktypsnitt\.(woff2|woff|ttf|otf)$/.test(font.fil) && window.FontFace) {
+      const face = new FontFace("Rita rubrik", `url("${font.fil}")`);
+      document.fonts.add(face);
+      face.load().catch(() => {}); // går filen inte att läsa blir det systemets typsnitt
+      root.setProperty("--topp-typsnitt", `"Rita rubrik", "${font.namn}", ${fallback}`);
+    } else {
+      root.setProperty("--topp-typsnitt", `"${font.namn}", ${fallback}`);
+    }
+  }
+  if (HEX_COLOR.test(look.accent || "")) {
+    const light = mix(look.accent, "#ffffff", 0.13);
+    highlight = look.accent;
+    root.setProperty("--gummiband", look.accent);
+    root.setProperty("--accent-ljus", light);
+    root.setProperty("--accent-mork", darkEnough(look.accent, ["#ffffff", light], 4.5));
+    root.setProperty("--fokus", darkEnough(look.accent, ["#ffffff", "#f1f1ee"], 3));
+  }
+}
+
 async function start({ createMap = ownMap } = {}) {
   const data = window.RITA_DATA && window.RITA_DATA.plan ? window.RITA_DATA.plan : await loadPlan();
   document.title = data.titel;
   document.getElementById("titel").textContent = data.titel;
   document.getElementById("kommun").textContent = data.kommun;
+  applyAppearance(data.utseende);
   const sectionsByName = new Map(data.avsnitt.map((s) => [s.bokmarke, s]));
 
   const { map, ...mapOptions } = await createMap(data);

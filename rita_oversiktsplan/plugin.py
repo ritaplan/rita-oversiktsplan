@@ -23,7 +23,7 @@ from qgis.PyQt import sip
 
 from .core import (archive, checkout, content, editing, export_lm, geopackage, importer, model, relations, settings,
                    kommunyta, riksintressen, storage, styles, symbol_settings, underlag, utbyggnad)
-from .core import documents, hajk, kartval, origo, webbkarta
+from .core import documents, hajk, kartval, origo, utseende, webbkarta
 from .core import ngp_client as ngp
 from .core.preview_server import PreviewServer
 from .core.project import (PlanError, active_plan_group, draft_layers, find_plan_group, is_read_only, layer_in_group,
@@ -85,6 +85,17 @@ WEBBKARTA_BACKGROUND = "rita_oversiktsplan/webbkarta_bakgrund"
 WEBBKARTA_BACKGROUND_URL = "rita_oversiktsplan/webbkarta_bakgrund_wms"
 WEBBKARTA_BACKGROUND_LAYER = "rita_oversiktsplan/webbkarta_bakgrund_lager"
 WEBBKARTA_BACKGROUND_CREDIT = "rita_oversiktsplan/webbkarta_bakgrund_upphov"
+# webbkartans utseende (förra gångens): logotyp och färger för alla planer, rubriken per plan (+ planens identitet)
+WEBBKARTA_LOGO = "rita_oversiktsplan/webbkarta_logotyp"
+WEBBKARTA_BAR = "rita_oversiktsplan/webbkarta_toppfarg"
+WEBBKARTA_ACCENT = "rita_oversiktsplan/webbkarta_accentfarg"
+WEBBKARTA_HEIGHT = "rita_oversiktsplan/webbkarta_topphojd"
+WEBBKARTA_TEXT = "rita_oversiktsplan/webbkarta_rubrikfarg"
+WEBBKARTA_FONT = "rita_oversiktsplan/webbkarta_typsnitt"
+WEBBKARTA_TITLE_SIZE = "rita_oversiktsplan/webbkarta_rubrikstorlek"
+WEBBKARTA_LOGO_SIZE = "rita_oversiktsplan/webbkarta_logostorlek"
+WEBBKARTA_FONT_FILE = "rita_oversiktsplan/webbkarta_typsnittsfil"
+WEBBKARTA_TITLE = "rita_oversiktsplan/webbkarta_rubrik/"
 NO_PLAN = "Ingen översiktsplan är öppen. Skapa en med Ny översiktsplan eller öppna en befintlig."
 
 
@@ -510,9 +521,12 @@ class OversiktsplanPlugin:
                                  workspace=stored.value(WEBBKARTA_WORKSPACE, "", type=str),
                                  hajk=stored.value(WEBBKARTA_HAJK, "", type=str),
                                  hajk_map=stored.value(WEBBKARTA_HAJK_MAP, "", type=str),
-                                 projection=projection, background=background)
+                                 projection=projection, background=background,
+                                 appearance=self._webbkarta_appearance(group), plan_title=webbkarta.plan_title(group))
         if not dialog.exec():
             return None
+        appearance = dialog.appearance()
+        self._store_appearance(group, appearance)
         package, folder = dialog.package(), dialog.folder_path()
         problems: list[str] = []
         try:
@@ -527,16 +541,16 @@ class OversiktsplanPlugin:
                 stored.setValue(WEBBKARTA_WMS, dialog.wms_url())
                 stored.setValue(WEBBKARTA_WORKSPACE, dialog.workspace_name())
                 index = origo.export(group, dialog.document_path(), folder, dialog.wms_url(), dialog.workspace_name(),
-                                     dialog.projection_code(), dialog.background(), problems)
+                                     dialog.projection_code(), dialog.background(), problems, appearance)
             elif package == HAJK:
                 stored.setValue(WEBBKARTA_HAJK, dialog.hajk_address())
                 stored.setValue(WEBBKARTA_HAJK_MAP, dialog.hajk_map_name())
                 stored.setValue(WEBBKARTA_WORKSPACE, dialog.workspace_name())
                 index = hajk.export(group, dialog.document_path(), folder, dialog.hajk_address(),
                                     dialog.hajk_map_name(), dialog.workspace_name(), dialog.projection_code(),
-                                    dialog.background(), problems)
+                                    dialog.background(), problems, appearance)
             else:
-                index = webbkarta.export(group, dialog.document_path(), folder)
+                index = webbkarta.export(group, dialog.document_path(), folder, appearance)
         except (OSError, ValueError) as exc:
             self._warn(f"Kunde inte exportera webbkartan: {exc}")
             return None
@@ -560,12 +574,43 @@ class OversiktsplanPlugin:
             self._warn_styles(problems, folder / origo.README)
         return index
 
-    def preview_webbkarta(self, group, document: Path) -> Optional[str]:
+    def _webbkarta_appearance(self, group) -> utseende.Appearance:
+        """Webbkartans utseende från förra gången: logotypen och färgerna gemensamma, rubriken planens egen."""
+        stored = QgsSettings()
+        identity = documents.plan_identity(group) or ""
+        return utseende.Appearance(
+            title=stored.value(WEBBKARTA_TITLE + identity, "", type=str) if identity else "",
+            logo=stored.value(WEBBKARTA_LOGO, "", type=str),
+            bar=stored.value(WEBBKARTA_BAR, "", type=str), accent=stored.value(WEBBKARTA_ACCENT, "", type=str),
+            height=stored.value(WEBBKARTA_HEIGHT, 0, type=int), text=stored.value(WEBBKARTA_TEXT, "", type=str),
+            font=stored.value(WEBBKARTA_FONT, "", type=str), font_file=stored.value(WEBBKARTA_FONT_FILE, "", type=str),
+            title_size=stored.value(WEBBKARTA_TITLE_SIZE, 0, type=int),
+            logo_size=stored.value(WEBBKARTA_LOGO_SIZE, 0, type=int))
+
+    def _store_appearance(self, group, appearance: utseende.Appearance) -> None:
+        stored = QgsSettings()
+        identity = documents.plan_identity(group)
+        if identity:
+            stored.setValue(WEBBKARTA_TITLE + identity, appearance.title)
+        stored.setValue(WEBBKARTA_LOGO, appearance.logo)
+        stored.setValue(WEBBKARTA_BAR, appearance.bar)
+        stored.setValue(WEBBKARTA_ACCENT, appearance.accent)
+        stored.setValue(WEBBKARTA_HEIGHT, appearance.height)
+        stored.setValue(WEBBKARTA_TEXT, appearance.text)
+        stored.setValue(WEBBKARTA_FONT, appearance.font)
+        stored.setValue(WEBBKARTA_FONT_FILE, appearance.font_file)
+        stored.setValue(WEBBKARTA_TITLE_SIZE, appearance.title_size)
+        stored.setValue(WEBBKARTA_LOGO_SIZE, appearance.logo_size)
+
+    def preview_webbkarta(self, group, document: Path,
+                          appearance: Optional[utseende.Appearance] = None) -> Optional[str]:
         """Förhandsvisningen: en fristående webbkarta i en tillfällig mapp, visad i webbläsaren genom en liten
-        webbserver på den här datorn. Ger ett felmeddelande eller None."""
+        webbserver på den här datorn, med utseendet som är valt i dialogen. Ger ett felmeddelande eller None."""
         folder = Path(tempfile.gettempdir()) / "rita_oversiktsplan_webbkarta"
+        if appearance is not None:
+            self._store_appearance(group, appearance)
         try:
-            index = webbkarta.export(group, document, folder)
+            index = webbkarta.export(group, document, folder, appearance)
         except (OSError, ValueError) as exc:
             return f"Kunde inte göra webbkartan: {exc}"
         url = self.preview.start(index.parent)

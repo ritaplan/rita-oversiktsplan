@@ -2,6 +2,32 @@
 
 Formatet följer [Keep a Changelog](https://keepachangelog.com/sv/1.1.0/), versionsnumren [Semantic Versioning](https://semver.org/lang/sv/).
 
+## [0.1.39] – webbkartans utseende
+
+- **Egen rubrik, logotyp och färger i webbkartan.** Dialogen *Webbkarta* har en ny ruta, *Utseende* (hopfälld tills
+  något är valt), som gäller förhandsvisningen och alla tre paketen: en rubrik i toppfältet i stället för planens
+  titel, kommunens logotyp till vänster om rubriken (PNG, JPEG, SVG, WebP eller GIF, högst 2 MB), toppfältets färg
+  och höjd, rubrikens färg, typsnitt och storlek, logotypens storlek och en accentfärg i stället för Rita-märkets röda.
+- Accentfärgen används för markeringen i kartan och i texten, avdelaren, läsmarkören, sökträffarna och det valda i
+  innehållsförteckningen och lagerpanelen. Ljusa och mörka toner räknas fram i webbläsaren, så att text i
+  accentfärgen har minst 4,5:1 i kontrast. Rubrikens färg är som förval automatisk (vit eller svart efter fältets
+  färg); en egen färg som är svår att läsa mot fältet ger en varning i dialogen.
+- Rubrikens typsnitt väljs ur en lista med vanliga typsnitt, som ett eget namn, eller som en typsnittsfil (WOFF2,
+  WOFF, TTF eller OTF, högst 2 MB) som följer med webbkartan som `rubriktypsnitt.<filändelse>`.
+- Logotypens höjd väljs i punkter (16–150) eller *Automatisk*, lika hög som fältet; den blir aldrig högre än fältet.
+- Rubrikens storlek väljs i punkter (12–48) eller *Automatisk*, efter fältets höjd; i mobilen högst 26 punkter.
+- Knappen *Återställ standard* gör allt i rutan Utseende som förvalet.
+- Toppfältets höjd väljs i punkter (32–160, förval 38). Logotypen följer höjden och rubriken växer något; i mobilen
+  blir fältet högst 51 punkter.
+- **Hela planen och Lager som små symbolknappar under zoomknapparna** i den fristående webbkartan och
+  förhandsvisningen, som i Origo och Hajk. Förut stod de som knappar med text nere i kartans hörn (i mobilen redan som
+  symboler).
+- Pluginet minns logotypen, färgerna, typsnittet, storlekarna och höjden för alla planer och rubriken per plan.
+- Valen följer med i `plan.json` som `utseende` (bara det som skiljer sig från förvalet), och logotypen kopieras som
+  `logotyp.<filändelse>`. Ny modul `core/utseende.py`; ändrat: `webbkarta/index.html`, `textkarta.js`,
+  `textkarta.css`, `core/webbkarta.py`, `core/origo.py`, `core/hajk.py` och `gui/webbkarta_dialog.py`. `origo.js` och
+  `hajk.js` är oförändrade.
+
 ## [0.1.38] – fäll in texten eller kartan
 
 - **Texten eller kartan kan fällas in helt med avdelaren.** Dra strecket mellan texten och kartan ända ut till
