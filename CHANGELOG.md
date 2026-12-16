@@ -2,6 +2,19 @@
 
 Formatet följer [Keep a Changelog](https://keepachangelog.com/sv/1.1.0/), versionsnumren [Semantic Versioning](https://semver.org/lang/sv/).
 
+## [0.1.38] – fäll in texten eller kartan
+
+- **Texten eller kartan kan fällas in helt med avdelaren.** Dra strecket mellan texten och kartan ända ut till
+  kanten: åt vänster fälls texten in (kartan får hela bredden), åt höger fälls kartan in (texten får hela bredden).
+  Dra ut strecket igen, eller klicka på det, så kommer texten eller kartan tillbaka med samma bredd som förut. Med
+  tangentbordet: en piltangent till när texten eller kartan redan har sin minsta bredd. Gäller den fristående
+  webbkartan, Origo och Hajk i ett fönster bredare än 900 punkter; webbläsaren minns valet.
+- Med texten infälld styr innehållsförteckningen kartan som förut, och när texten fälls ut står den vid avsnittet som
+  kartan visar. Medan kartan är infälld zoomar den inte; när den fälls ut zoomar den till det avsnitt som valts under
+  tiden (`refit` i `createTextMap`).
+- Ändrat: `webbkarta/textkarta.js` och `textkarta.css`. Origo- och Hajk-sidan får ändringen genom
+  textdelen; `origo.js` och `hajk.js` är oförändrade.
+
 ## [0.1.37] – lagerpanel i webbkartan
 
 - **Lagerpanel i stället för teckenförklaring.** Knappen **Lager** i kartan fäller ut en smal panel mellan texten och

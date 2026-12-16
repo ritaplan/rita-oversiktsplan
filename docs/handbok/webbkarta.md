@@ -60,6 +60,13 @@ tagen direkt ur Word-dokumentet, och bredvid den en karta som följer med när m
 - **Avdelaren** mellan texten och kartan går att dra åt sidan (eller flytta med piltangenterna). Dubbelklick ger
   tillbaka utgångsläget. Webbläsaren minns bredden, textstorleken och om lagerpanelen är utfälld till nästa
   besök.
+- **Fäll in texten eller kartan.** Dra avdelaren ända ut till kanten: åt vänster fälls texten in och kartan får hela
+  bredden, åt höger fälls kartan in och texten får hela bredden. Strecket står då kvar vid kanten. Dra ut det igen,
+  eller klicka på det, så kommer texten eller kartan tillbaka med samma bredd som innan. Med tangentbordet: tryck en
+  piltangent till när texten eller kartan redan är så smal den kan bli. Med texten infälld finns innehållsförteckningen
+  kvar och styr kartan; fälls texten ut står den vid avsnittet som kartan visar. En karta som fälls ut zoomar till
+  avsnittet du valt under tiden. Webbläsaren minns valet. Gäller den fristående webbkartan, Origo och Hajk, i ett
+  fönster bredare än 900 punkter (i mobilen dras listen mellan kartan och texten som förut).
 - **Lagerpanelen** fälls ut med knappen **Lager** i kartan och står då mellan texten och kartan (i ett fönster som
   inte är så brett ligger den över kartans kant). Knappen står nere till vänster i den fristående webbkartan, under
   *Hela planen* uppe till vänster i Origo (rund) och uppe till höger i Hajk (fyrkantig). Den är också kartans teckenförklaring:

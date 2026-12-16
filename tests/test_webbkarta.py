@@ -214,6 +214,19 @@ class PageTests(unittest.TestCase):
         self.assertLess(page.index('id="delare"'), page.index('id="lagerpanel"'))
         self.assertLess(page.index('id="lagerpanel"'), page.index('id="kartdel"'))
 
+    def test_the_divider_itself_folds_away_the_text_or_the_map(self):
+        page = (self.WEB / "index.html").read_text(encoding="utf-8")
+        script = (self.WEB / "textkarta.js").read_text(encoding="utf-8")
+        style = (self.WEB / "textkarta.css").read_text(encoding="utf-8")
+        self.assertNotIn("fallknappar", page)  # inga egna knappar: strecket gör det
+        self.assertIn("downAt", script)  # ett klick på strecket fäller ut
+        for name in ("text-infalld", "karta-infalld"):
+            self.assertIn(name, script)
+            self.assertIn(f".sida.{name}", style)
+        # valet minns, och en infälld karta zoomar till avsnittet när den fälls ut
+        self.assertIn('remember("infalld"', script)
+        self.assertIn("textMap.refit()", script)
+
 
 class PreviewTests(unittest.TestCase):
     def test_the_folder_is_served_on_this_computer_only_with_module_types(self):

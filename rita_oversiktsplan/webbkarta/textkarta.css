@@ -234,6 +234,20 @@ button { font: inherit; padding: .3rem .7rem; border: 1px solid var(--hjalplinje
 body.drar { cursor: col-resize; user-select: none; }
 body.drar #karta, body.drar #text { pointer-events: none; }
 
+/* avdelaren dragen ända ut till kanten fäller in texten (kartan får hela bredden) eller kartan (texten får hela
+   bredden); den dras ut igen, eller fälls ut med ett klick på strecket. Bara på bred skärm: på smal skärm dras listen
+   upp och ned. */
+@media (min-width: 901px) {
+  /* texten infälld: innehållsförteckningen finns kvar (den styr kartan), avdelaren står vid dess kant */
+  .sida.text-infalld { grid-template-columns: 15.5rem 0 7px auto minmax(280px, 1fr); }
+  .sida.text-infalld #text { display: none; }
+  /* kartan infälld: texten får hela bredden, och lagerpanelen följer med kartan */
+  .sida.karta-infalld { grid-template-columns: 15.5rem minmax(280px, 1fr) 7px 0 0; }
+  .sida.karta-infalld #kartdel, .sida.karta-infalld #lagerpanel { display: none; }
+  /* infällt: ett klick på strecket fäller ut igen */
+  .sida:is(.text-infalld, .karta-infalld) #delare { cursor: pointer; }
+}
+
 /* kartan */
 #kartdel { position: relative; min-height: 0; }
 #karta { position: absolute; inset: 0; background: #fff; }

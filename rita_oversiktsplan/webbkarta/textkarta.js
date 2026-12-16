@@ -294,9 +294,21 @@ function createTextMap(map, data, { onChoose = () => {}, onTheme = null, onHidde
     state.ids = new Set(features.map((f) => f.get("id")));
     layer.changed();
     labels.changed();
-    const extent = features.length ? fitFeatures(features) : fullExtent;
-    map.getView().fit(extent, { padding: [90, 40, 60, 40], ...limit, duration: glide() });
+    state.extent = features.length ? fitFeatures(features) : fullExtent;
+    if (visible()) map.getView().fit(state.extent, { padding: [90, 40, 60, 40], ...limit, duration: glide() });
     return features;
+  }
+  // En infälld karta (ingen storlek) zoomas inte: den zoomar till avsnittet när den fälls ut igen (refit).
+  function visible() {
+    const part = document.getElementById("kartdel"); // Hajks karta ligger i en iframe i kartdelen
+    if (part && !part.offsetWidth) return false;
+    const target = map.getTargetElement();
+    return Boolean(target && target.offsetWidth > 0 && target.offsetHeight > 0);
+  }
+  function refit() {
+    if (!visible()) return;
+    map.updateSize();
+    map.getView().fit(state.extent || fullExtent, { padding: [90, 40, 60, 40], ...limit });
   }
 
   // Temat för ett avsnitt efter de kopplade objekten: den kategori som har flest av dem. Blir det lika (en plats som
@@ -347,7 +359,8 @@ function createTextMap(map, data, { onChoose = () => {}, onTheme = null, onHidde
 
   // Hela planområdet i kartan.
   function showAll() {
-    map.getView().fit(fullExtent, { padding: [90, 40, 60, 40], duration: glide() });
+    state.extent = fullExtent;
+    if (visible()) map.getView().fit(fullExtent, { padding: [90, 40, 60, 40], duration: glide() });
   }
 
   // En annan tjänst som ritar symbolerna (GeoServer) får veta vad som inte syns genom ``onHidden(entries, legend)``:
@@ -385,7 +398,7 @@ function createTextMap(map, data, { onChoose = () => {}, onTheme = null, onHidde
   const changedLayers = (manual = state.manual) => [...manual]
     .filter(([key, visible]) => visible !== inView(key.split("|")[0])).length;
 
-  return { layer, source, show, showAll, themeOf, wholeThemeOf, fullExtent, theme: () => state.theme,
+  return { layer, source, show, showAll, refit, themeOf, wholeThemeOf, fullExtent, theme: () => state.theme,
     isShown, inView, setShown, resetLayers, changedLayers,
     sectionsFor: (id) => data.avsnitt.filter((s) => s.objekt.includes(id)) };
 }
@@ -577,20 +590,58 @@ function setUpDivider(preferred) {
   const panelWidth = () => (getComputedStyle(panel).gridColumnStart === "4" ? panel.offsetWidth : 0);
   const room = () => layout.clientWidth - toc().offsetWidth - divider.offsetWidth - panelWidth();
   let share = remembered("textandel", null);
+  // Texten eller kartan kan fällas in helt ("text" eller "karta", annars null) med avdelaren själv: dra den nästan ända
+  // ut till kanten. Från kanten dras den ut igen, eller fälls ut med ett klick på strecket.
+  const handlers = { onFold: null };
+  let fold = remembered("infalld", null);
+  if (fold !== "text" && fold !== "karta") fold = null;
+  function setFold(next, save = true) {
+    const before = fold;
+    fold = next;
+    if (save) remember("infalld", fold);
+    show();
+    if (before !== fold && handlers.onFold) handlers.onFold(fold, before);
+  }
+  function show() {
+    const wide = !NARROW.matches;
+    layout.classList.toggle("text-infalld", wide && fold === "text");
+    layout.classList.toggle("karta-infalld", wide && fold === "karta");
+    if (wide) {
+      const text = fold === "text" ? "Texten är infälld: klicka eller dra åt höger för att visa den igen"
+        : fold === "karta" ? "Kartan är infälld: klicka eller dra åt vänster för att visa den igen"
+          : "Dra för att ändra bredden mellan texten och kartan; dra ända ut till kanten för att fälla in texten eller kartan";
+      divider.setAttribute("aria-label", text);
+      divider.title = text;
+    }
+    apply();
+  }
   function apply() {
     const space = room();
     if (space <= 0 || NARROW.matches) return; // på smal skärm styr listen kartans höjd i stället
+    if (fold) {
+      divider.setAttribute("aria-valuenow", fold === "text" ? "0" : "100");
+      return;
+    }
     const wanted = share === null ? Math.min(Math.max(preferred, space * 0.4), space * 0.6) : share * space;
     const width = Math.round(Math.min(Math.max(wanted, 280), space - 280));
     layout.style.setProperty("--textbredd", `${width}px`);
     divider.setAttribute("aria-valuenow", String(Math.round(100 * width / space)));
   }
+  // nära kanten (mindre än halva minsta bredden kvar) fälls texten eller kartan in; annars mellan 20 och 80 %
+  const EDGE = 140;
   function moveTo(x) {
-    const left = document.getElementById("text").getBoundingClientRect().left;
-    share = Math.min(Math.max((x - left) / room(), 0.2), 0.8);
-    apply();
+    const space = room();
+    const width = x - toc().getBoundingClientRect().right;
+    if ((width < EDGE || space - width < EDGE) && downAt) share = downAt.share; // utfälld igen: bredden från före dragningen
+    if (width < EDGE) return setFold("text", false);
+    if (space - width < EDGE) return setFold("karta", false);
+    share = Math.min(Math.max(width / space, 0.2), 0.8);
+    if (fold) setFold(null, false);
+    else apply();
   }
+  let downAt = null; // var pekaren trycktes ned: ett klick utan att dra fäller ut det infällda
   divider.addEventListener("pointerdown", (event) => {
+    downAt = { x: event.clientX, y: event.clientY, fold, share };
     divider.setPointerCapture(event.pointerId);
     divider.classList.add("drar");
     document.body.classList.add("drar");
@@ -601,27 +652,47 @@ function setUpDivider(preferred) {
   const stop = () => {
     divider.classList.remove("drar");
     document.body.classList.remove("drar");
-    if (!NARROW.matches && share !== null) remember("textandel", share);
+    if (NARROW.matches) return;
+    if (share !== null) remember("textandel", share);
+    remember("infalld", fold);
   };
-  divider.addEventListener("pointerup", stop);
+  divider.addEventListener("pointerup", (event) => {
+    const click = downAt && Math.hypot(event.clientX - downAt.x, event.clientY - downAt.y) < 4;
+    if (click && !NARROW.matches && downAt.fold && fold === downAt.fold) setFold(null, false);
+    downAt = null;
+    stop();
+  });
   divider.addEventListener("pointercancel", stop);
   divider.addEventListener("dblclick", () => { // tillbaka
     if (NARROW.matches) return;
     share = null;
     remember("textandel", null);
-    apply();
+    if (fold) setFold(null);
+    else apply();
   });
   divider.addEventListener("keydown", (event) => {
     const step = event.key === "ArrowLeft" ? -40 : event.key === "ArrowRight" ? 40 : 0;
     if (NARROW.matches || !step) return;
     event.preventDefault();
-    moveTo(document.getElementById("text").getBoundingClientRect().right + step);
+    // från infällt läge fäller piltangenten ut igen (åt rätt håll), annars flyttas avdelaren ett steg
+    if (fold) {
+      if ((fold === "text") === (step > 0)) setFold(null);
+      return;
+    }
+    // ett steg till när texten eller kartan redan har sin minsta bredd fäller in den
+    const width = (id) => document.getElementById(id).getBoundingClientRect().width;
+    if (step < 0 && width("text") <= 281) setFold("text");
+    else if (step > 0 && width("kartdel") <= 281) setFold("karta");
+    else moveTo(divider.getBoundingClientRect().left + step);
     remember("textandel", share);
+    remember("infalld", fold);
   });
   new ResizeObserver(apply).observe(layout);
   new ResizeObserver(apply).observe(panel); // lagerpanelen fälls ut eller ihop
-  apply();
+  NARROW.addEventListener("change", show);
+  show();
   setUpMobileDivider(layout, divider);
+  return handlers;
 }
 
 // På smal skärm (mobil) ligger kartan över texten, och samma avdelare är en list emellan som dras upp och ned:
@@ -656,6 +727,7 @@ function setUpMobileDivider(layout, divider) {
     if (NARROW.matches) {
       divider.setAttribute("aria-orientation", "horizontal");
       divider.setAttribute("aria-label", "Dra för att ändra höjden mellan kartan och texten");
+      divider.removeAttribute("title");
       const room = layout.clientHeight;
       const closed = share === 0;
       layout.classList.toggle("karta-hopfalld", closed);
@@ -665,8 +737,7 @@ function setUpMobileDivider(layout, divider) {
       const map = mapPart.offsetHeight;
       divider.setAttribute("aria-valuenow", String(Math.round(100 * map / Math.max(layout.clientHeight, 1))));
     } else {
-      divider.setAttribute("aria-orientation", "vertical");
-      divider.setAttribute("aria-label", "Dra för att ändra bredden mellan texten och kartan");
+      divider.setAttribute("aria-orientation", "vertical"); // texten (aria-label) sätter setUpDivider
       layout.style.removeProperty("--karthojd");
       layout.classList.remove("karta-hopfalld");
     }
@@ -1104,7 +1175,7 @@ async function start({ createMap = ownMap } = {}) {
   map.getView().fit(textMap.fullExtent, { padding: [60, 40, 60, 40] });
 
   const textBox = document.getElementById("text");
-  setUpDivider(46 * 16 + 48); // ungefär 75 tecken per rad
+  const divider = setUpDivider(46 * 16 + 48); // ungefär 75 tecken per rad
   const pages = document.getElementById("sidor");
   let anchors = [];
   let view = null;
@@ -1598,6 +1669,16 @@ async function start({ createMap = ownMap } = {}) {
   setUpLayerPanel(map);
   setUpQuietTools(textBox);
   const wheel = setUpSmoothWheel(textBox);
+  // Texten eller kartan fälls in eller ut: kartan får en ny storlek. Medan texten är infälld visar kartan avsnittet
+  // som man läste (eller väljer i innehållsförteckningen), och när texten fälls ut igen står den vid det avsnittet.
+  divider.onFold = (fold, before) => {
+    requestAnimationFrame(() => (before === "karta" ? textMap.refit() : map.updateSize()));
+    if (fold === "text" && current) chosen = current;
+    if (before === "text") {
+      const anchor = anchors.find((a) => a.name === current);
+      if (anchor) requestAnimationFrame(() => { textBox.scrollTop = position(anchor) - 16; });
+    }
+  };
   current = undefined;
   update();
   window.textkarta = { map, textMap, anchors, data }; // för felsökning och prov
