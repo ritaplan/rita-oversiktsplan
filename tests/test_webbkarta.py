@@ -27,7 +27,7 @@ from qgis.PyQt.QtCore import QDateTime, Qt  # noqa: E402
 from qgis.PyQt.QtGui import QColor  # noqa: E402
 from qgis.PyQt.QtWidgets import QDialog  # noqa: E402
 
-from rita_oversiktsplan.core import (documents, planhandling, styles, svg_symbols, symbol_settings,  # noqa: E402
+from rita_oversiktsplan.core import (documents, model, planhandling, styles, svg_symbols, symbol_settings,  # noqa: E402
                                      utseende, webbkarta)
 from rita_oversiktsplan.core.preview_server import PreviewServer  # noqa: E402
 from rita_oversiktsplan.core.project import layer_in_group  # noqa: E402
@@ -442,6 +442,30 @@ class ExportTests(ToolCase):
         legend = {(e["gruppnamn"], e["varde"]) for e in data["teckenforklaring"]}
         self.assertIn(("Mark- och vattenanvändning", "Bostadsbebyggelse"), legend)
         self.assertEqual(len(data["utbredning"]), 4)
+
+    def test_the_usage_status_is_explained_once_and_the_legend_keeps_the_plain_colour(self):
+        data = webbkarta.plan_data(self.group, self.docx)
+        self.assertNotIn("anvandningsstatus", data)  # planen har ingen status: ingen förklaring
+        layer = layer_in_group(self.group, "innehall_op_markochvattenanvandning_polygon")
+        layer.startEditing()
+        for feature in layer.getFeatures():
+            if feature["objektidentitet"] == HOUSES:
+                layer.changeAttributeValue(feature.id(), layer.fields().indexOf(model.STATUS_FIELD), "ny")
+            else:
+                layer.changeAttributeValue(feature.id(), layer.fields().indexOf("utbyggnadsordning"), "Etapp 1")
+        self.assertTrue(layer.commitChanges(), layer.commitErrors())
+        data = webbkarta.plan_data(self.group, self.docx)
+        self.assertEqual([e["status"] for e in data["anvandningsstatus"]], ["ny"])  # etapp utan status = ny
+        explained = data["anvandningsstatus"][0]
+        self.assertEqual(explained["geometri"], "yta")
+        fill = next(p for p in explained["symbol"] if p["typ"] == "yta")
+        self.assertEqual(len({*fill["farg"][:3]}), 1)  # neutral grå
+        features = {f["properties"]["id"]: f["properties"] for f in data["objekt"]["features"]}
+        self.assertEqual((features[HOUSES]["status"], features[GREEN]["status"]), ("ny", "ny"))
+        house = next(e for e in data["teckenforklaring"] if e["varde"] == "Bostadsbebyggelse")
+        fill = next(p for p in house["symbol"] if p["typ"] == "yta")
+        self.assertEqual(fill["farg"][:3], list(styles.style_for("markochvattenanvandning", "Bostadsbebyggelse").color))
+        self.assertNotIn("linje", [p["typ"] for p in house["symbol"]])  # ingen kant (som ny hade)
 
     def test_a_linked_section_missing_in_the_document_comes_last(self):
         documents.save(self.group, self.docx, [

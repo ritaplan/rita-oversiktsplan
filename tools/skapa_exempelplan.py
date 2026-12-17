@@ -62,11 +62,24 @@ STORFJARDEN = [(7000, -1200), (7600, 200), (9800, 900), (13000, -400), (17000, 1
                (12500, -6500), (9000, -3500)]
 
 
+# Användningsstatus i mark- och vattenanvändningen (efter preciseringen), så att exemplet visar befintlig, utvecklad
+# och ny. Vatten, skog, natur, landsbygd och vindkraft har ingen status.
+STATUS = {
+    "befintlig": ("Exempelstads bostadsområden", "Exempelstads reningsverk", "Mossberga", "Jordbruksbygden", "Åsen",
+                  "Ågrönstråket", "Väg 999 väster om staden", "Väg 999 öster om staden", "Väg 888", "Åsbanan",
+                  "Farleden till hamnen", "Sjöbadet", "Bergsjöbadet", "Mossberga skola"),
+    "utvecklad": ("Centrum", "Hamnen", "Tallnäs", "Bergsjö", "Stationsområdet", "Tallnäsvägen", "Bergsjö station"),
+    "ny": ("Norrby", "Västra Åsen", "Norrby verksamhetsområde", "Bergsjö strand", "Skolbacken", "Tallnäs udde",
+           "Norrbyleden", "Exempelstads resecentrum"),
+}
+STATUS_OF = {name: status for status, names in STATUS.items() for name in names}
+
+
 def build(path: Path) -> Path:
     """Skriver planen till ``path`` (en befintlig fil ersätts). Kräver en startad QGIS-app (se ``main``)."""
     from qgis.core import QgsGeometry, QgsPointXY, QgsProject, QgsVectorLayerUtils
 
-    from rita_oversiktsplan.core import content, geopackage, underlag
+    from rita_oversiktsplan.core import content, geopackage, model, underlag
     from rita_oversiktsplan.core.project import active_plan_group, layer_in_group, load_plan
 
     def pt(x, y):
@@ -186,6 +199,8 @@ def build(path: Path) -> Path:
                 layer.startEditing()
                 touched.append(layer)
             values = dict(start, namn=name or None, precisering=precisering or None, **extra)
+            if table.startswith("innehall_op_markochvattenanvandning") and name in STATUS_OF:
+                values[model.STATUS_FIELD] = STATUS_OF[name]
             if table.startswith("innehall_op_utvecklingsinriktning"):
                 values.update(innehallstyp_varde="Utvecklingsinriktning", kompletterandeInnehallstyp=value)
             else:

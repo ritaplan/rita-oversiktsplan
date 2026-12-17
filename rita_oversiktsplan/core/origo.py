@@ -11,7 +11,7 @@ Paketet är en mapp med två delar:
   utan etiketter). ``LASMIG.txt`` beskriver stegen.
 
 Sidan byter lager i GeoServer efter temat i texten (``LAYERS``) och ber om stilarna utan etiketter (``STYLES``):
-namnen skriver textkartan själv. Samma regler som i ``rita-oversiktsplan-origomap`` (``skapa_sida.py``)."""
+namnen skriver textkartan själv. Samma regler som i det arkiverade ``rita-oversiktsplan-origomap`` (``skapa_sida.py``)."""
 from __future__ import annotations
 
 import json

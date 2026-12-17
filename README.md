@@ -108,10 +108,6 @@ Det här finns i webbkartan:
    - **Hajk med GeoServer:** sidan med [Hajk](https://github.com/hajkmap/Hajk) i kartdelen, planens lager från
      GeoServer genom Hajk (planen i PostGIS), kartan för Hajk och skript som ställer in Hajk och GeoServer.
 
-Har du bara en fristående export och vill göra Origo- eller Hajk-sidan på servern finns verktygen i de separata
-arkiven [rita-oversiktsplan-origomap](https://github.com/ritaplan/rita-oversiktsplan-origomap) och
-[rita-oversiktsplan-hajk](https://github.com/ritaplan/rita-oversiktsplan-hajk).
-
 **Exempel att prova med** finns i [`exempel/`](exempel/): en planhandling på 42 sidor
 ([`Exempel_planhandling_Exempelstad.docx`](exempel/Exempel_planhandling_Exempelstad.docx)) och planen som hör till den
 ([`Exempelplan_Exempelstad.gpkg`](exempel/Exempelplan_Exempelstad.gpkg)). Det är samma plan som i testkartan.
@@ -154,9 +150,6 @@ Fler detaljer, steg för steg: [Användarhandbok](docs/anvandning.md), även på
 - [ritaplan.xyz](https://ritaplan.xyz): webbsidan om Rita-pluginen
 - [Användarhandbok](docs/anvandning.md): steg för steg genom alla moment och verktyg
 - [Webbkarta](docs/handbok/webbkarta.md): texten som styr kartan, och exporten för webbservern
-- [rita-oversiktsplan-origomap](https://github.com/ritaplan/rita-oversiktsplan-origomap): Origo-sidan och
-  GeoServer-skriptet som eget verktyg
-- [rita-oversiktsplan-hajk](https://github.com/ritaplan/rita-oversiktsplan-hajk): Hajk-sidan som eget verktyg
 - [Datamodell](docs/datamodell.md): tabellerna och var de avviker från Boverkets mall
 - [Symbologi](docs/symbologi.md): symbolerna per innehållstyp och varför de ser ut som de gör
 - [Kända begränsningar](docs/kanda-begransningar.md): vad som inte är provat eller saknas

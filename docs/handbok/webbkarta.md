@@ -78,6 +78,9 @@ tagen direkt ur Word-dokumentet, och bredvid den en karta som följer med när m
   visar något annat än vyn har knappen Lager en liten röd prick. I Origo och Hajk ber sidan GeoServer att rita
   just de lager som är tända (`LAYERS`, och filtret `CQL_FILTER` per lager för det som är släckt). Knappen
   **Hela planen** (symbolen med fyra pilar under zoomknapparna) zoomar ut till hela planområdet.
+  Har planen *användningsstatus* (befintlig, utvecklad, ny) förklaras den under lagren, med grå rutor, när
+  mark- och vattenanvändningen syns: färgen säger vad det är, styrkan och kanten om det är befintligt, utvecklat eller
+  nytt. Lagrens egna rutor visar färgen utan status. Klickar du på ett objekt står statusen efter värdet.
 - Symbolerna är planens egna, desamma som i QGIS (även de du ändrat i Symbolhanteraren).
 - På en smal skärm (mobil) ligger kartan överst och texten under, innehållsförteckningen bakom fliken *Innehåll* vid textens
   vänsterkant; ett tryck på pilen drar fram den över texten. *Lager* och *Hela planen* är runda symbolknappar
@@ -163,7 +166,7 @@ I mappen `exempel/` finns en påhittad plan i två delar som hör ihop:
   utvecklingsområden. Där finns punktlistor, tabeller, kartor, diagram och illustrationer i olika bredder, så att du
   ser hur bilder skalar.
 - [`Exempelplan_Exempelstad.gpkg`](../../exempel/Exempelplan_Exempelstad.gpkg): planen med ett hundratal objekt som
-  heter som i texten: orterna Exempelstad, Bergsjö, Tallnäs och Mossberga, utvecklingsområdena (Norrby,
+  heter som i texten (mark- och vattenanvändningen med användningsstatus: befintlig, utvecklad och ny): orterna Exempelstad, Bergsjö, Tallnäs och Mossberga, utvecklingsområdena (Norrby,
   Stationsområdet, Centrum, Hamnen, Västra Åsen, Bergsjö strand, Skolbacken, Tallnäs udde), sjöarna, Åsbanan och
   vägarna, riksintressena, LIS-områdena, kulturmiljöerna, klimatriskerna och länsstyrelsens invändning. Kommunen (kod
   9999) är påhittad och ligger i ett skogsområde i Dalarna, så bakgrundskartan stämmer inte med texten.
@@ -253,9 +256,6 @@ Så fungerar sidan:
 - Origos knapp *Visa stor karta* döljs, eftersom kartan redan har sin del av sidan. *Hela planen* står i stället som en
   rund knapp med symbol under zoomknapparna, i samma stil som Origos knappar.
 
-Vill du bygga sidan på servern utan QGIS, ur en fristående export, finns samma verktyg i arkivet
-[rita-oversiktsplan-origomap](https://github.com/ritaplan/rita-oversiktsplan-origomap).
-
 ### Hajk med GeoServer
 
 Fyll i tre uppgifter i dialogen (pluginet minns dem till nästa gång):
@@ -294,8 +294,8 @@ Så fungerar sidan:
   zoomknapparna, i samma stil som Hajks knappar.
 - Filerna i `webb/` har en version i adressen (`hajk.js?v=…`), så att webbläsaren hämtar dem igen efter en ny export.
 
-Vill du bygga sidan på servern utan QGIS, ur en fristående export, finns samma verktyg i arkivet
-[rita-oversiktsplan-hajk](https://github.com/ritaplan/rita-oversiktsplan-hajk).
+De separata arkiven för Origo och Hajk (`rita-oversiktsplan-origomap`, `rita-oversiktsplan-hajk`) är arkiverade
+sedan december 2026: pluginets export gör samma sak, och den följer alltid med pluginets version.
 
 ### Koordinatsystem och bakgrundskarta (Origo och Hajk)
 

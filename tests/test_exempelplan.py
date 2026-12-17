@@ -48,6 +48,14 @@ class ExamplePlanTests(unittest.TestCase):
             self.assertEqual(plan["planhandelse"]["varde"], "Antagen")
             self.assertTrue(any(f["properties"].get("diarienummer") == skapa_exempelplan.DIARIENUMMER
                                 for f in data["features"]))
+            # exemplet visar befintlig, utvecklad och ny (och mark- och vattenanvändning utan status)
+            statuses = {f["properties"]["namn"]: f["properties"]["anvandningsstatus"]  # flera objekt heter Norrby
+                        for f in data["features"] if "anvandningsstatus" in f["properties"]}
+            self.assertEqual(statuses["Norrby"], "ny")
+            self.assertEqual(statuses["Hamnen"], "utvecklad")
+            self.assertEqual(statuses["Exempelstads bostadsområden"], "befintlig")
+            self.assertNotIn("Exempelsjön", statuses)
+            self.assertEqual(set(skapa_exempelplan.STATUS_OF) - names, set())  # namnen finns i planen
 
 
 if __name__ == "__main__":

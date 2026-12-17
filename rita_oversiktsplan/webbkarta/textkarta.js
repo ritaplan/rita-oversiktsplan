@@ -30,6 +30,7 @@ const glide = () => (LESS_MOTION.matches ? 0 : 600); // millisekunder för karta
 const smooth = () => (LESS_MOTION.matches ? "auto" : "smooth"); // hur texten rullar
 const PREFIX = "op_";
 const BOUNDARY = "plangeometri"; // planens gräns, inget tema
+const LAND_USE = "markochvattenanvandning"; // har användningsstatus (befintlig, utvecklad, ny)
 const WHOLE_PLAN = 0.9; // innehåll som är minst så här brett och högt som planen gäller hela planområdet
 // Kapitelrubriker som betyder ett tema fast kategorin i ÖP-katalogen heter något annat
 const THEME_HEADINGS = {
@@ -545,7 +546,8 @@ function legendSwatch(entry, svgs) {
 }
 
 function describe(props) {
-  return `${props.gruppnamn}: ${props.varde || "innehållstyp ej vald"}${props.namn ? ` (${props.namn})` : ""}`;
+  const value = `${props.varde || "innehållstyp ej vald"}${props.status ? `, ${props.status}` : ""}`;
+  return `${props.gruppnamn}: ${value}${props.namn ? ` (${props.namn})` : ""}`;
 }
 
 // -- inställningar som webbläsaren minns till nästa besök ---------------------------------------------------------
@@ -1588,6 +1590,7 @@ async function start({ createMap = ownMap } = {}) {
   // är kartans teckenförklaring. Vyn är det som avsnittet man läser visar (temat); läsaren kan tända och släcka vad
   // som helst ovanpå det, och det gäller i alla avsnitt tills läsaren återställer till vyn. Temat i vyn är
   // utfällt; de andra grupperna fälls ut med pilen.
+  const legend_ = data.teckenforklaring;
   const layerGroups = [];
   for (const entry of data.teckenforklaring) {
     let group = layerGroups.find((g) => g.grupp === entry.grupp);
@@ -1670,6 +1673,7 @@ async function start({ createMap = ownMap } = {}) {
       }
       layerList.appendChild(item);
     }
+    drawStatusLegend();
     if (focused) {
       const again = [...layerList.querySelectorAll("[data-lager]")].find((e) => e.dataset.lager === focused);
       if (again) again.focus();
@@ -1683,6 +1687,26 @@ async function start({ createMap = ownMap } = {}) {
     // en diskret prick på knappen i kartan: kartan visar något annat än vyn
     layerButton.classList.toggle("andrad", changed > 0);
     layerButton.title = changed ? "Kartans lager (du har tänt eller släckt lager)" : "Kartans lager";
+  }
+  // Användningsstatusen i mark- och vattenanvändningen (befintlig, utvecklad, ny): bara en förklaring, i neutral grå,
+  // eftersom färgen säger vad det är och styrkan och kanten om det är nytt. Visas när någon mark- och
+  // vattenanvändning syns.
+  function drawStatusLegend() {
+    const statuses = data.anvandningsstatus || [];
+    if (!statuses.length || !legend_.some((e) => e.grupp === LAND_USE && textMap.isShown(e))) return;
+    const item = document.createElement("li");
+    item.className = "statusforklaring";
+    item.appendChild(Object.assign(document.createElement("div"),
+      { className: "statusrubrik", textContent: "Användningsstatus" }));
+    const rows = document.createElement("ul");
+    for (const entry of statuses) {
+      const row = document.createElement("li");
+      row.append(legendSwatch(entry, data.svg), Object.assign(document.createElement("span"),
+        { textContent: entry.text }));
+      rows.appendChild(row);
+    }
+    item.appendChild(rows);
+    layerList.appendChild(item);
   }
   resetButton.addEventListener("click", () => {
     textMap.resetLayers();

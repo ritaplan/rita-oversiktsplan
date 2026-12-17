@@ -360,6 +360,10 @@ body.drar #karta, body.drar #text { pointer-events: none; }
 #lagerlista input[type="checkbox"] { flex: none; margin: 0; accent-color: var(--tusch); cursor: pointer; }
 #lagerlista input[type="checkbox"]:focus-visible { outline: 2px solid var(--fokus); outline-offset: 1px; }
 #lagerlista canvas { flex: none; }
+.statusforklaring { margin: .7rem 0 0; padding-top: .5rem; border-top: 1px solid #ececE8; }
+.statusrubrik { padding: .1rem .4rem .25rem 1.6rem; font-weight: 600; color: var(--tusch); }
+#lagerlista .statusforklaring ul { margin-left: 1.65rem; }
+.statusforklaring li { display: flex; align-items: center; gap: .4rem; padding: .18rem .4rem; line-height: 1.22; color: #43484d; }
 #lagerlista .slackt label { color: #8a8a85; }
 #lagerlista .slackt canvas { opacity: .35; }
 #lagerlista .fall {

@@ -10,7 +10,7 @@ Paketet är en mapp med tre delar:
 - ``geoserver/``: som i Origo-paketet (stilarna, lagerlistan och ``konfigurera_geoserver.py``).
 
 Sidan når kartan i iframen genom Hajks publika API (``window.hajkPublicApi.olMap``), vilket bara går när sidan och Hajk
-har samma ursprung. Samma regler som i ``rita-oversiktsplan-hajk`` (``skapa_sida.py``)."""
+har samma ursprung. Samma regler som i det arkiverade ``rita-oversiktsplan-hajk`` (``skapa_sida.py``)."""
 from __future__ import annotations
 
 import copy

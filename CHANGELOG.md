@@ -2,6 +2,26 @@
 
 Formatet följer [Keep a Changelog](https://keepachangelog.com/sv/1.1.0/), versionsnumren [Semantic Versioning](https://semver.org/lang/sv/).
 
+## [0.1.41] – användningsstatusen förklaras i webbkartan
+
+- **Lagerpanelen förklarar användningsstatusen.** När planen har mark- och vattenanvändning som är befintlig,
+  utvecklad eller ny (eller har en etapp i utbyggnadsordningen) visas en förklaring under lagren: en grå ruta per
+  status som planen använder, med texten *blek färg, ingen kant*, *full färg, streckad kant* eller *mättad färg,
+  kraftig kant*. Den syns när mark- och vattenanvändningen är tänd, i den fristående webbkartan, Origo och Hajk.
+- Lagrens egna rutor i lagerpanelen visar användningens färg utan status, även om det första objektet med värdet är
+  nytt eller utvecklat. Rutan som öppnas när man klickar på ett objekt säger statusen efter värdet, till exempel
+  *Bostadsbebyggelse, ny (Norrby)*.
+- **Exempelplanen** (`exempel/Exempelplan_Exempelstad.gpkg`) är byggd om med databasmodell 1.0 och ÖP-katalogen 2.4,
+  och mark- och vattenanvändningen har användningsstatus efter preciseringen: till exempel är Norrby och Västra Åsen
+  nya, Centrum och Hamnen utvecklade och de befintliga bostadsområdena befintliga. Kartbilderna i exemplet på
+  planhandling är inte gjorda om.
+- **Arkiven för Origo och Hajk är arkiverade.** `rita-oversiktsplan-origomap` och `rita-oversiktsplan-hajk` hade
+  kopior av det som exporten i pluginet gör (Origo med GeoServer, Hajk med GeoServer) och kom efter. De är
+  skrivskyddade på GitHub, och länkarna till dem är borttagna ur README och handboken.
+- Ändrade filer: `core/webbkarta.py`, `webbkarta/textkarta.js`, `webbkarta/textkarta.css`,
+  `tools/skapa_exempelplan.py`, README, `exempel/Exempelplan_Exempelstad.gpkg`, `tests/test_webbkarta.py`,
+  `tests/test_exempelplan.py`, handboken om webbkartan, NOTICE.
+
 ## [0.1.40] – ÖP-katalogen 2.4 och användningsstatus
 
 - **Lantmäteriets specifikation 1.0.** Lantmäteriets nationella specifikation för översiktsplan är gällande i version

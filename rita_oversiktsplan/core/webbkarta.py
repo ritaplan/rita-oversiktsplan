@@ -30,9 +30,10 @@ from pathlib import Path
 from typing import Optional
 
 from qgis.core import (QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsExpressionContext,
-                       QgsExpressionContextUtils, QgsFeatureRequest, QgsGeometry, QgsProject, QgsRenderContext)
+                       QgsExpressionContextUtils, QgsFeature, QgsFeatureRequest, QgsGeometry, QgsProject,
+                       QgsRenderContext, QgsWkbTypes)
 
-from . import documents, model, planhandling, planhandling_html, styles, symbol_settings, utseende
+from . import documents, model, planhandling, planhandling_html, styles, symbol_settings, symbology, utseende
 from .content import plain
 from .project import layer_in_group
 
@@ -51,6 +52,12 @@ PRECISION = 1  # decimaler i meter (EPSG:3857)
 BOOKMARK_PREFIX = "op_"
 GEOMETRY_NAMES = {"MultiPolygon": "yta", "MultiLineString": "linje", "Point": "punkt"}
 _OWN_IMAGE = re.compile(r"bild\d+\.(png|jpg|gif|webp)")
+STATUS_GREY = (150, 150, 150)  # användningsstatusens förklaring: en neutral färg, så att bara styrka och kant syns
+STATUS_TEXTS = {
+    "befintlig": "Befintlig: blek färg, ingen kant",
+    "utvecklad": "Utvecklad: full färg, streckad kant",
+    "ny": "Ny: mättad färg, kraftig kant (även en yta med etapp i utbyggnadsordningen)",
+}
 
 
 @dataclass
@@ -208,6 +215,7 @@ def plan_data(group, document_path: str | Path, toc: Optional[list[tuple[Optiona
     transform = None
     svgs: dict[str, str] = {}
     features, legend, seen = [], [], set()
+    used_statuses: set[str] = set()
     extent = None
     with styles.overridden(symbol_settings.read(group)):
         for layer_def in model.CONTENT_LAYERS:
@@ -242,17 +250,23 @@ def plan_data(group, document_path: str | Path, toc: Optional[list[tuple[Optiona
                         extent.combineExtentWith(geometry.boundingBox())
                     value = plain(feature[value_field]) if feature.fields().indexOf(value_field) >= 0 else None
                     identity = plain(feature["objektidentitet"])
+                    status = usage_status(feature) if category.key == symbology.LAND_USE else None
+                    if status:
+                        used_statuses.add(status)
                     features.append({
                         "type": "Feature",
                         "geometry": json.loads(geometry.asJson(PRECISION)),
                         "properties": {"id": str(identity or ""), "grupp": category.key, "gruppnamn": category.alias,
                                        "varde": value or "", "namn": plain(feature["namn"]) or "",
                                        "geometri": GEOMETRY_NAMES.get(layer_def.geometry, ""),
-                                       "symbol": parts},
+                                       "symbol": parts, **({"status": status} if status else {})},
                     })
                     key = (category.key, value or "", GEOMETRY_NAMES.get(layer_def.geometry, ""))
                     if key not in seen and category.key != model.PLAN_AREA_KEY:
                         seen.add(key)
+                        if status or (category.key == symbology.LAND_USE and _has_stage(feature)):
+                            # teckenförklaringen visar värdets färg utan status (statusen förklaras för sig)
+                            parts = _plain_parts(renderer, feature, context, expression_context, svgs)
                         legend.append({"grupp": category.key, "gruppnamn": category.alias, "varde": value or "",
                                        "geometri": key[2], "symbol": parts})
             finally:
@@ -269,8 +283,49 @@ def plan_data(group, document_path: str | Path, toc: Optional[list[tuple[Optiona
         "avsnitt": sections,
         "objekt": {"type": "FeatureCollection", "features": features},
         "teckenforklaring": sorted(legend, key=lambda e: (_order(e["grupp"]), e["varde"])),
+        **({"anvandningsstatus": status_legend(used_statuses, svgs)} if used_statuses else {}),
         "svg": svgs,
     }
+
+
+def usage_status(feature) -> Optional[str]:
+    """Användningsstatusen som kartan ritar (``symbology.status_filters``): befintlig, utvecklad eller ny, ny också för
+    en yta med etapp men utan status; kommunens egna ord och ingen status ger None."""
+    fields = feature.fields()
+    if fields.indexOf(model.STATUS_FIELD) < 0:
+        return None
+    status = plain(feature[model.STATUS_FIELD])
+    if status:
+        return status if status in model.STATUS_SUGGESTIONS else None
+    return "ny" if _has_stage(feature) else None
+
+
+def _has_stage(feature) -> bool:
+    return feature.fields().indexOf(symbology.STAGE_FIELD) >= 0 and bool(plain(feature[symbology.STAGE_FIELD]))
+
+
+def _plain_parts(renderer, feature, context, expression_context, svgs) -> list[dict]:
+    """Symbolen för objektets värde utan användningsstatus och etapp."""
+    copy = QgsFeature(feature)
+    for name in (model.STATUS_FIELD, symbology.STAGE_FIELD):
+        if copy.fields().indexOf(name) >= 0:
+            copy[name] = None
+    expression_context.setFeature(copy)
+    parts = []
+    for symbol in _symbols_for(renderer, copy, context):
+        parts += symbol_parts(symbol, svgs)
+    expression_context.setFeature(feature)
+    return parts
+
+
+def status_legend(used: set[str], svgs: dict[str, str]) -> list[dict]:
+    """Förklaringen av användningsstatusen i lagerpanelen: en yta i neutral grå per status som planen använder."""
+    group = styles.group_for(symbology.LAND_USE)
+    grey = styles.Style(STATUS_GREY, filled=True)
+    return [{"status": status, "text": STATUS_TEXTS[status], "geometri": "yta",
+             "symbol": symbol_parts(symbology.status_symbol(grey, group, QgsWkbTypes.GeometryType.PolygonGeometry,
+                                                            status), svgs)}
+            for status in model.STATUS_SUGGESTIONS if status in used]
 
 
 def _order(key: str) -> int:
