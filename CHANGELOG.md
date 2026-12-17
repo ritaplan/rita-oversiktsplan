@@ -2,6 +2,13 @@
 
 Formatet följer [Keep a Changelog](https://keepachangelog.com/sv/1.1.0/), versionsnumren [Semantic Versioning](https://semver.org/lang/sv/).
 
+## [0.1.42] – nya kartbilder i exemplet på planhandling
+
+- **Kartbilderna i exemplet på planhandling är gjorda om** med symbolerna för användningsstatus: nya områden (Norrby,
+  Västra Åsen, Norrby verksamhetsområde) har mättad färg och kraftig kant, utvecklade (Centrum, Stationsområdet,
+  Hamnen) streckad kant och befintlig bebyggelse blek färg utan kant. Texten är densamma.
+- Ändrade filer: `exempel/Exempel_planhandling_Exempelstad.docx`, sju kartor i `tools/exempelbilder/`.
+
 ## [0.1.41] – användningsstatusen förklaras i webbkartan
 
 - **Lagerpanelen förklarar användningsstatusen.** När planen har mark- och vattenanvändning som är befintlig,
