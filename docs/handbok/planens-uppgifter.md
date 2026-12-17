@@ -68,17 +68,17 @@ Utbyggnadsordningen visar i vilken ordning områden ska byggas ut.
 3. När du tilldelar **mark- och vattenanvändning** eller utvecklingsinriktning väljer du etapp i listan
    **Utbyggnadsordning**. Lämna den tom för befintlig eller bevarad användning.
 
-<!-- BILD: utbyggnadsordning-karta.png | Mark- och vattenanvändning i tre etapper, från mättad till ljus färg -->
+<!-- BILD: utbyggnadsordning-karta.png | Mark- och vattenanvändning med etappen under namnet -->
 
 I kartan:
 
-- Ytor i en etapp ritas med **kraftig streckad kant**.
-- Färgen går från **mättad** (första etappen) till **ljus** (sista), i användningens egen färgton.
-- Etappen står under namnet, och teckenförklaringen visar varje användning med dess etapper.
+- Etappen står **som text under namnet**. Etapperna har ingen egen symbol.
+- En yta med etapp men utan *användningsstatus* ritas som **ny** (mättad färg och kraftig kant). Fyller du i en
+  status (till exempel *utvecklad*) gäller den. Se [Symbologi](../symbologi.md).
 
 Objektet får etappens hela text, till exempel *Etapp 1 (2027–2035)*, och den följer med i exporten. Byter du namn
-eller period på en etapp får objekten den nya texten. Tar du bort en etapp behåller objekten sin text, men ritas som
-befintliga.
+eller period på en etapp får objekten den nya texten. Tar du bort en etapp behåller objekten sin text och ritas
+fortfarande som nya, om de inte har en annan status.
 
 ## Fliken Standardvärden för innehåll
 

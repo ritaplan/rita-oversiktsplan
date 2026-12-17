@@ -95,8 +95,9 @@ def create_geopackage(path: str | Path, plan: Optional[NewPlan], catalog: Option
     return path
 
 
-UPGRADABLE = ("1", "2", "3", "4")  # schemaversioner som upgrade tar
-BACKUP_SUFFIX = "_fore_uppgradering"  # kopian av filen innan den uppgraderas till schema 5
+UPGRADABLE = ("1", "2", "3", "4", "5")  # schemaversioner som upgrade tar
+MIGRATED = ("1", "2", "3", "4")  # schemaversioner vars data flyttas till databasmodell 0.4 och katalogen byts
+BACKUP_SUFFIX = "_fore_uppgradering"  # kopian av filen innan den uppgraderas
 
 
 def backup_path(path: str | Path) -> Path:
@@ -109,10 +110,13 @@ def upgrade(path: str | Path, catalog: Optional[opkatalog.Catalog] = None) -> bo
 
     Schema 1 → 2: tabellerna för otilldelad geometri och standardvärdena för nytt innehåll; 2 → 3: tabellen för
     beslut; 3 → 4: kolumnen precisering i plangeometrin; 4 → 5: Boverkets databasmodell 0.4 och ÖP-katalogen som
-    följer med pluginet (se :mod:`migration`). Före steget till schema 5 sparas en kopia av filen bredvid den
-    (``<namn>_fore_uppgradering.gpkg``), eftersom kolumner tas bort."""
+    följer med pluginet (se :mod:`migration`); 5 → 6: databasmodell 1.0, kolumnen anvandningsstatus. En plan från
+    schema 5 behåller sin katalogversion (en plan får fortsätta i den version arbetet började i), och ingen data
+    flyttas. Innan filen ändras sparas en kopia av den bredvid (``<namn>_fore_uppgradering.gpkg``), om det inte redan
+    finns en från en tidigare uppgradering."""
     meta = read_meta(path)
-    if meta.get("schema_version") not in UPGRADABLE:
+    version = meta.get("schema_version")
+    if version not in UPGRADABLE:
         return False
     catalog = catalog or opkatalog.bundled()
     backup = backup_path(path)
@@ -138,11 +142,14 @@ def upgrade(path: str | Path, catalog: Optional[opkatalog.Catalog] = None) -> bo
                     layer.CreateField(_field_definition(fields[column]))
     finally:
         ds = None
-    _migrate(path, catalog)
-    write_meta(path, {**{k: v for k, v in model.DEFAULT_VALUES.items() if k not in meta},
-                      "schema_version": str(model.SCHEMA_VERSION), "databasmodell": model.DATABASMODELL,
-                      "opkatalog_version": catalog.version,
-                      "opkatalog_version_fore_uppgradering": meta.get("opkatalog_version", "")})
+    values = {**{k: v for k, v in model.DEFAULT_VALUES.items() if k not in meta},
+              "schema_version": str(model.SCHEMA_VERSION), "databasmodell": model.DATABASMODELL,
+              "spec_version": model.SPEC_VERSION}
+    if version in MIGRATED:
+        _migrate(path, catalog)
+        values.update({"opkatalog_version": catalog.version,
+                       "opkatalog_version_fore_uppgradering": meta.get("opkatalog_version", "")})
+    write_meta(path, values)
     return True
 
 

@@ -1,6 +1,6 @@
 """Export av översiktsplanen till Lantmäteriets format: *Översiktsplan 2.0* (JSON, mediatyp
 ``application/vnd.lm.oversiktsplan.v2+json``, schemat ``namespace.lantmateriet.se/distribution/geodatakatalog/
-oversiktsplan/v2/oversiktsplan-2.0.json``, specifikationen i testversion 4).
+oversiktsplan/v2/oversiktsplan-2.0.json``, specifikationen i version 1.0, gällande sedan december 2026).
 
 Resultatet är en ``FeatureCollection`` med
 
@@ -409,6 +409,8 @@ def _content_features(plan: _Plan, plan_identity: Optional[str], sections: dict,
             _put(props, "namn", _text(row["namn"]))
             if "precisering" in names:
                 _put(props, "precisering", _text(row["precisering"]))
+            if model.STATUS_FIELD in names:
+                _put(props, "anvandningsstatus", _text(row[model.STATUS_FIELD]))
             shape = geometry(row.geometry(), plan.epsg) if row.hasGeometry() else None
             _put(props, "geometri", shape)
             props["illustrativaGranser"] = True

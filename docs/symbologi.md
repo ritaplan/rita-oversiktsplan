@@ -95,8 +95,8 @@ Hudiksvall, Bromölla, Danderyd, Kävlinge, Kalix, Mullsjö, Uppsala, Vadstena o
 - markanvändningen **täcker till 80 procent**, så att bakgrundskartan anas.
 
 Flera kommuner visar också *förändring* med samma färg i olika styrka (befintligt ljust, nytt mörkare eller
-skrafferat). Det bygger på fältet *användningsstatus*, som inte finns i ÖP-katalogen 2.2. Här är det
-utvecklingsinriktningen ovanpå markanvändningen som visar förändringen.
+skrafferat). Det gör pluginet också, med fältet *användningsstatus* (från version 0.1.40, se nedan). Utvecklingsinriktningen
+över markanvändningen visar dessutom förändringen i stort.
 
 ## Gruppen avgör symbolen, värdet avgör färgen
 
@@ -107,7 +107,7 @@ rött för ras. Testerna kontrollerar att ingen grupp har samma kant eller samma
 
 | Grupp | Kant och linje | Punkt |
 |---|---|---|
-| Mark- och vattenanvändning | färg som täcker till 80 %, ingen kant (i en etapp: kraftig streckad kant) | fylld cirkel |
+| Mark- och vattenanvändning | färg som täcker till 80 %, ingen kant (styrka och kant efter användningsstatus, se nedan) | fylld cirkel |
 | Plangeometri | kraftig streck-prick, ingen fyllning, inget namn | – |
 | Område | tät prickad, ingen fyllning | – |
 | Utvecklingsinriktning | mjuk kant; linjer som breda band med pilspets | ring kring en prick |
@@ -155,10 +155,23 @@ QGIS, så att befintlig användning ser ut som Lantmäteriets karta (och som det
 Topografi 10* skapar). Övriga värden utgår från Boverkets färger för detaljplanens användningsområden, med samma
 färgkoder som i Rita Detaljplan; där de ligger för nära varandra har värdet fått en egen färg i samma färgfamilj.
 
-**Utbyggnadsordning:** har planen etapper (Planens uppgifter, fliken Utbyggnadsordning) ritas mark- och
-vattenanvändning i en etapp med kraftig streckad kant i en mörk ton, och färgen går från mättad och något mörkare
-(första etappen) till ljus (sista etappen), i samma färgton. Ytor utan etapp ritas som ovan. (Att bara göra färgen
-mörkare gjorde gult till oliv, som såg ut som en annan användning.) Etappen står under namnet i kartan.
+**Användningsstatus:** mark- och vattenanvändningen visar om användningen är befintlig, utvecklad eller ny. Färgen
+säger *vad* det är; fyllningens styrka och kanten säger *om det är nytt*. Båda ändras, så att skillnaden syns även i
+gråskala, utskrivet och för den som är färgblind.
+
+| Användningsstatus | Yta | Linje | Punkt |
+|---|---|---|---|
+| *befintlig* | blek ton av färgen, ingen kant | smalare och ljusare | mindre och ljusare |
+| *utvecklad* | full färg, streckad kant i en mörkare ton | streckad | streckad kant |
+| *ny* | mättad och något mörkare färg, kraftig heldragen kant | bredare och mörkare | större, med kraftig kant |
+| utan status | som ovan | som ovan | som ovan |
+
+Orden känns igen oavsett stora och små bokstäver när de fylls i under *Tilldela innehåll* (de sparas med små
+bokstäver). Kommunens egna ord ritas som *utan status*. **En yta med etapp i utbyggnadsordningen men utan status
+ritas som ny.** Etappen syns bara som text, under namnet i kartan; etapperna har ingen egen symbol. (Att bara göra
+färgen mörkare gjorde gult till oliv, som såg ut som en annan användning: den nya färgen blir därför mättad i samma
+färgton.) Innehåll utan innehållstyp ritas som förut, oavsett status. Utvecklingsinriktningen ritas inte efter status:
+den är redan ett schema över förändring.
 
 | Innehållstyp | Färg | Ursprung |
 |---|---|---|

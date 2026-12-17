@@ -1356,6 +1356,7 @@ class OversiktsplanPlugin:
             current = {name: content.plain(feature[name]) for name in content.CONTENT_FIELDS
                        if feature.fields().indexOf(name) >= 0}
         lookups[utbyggnad.KEY] = [stage.label for stage in utbyggnad.read(group)]
+        lookups[model.STATUS_FIELD] = content.used_statuses(group)
         # planens egna pilar per tema (symbolhanteraren) är standard i dialogen
         with styles.overridden(self._own_symbols(group)):
             dialog = AssignDialog(candidate.suffix, lookups, current, candidate.category, self.iface.mainWindow())

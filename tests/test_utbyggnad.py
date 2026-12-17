@@ -1,5 +1,5 @@
 """Utbyggnadsordning: planens etapper under Planens uppgifter, valbara i Tilldela innehåll och formuläret, och
-mark- och vattenanvändningens symboler efter etapp (mörk för första etappen, ljus för sista)."""
+etappen som text under namnet i kartan (symbolerna följer användningsstatusen, se test_databasmodell_10)."""
 import re
 import sys
 import unittest
@@ -43,12 +43,10 @@ class StageTests(unittest.TestCase):
         new = [(1, Stage("Etapp 2", "2035–2040")), (0, STAGES[0]), (None, Stage("Etapp 3"))]
         self.assertEqual(utbyggnad.renames(STAGES, new), {"Etapp 2 (2035–2045)": "Etapp 2 (2035–2040)"})
 
-    def test_the_first_stage_is_darkest_and_the_last_lightest(self):
+    def test_new_land_use_is_stronger_and_existing_paler_than_the_colour(self):
         color = (255, 255, 206)
-        tones = [sum(styles.stage_color(color, i, 3)) for i in range(3)]
-        self.assertEqual(tones, sorted(tones))
-        self.assertLess(tones[0], sum(color))
-        self.assertGreater(tones[-1], sum(styles.stage_color(color, 0, 1)))
+        self.assertLess(sum(styles.new_color(color)), sum(color))
+        self.assertGreater(sum(styles.existing_color(color)), sum(color))
 
 
 class PlanStageTests(ToolCase):
@@ -57,19 +55,14 @@ class PlanStageTests(ToolCase):
         utbyggnad.write(self.group, STAGES)
         utbyggnad.refresh(self.group)
 
-    def test_land_use_gets_a_rule_per_stage_and_one_for_existing(self):
+    def test_a_stage_has_no_symbol_of_its_own_but_makes_the_area_new(self):
         renderer = self.layers[MVA].renderer()
         self.assertIsInstance(renderer, QgsRuleBasedRenderer)
-        root = renderer.rootRule()
-        bostad = next(r for r in root.children() if r.label() == "Bostadsbebyggelse")
-        children = bostad.children()
-        self.assertEqual([c.label() for c in children],
-                         ["Ingen etapp (befintligt)", *[s.label for s in STAGES]])
-        edge = children[1].symbol().symbolLayer(1)
-        self.assertTrue(edge.useCustomDashPattern())  # etapperna har streckad kant
-        fills = [c.symbol().symbolLayer(0).color() for c in children[1:]]
-        lightness = [f.red() + f.green() + f.blue() for f in fills]
-        self.assertEqual(lightness, sorted(lightness))  # mörk till ljus
+        bostad = next(r for r in renderer.rootRule().children() if r.label() == "Bostadsbebyggelse")
+        labels = [c.label() for c in bostad.children()]
+        self.assertEqual(labels, ["Utan användningsstatus", "Befintlig", "Utvecklad", "Ny"])
+        self.assertFalse(any(s.label in labels for s in STAGES))
+        self.assertIn("utbyggnadsordning", bostad.children()[3].filterExpression())
 
     def test_the_stage_is_written_under_the_name_in_the_map(self):
         labeling = self.layers[MVA].labeling()
@@ -100,10 +93,9 @@ class PlanStageTests(ToolCase):
         layers = load_plan(self.path, project)
         self.assertIsInstance(layers[MVA].renderer(), QgsRuleBasedRenderer)
 
-    def test_without_stages_land_use_is_drawn_as_before(self):
+    def test_without_stages_the_stage_is_free_text(self):
         utbyggnad.write(self.group, [])
         utbyggnad.refresh(self.group)
-        self.assertNotIsInstance(self.layers[MVA].renderer(), QgsRuleBasedRenderer)
         layer = self.layers[MVA]
         self.assertNotEqual(layer.editorWidgetSetup(layer.fields().indexOf("utbyggnadsordning")).type(), "ValueMap")
 
@@ -111,7 +103,7 @@ class PlanStageTests(ToolCase):
         sld = self.layers[MVA].exportSldStyleV3(QgsSldExportContext()).toString()
         rules = re.sub(r"<se:TextSymbolizer>.*?</se:TextSymbolizer>", "", sld, flags=re.S)
         self.assertNotIn("<ogc:Function", rules)
-        self.assertIn("Etapp 1 (2027–2035)", rules)
+        self.assertIn("utbyggnadsordning", rules)
 
 
 class DialogTests(ToolCase):

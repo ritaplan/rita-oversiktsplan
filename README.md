@@ -8,7 +8,7 @@
 Ett QGIS-plugin för att **rita översiktsplaner** enligt Boverkets föreskrifter om översiktsplan (BFS 2024:2), Boverkets
 [ÖP-modell](https://www.boverket.se/sv/PBL-kunskapsbanken/oversiktsplan/op-modell/) (ÖP-katalogen och GIS-databasmodellen)
 och Lantmäteriets [nationella specifikation för översiktsplan](https://www.lantmateriet.se/sv/nationella-geodataplattformen/datamangder/oversiktsplan/)
-(testversion), och för att förbereda planen för arkivering. Målgrupp: översiktsplanerare och GIS-ingenjörer hos
+(version 1.0), och för att förbereda planen för arkivering. Målgrupp: översiktsplanerare och GIS-ingenjörer hos
 kommuner. Syskonplugin till [Rita Detaljplan](https://github.com/ritaplan/rita-detaljplan).
 
 En översiktsplan som påbörjas 1 januari 2027 eller senare ska kunna tillgängliggöras och behandlas digitalt
@@ -28,8 +28,8 @@ En översiktsplan som påbörjas 1 januari 2027 eller senare ska kunna tillgäng
 
 ## Vad pluginet gör
 
-- **Ritar planen:** *Ny översiktsplan* skapar en GeoPackage med Boverkets GIS-databasmodell (0.4) och värden ur
-  ÖP-katalogen 2.3. Rita först och tilldela sedan: rita en yta, linje eller punkt och ge den innehåll med verktyget
+- **Ritar planen:** *Ny översiktsplan* skapar en GeoPackage med Boverkets GIS-databasmodell (1.0) och värden ur
+  ÖP-katalogen 2.4. Rita först och tilldela sedan: rita en yta, linje eller punkt och ge den innehåll med verktyget
   *Tilldela innehåll*. Geometri från andra lager kan importeras i stället för att ritas om, och innehåll kan kopieras
   från ett objekt till andra.
 - **Innehåll ur ÖP-katalogen:** innehållstyp, kompletterande innehållstyp, planhändelse och sambandsnivå väljs i

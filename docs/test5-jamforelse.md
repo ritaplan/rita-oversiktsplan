@@ -1,7 +1,11 @@
 # Lantmäteriets Test 5 jämfört med Rita Översiktsplan
 
 **Läge:** stoppreglerna OP-JSON-060–062 och förvalet för underlag är byggda i version 0.1.35. Exporten anpassar
-filen men inte planen (se [Leverera](handbok/leverera.md)). Fältet `anvandningsstatus` är inte byggt.
+filen men inte planen (se [Leverera](handbok/leverera.md)). Fältet `anvandningsstatus` är byggt i version 0.1.40.
+
+**Version 1.0 (gällande, publicerad 2026-12-04, läst 2026-12-17):** förändringsförteckningen säger bara "Gällande
+version". Schemat är byte för byte detsamma och reglerna OP-JSON-… och ÖP-X… har samma texter som i Test 5, så
+jämförelsen nedan gäller också 1.0.
 
 Jämförelsen gjordes 2026-12-11 mot version 0.1.31. Underlaget hämtades samma dag från
 `lantmateriet.se/sv/nationella-geodataplattformen/datamangder/oversiktsplan/`.

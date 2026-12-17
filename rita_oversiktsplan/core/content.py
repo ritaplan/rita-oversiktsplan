@@ -18,7 +18,7 @@ from .project import draft_layers, layer_in_group, plan_storage
 
 # Fält som tilldelningsdialogen fyller i; resten kommer från standardvärdena och planen.
 CONTENT_FIELDS = ("innehallstyp_varde", "kompletterandeInnehallstyp", "namn", "precisering", "sambandsniva_varde",
-                  "utbyggnadsordning", "objektidentitet_ri", "rita_pilar")
+                  "utbyggnadsordning", "objektidentitet_ri", "rita_pilar", model.STATUS_FIELD)
 
 
 @dataclass(frozen=True)
@@ -187,6 +187,20 @@ class PlanInfo:
     planhandelse_datum: Optional[datetime.date]
     defaults: dict[str, str]  # fältnamn → värde som text, se model.DEFAULT_KEYS
     beslut: Decision = field(default_factory=Decision)
+
+
+def used_statuses(group) -> list[str]:
+    """De användningsstatusar som planen redan använder, i bokstavsordning, så att samma ord går att välja igen."""
+    found = set()
+    for layer_def in model.CONTENT_LAYERS:
+        if layer_def.category.key not in model.STATUS_CATEGORIES:
+            continue
+        layer = layer_in_group(group, layer_def.name)
+        index = layer.fields().indexOf(model.STATUS_FIELD) if layer is not None else -1
+        if index >= 0:
+            found.update(_text(v).strip() for v in layer.uniqueValues(index))
+    found.discard("")
+    return sorted(found, key=str.lower)
 
 
 def plan_layer(group) -> QgsVectorLayer:

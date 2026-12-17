@@ -1,6 +1,6 @@
 """Ändring av översiktsplanen: ett eget planärende för en del av planen, med eget beslut och egen planhändelse.
 
-Lantmäteriets specifikation (Översiktsplan 1.0 test 4) har stöd för det:
+Lantmäteriets specifikation (Översiktsplan 1.0) har stöd för det:
 
 * ``innehallOP.planhandelse`` är innehållets egen planhändelse, som kan skilja sig från planens;
 * ``innehallOP.datumPaborjat`` är "datum för kommunens beslut att påbörja ändring av översiktsplan" (saknas det

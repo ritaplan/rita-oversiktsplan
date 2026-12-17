@@ -216,8 +216,8 @@ class ArrowDialogTests(PlanCase):
 
 class MapTests(PlanCase):
     def test_existing_land_use_covers_eighty_percent_without_an_edge(self):
-        category = self.layers[MVA].renderer().categories()[0]
-        symbol = category.symbol()
+        first = self.layers[MVA].renderer().rootRule().children()[0]
+        symbol = next(c for c in first.children() if c.label() == "Utan användningsstatus").symbol()
         self.assertEqual(symbol.symbolLayerCount(), 1)
         self.assertEqual(symbol.symbolLayer(0).color().alpha(), styles.LAND_USE_ALPHA)
 
@@ -242,6 +242,8 @@ class MapTests(PlanCase):
             renderer = self.layers[table].renderer()
             root = renderer.rootRule()
             steps = root.children()[0].children()
+            if "markochvatten" in table:  # värde → användningsstatus → skalsteg
+                steps = steps[-1].children()
             self.assertEqual([(s.maximumScale(), s.minimumScale()) for s in steps],
                              [(inner, outer) for inner, outer, _ in styles.SIZE_STEPS], table)
             sizes = [size(s.symbol()) for s in steps]
@@ -610,7 +612,7 @@ class DashPatternTests(unittest.TestCase):
 
         for name in dir(styles):
             walk(getattr(styles, name))
-        found.add(styles.STAGE_DASH)
+        found.add(styles.STATUS_DEVELOPED_DASH)
         return sorted(d for d in found if d)
 
     def test_every_dash_pattern_is_short_and_has_no_part_near_zero(self):

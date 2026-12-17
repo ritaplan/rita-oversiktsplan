@@ -31,9 +31,9 @@ Pluginet följer tre underlag:
 
 | Underlag | Version | Används till |
 |---|---|---|
-| Boverkets **GIS-databasmodell** för ÖP-modellen | 0.4 | Tabellernas och kolumnernas namn. |
-| Boverkets **ÖP-katalog** | 2.3 | Värdena: innehållstyper, planhändelser, avsnittstyper med mera. |
-| Lantmäteriets **nationella specifikation** för översiktsplan | Test 5 | Exportformatet och reglerna i kontrollen. |
+| Boverkets **GIS-databasmodell** för ÖP-modellen | 1.0 | Tabellernas och kolumnernas namn. |
+| Boverkets **ÖP-katalog** | 2.4 | Värdena: innehållstyper, planhändelser, avsnittstyper med mera. |
+| Lantmäteriets **nationella specifikation** för översiktsplan | 1.0 | Exportformatet och reglerna i kontrollen. |
 
 En plan som pluginet skapar har alltså samma struktur som Boverkets mall, med några medvetna avvikelser som beskrivs i
 [Datamodell](../datamodell.md).
@@ -156,9 +156,10 @@ systemkatalogen vad som redan finns i schemat och **skapar bara det som saknas**
 för `CREATE INDEX` och `ALTER TABLE`, även med `IF NOT EXISTS`. I ett schema som har tabellerna räcker det därför att
 läsa och skriva. Pluginet frågar om rättigheterna innan något skapas och förklarar vad som saknas.
 
-Ett schema från en äldre version (schema 3 eller 4) uppgraderas när en plan i det öppnas första gången, vilket kräver
-ägarskap av tabellerna. Från schema 4 till 5 flyttas datan till Boverkets databasmodell 0.4 för alla planer i schemat,
-se [Datamodell](../datamodell.md).
+Ett schema från en äldre version (schema 3, 4 eller 5) uppgraderas när en plan i det öppnas första gången, vilket
+kräver ägarskap av tabellerna. Från schema 4 till 5 flyttas datan till Boverkets databasmodell 0.4 för alla planer i
+schemat; från schema 5 till 6 läggs bara kolumnen `anvandningsstatus` till (databasmodell 1.0). Se
+[Datamodell](../datamodell.md).
 
 ## Utcheckning och incheckning
 

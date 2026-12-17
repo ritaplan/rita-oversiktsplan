@@ -12,7 +12,8 @@ Leveransen sker i fyra steg (se specifikationen):
 Översiktsplanen levereras som ett domänobjekt, som detaljplanen: förändringens objektidentitet är planens
 objektidentitet och filen är hela ``FeatureCollection`` från ``export_lm`` (plan, beslut och innehåll). Att NGP tar
 emot översiktsplaner så, med informationstypen ``oversiktsplan``, är ett antagande utifrån Lantmäteriets sida om
-datamängden (samma API:er som för detaljplan); specifikationen för översiktsplan är i testversion.
+datamängden (samma API:er som för detaljplan). Specifikationen för översiktsplan är gällande i version 1.0, och NGP
+väntas ta emot översiktsplaner från januari–februari 2027.
 
 **Overifierat mot NGP.** Klienten följer specifikationen och är testad mot en låtsasserver, men har inte körts mot
 Lantmäteriets verifieringsmiljö (det kräver producentbehörighet). Uppgifter som specifikationen inte anger är

@@ -512,15 +512,23 @@ def default_fill_alpha(category_key: str) -> int:
     return BAND_FILL_ALPHA if GROUPS[category_key].band else OVERLAY_ALPHA
 
 
-# Utbyggnadsordning (se utbyggnad): mark- och vattenanvändning i en etapp får gruppens färg i en ton från mörk (första
-# etappen) till ljus (sista), och en kraftig streckad kant i en mörk ton. Utan etapp: som förut (befintligt/bevarat).
-STAGE_SATURATION = 0.5  # första etappen: så här mycket av vägen mot full färgmättnad (samma färgton)
-STAGE_VALUE = 0.92  # första etappen: något mörkare
-STAGE_LIGHT = 0.6  # sista etappen: så här mycket av vägen mot vitt
+# Användningsstatus (symbology.apply_status): mark- och vattenanvändningen visar om användningen är befintlig,
+# utvecklad eller ny med fyllningens styrka OCH kantens utseende, så att skillnaden syns även i gråskala. Färgen säger
+# vad det är, styrkan och kanten om det är nytt. Utan status: som förut. Etapperna i utbyggnadsordningen syns bara som
+# text; en yta med etapp men utan status räknas som ny.
+STATUS_EXISTING_LIGHT = 0.35  # befintlig: så här mycket av vägen mot vitt, ingen kant (0,55 blev nästan vitt för ljusa färger)
+STATUS_DEVELOPED_DASH = "2.5;1.5"  # utvecklad: full färg och streckad kant i en mörkare ton
+STATUS_DEVELOPED_EDGE = 0.5
+STATUS_NEW_EDGE = 0.8  # ny: mättad, mörkare färg och kraftig heldragen kant
+STATUS_EXISTING_LINE = 0.6  # linjer: befintlig smalare och ljusare, ny bredare
+STATUS_NEW_LINE = 1.5
+STATUS_EXISTING_POINT = 0.8  # punkter: befintlig mindre och ljusare, ny större med kraftig kant
+STATUS_NEW_POINT = 1.3
+STAGE_SATURATION = 0.5  # ny: så här mycket av vägen mot full färgmättnad (samma färgton)
+STAGE_VALUE = 0.92  # ny: något mörkare
+STAGE_LIGHT = 0.6  # (stage_color) sista etappen: så här mycket av vägen mot vitt
 STAGE_GREY = 0.08  # färgmättnad under detta räknas som grått
-STAGE_GREY_VALUE = 0.72  # första etappen för grått: så här mycket av ljusheten
-STAGE_DASH = "3;1.5"
-STAGE_EDGE = 0.7
+STAGE_GREY_VALUE = 0.72  # ny för grått: så här mycket av ljusheten
 
 
 # Linjer för mark- och vattenanvändning ritas i en mörkare ton av ytans färg; några värden har en egen linjefärg.
@@ -543,6 +551,16 @@ def stage_color(color: RGB, index: int, count: int) -> RGB:
         dark = colorsys.hsv_to_rgb(h, s + (1 - s) * STAGE_SATURATION, v * STAGE_VALUE)
     light = tuple(c / 255 + (1 - c / 255) * STAGE_LIGHT for c in color)
     return tuple(round(255 * (d + (l - d) * t)) for d, l in zip(dark, light))  # type: ignore[return-value]
+
+
+def new_color(color: RGB) -> RGB:
+    """Fyllningen för ny användning: mättad och något mörkare i samma färgton (grått blir mörkare)."""
+    return stage_color(color, 0, 1)
+
+
+def existing_color(color: RGB) -> RGB:
+    """Fyllningen för befintlig användning: en blek ton av färgen."""
+    return tuple(round(c + (255 - c) * STATUS_EXISTING_LIGHT) for c in color)  # type: ignore[return-value]
 
 
 def darker(color: RGB, factor: float = 0.55) -> RGB:

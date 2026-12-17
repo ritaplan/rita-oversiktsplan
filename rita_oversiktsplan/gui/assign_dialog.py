@@ -43,9 +43,18 @@ class AssignDialog(QDialog):
         self.utbyggnadsordning.setEditable(True)  # planens etapper, eller egen text
         self.utbyggnadsordning.addItem("")
         self.utbyggnadsordning.addItems(lookups.get("utbyggnadsordning", []))
-        self.utbyggnadsordning.lineEdit().setPlaceholderText("Ingen etapp (befintligt)")
+        self.utbyggnadsordning.lineEdit().setPlaceholderText("Ingen etapp")
         self.utbyggnadsordning.setToolTip("Etappen i planens utbyggnadsordning (ställs in under Planens uppgifter, "
                                           "fliken Utbyggnadsordning). Tom för befintlig eller bevarad användning.")
+        self.status = QComboBox()
+        self.status.setEditable(True)  # förslagen och planens egna ord, eller egen text
+        self.status.addItem("")
+        for word in dict.fromkeys((*model.STATUS_SUGGESTIONS, *lookups.get(model.STATUS_FIELD, []))):
+            self.status.addItem(word)
+        self.status.lineEdit().setPlaceholderText("Valfritt, t.ex. befintlig, utvecklad eller ny")
+        self.status.setToolTip("Användningsstatus i Lantmäteriets specifikation: om användningen till exempel är "
+                               "befintlig, utvecklad eller ny. Kommunen väljer och beskriver själv orden. Följer med "
+                               "i exporten.")
         self.riksintresse = QLineEdit()
         self.riksintresse.setPlaceholderText("Id hos den myndighet som pekat ut riksintresset (valfritt)")
         self.riksintresse.setToolTip("Riksintressets identitet i den ansvariga myndighetens data, till exempel "
@@ -79,6 +88,7 @@ class AssignDialog(QDialog):
         self.form.addRow("Namn", self.namn)
         self.form.addRow("Precisering", self.precisering)
         self.form.addRow("Utbyggnadsordning", self.utbyggnadsordning)
+        self.form.addRow("Användningsstatus", self.status)
         self.form.addRow("Riksintressets id", self.riksintresse)
         self.form.addRow("Pilspets", self.arrows)
         note = QLabel("Planhändelse, vertikal avgränsning och andra uppgifter som gäller allt innehåll ställs in "
@@ -143,7 +153,7 @@ class AssignDialog(QDialog):
         # vattenanvändning och Utvecklingsinriktning har en kompletterande lista i ÖP-katalogen.
         self.form.setRowVisible(self.complement, category.kompletterande is not None)
         for widget, field in ((self.sambandsniva, "sambandsniva_varde"), (self.precisering, "precisering"),
-                              (self.utbyggnadsordning, "utbyggnadsordning"),
+                              (self.utbyggnadsordning, "utbyggnadsordning"), (self.status, model.STATUS_FIELD),
                               (self.riksintresse, "objektidentitet_ri"), (self.arrows, model.ARROW_FIELD)):
             self.form.setRowVisible(widget, self._has(field))
         self._default_arrows()
@@ -173,6 +183,7 @@ class AssignDialog(QDialog):
         self.namn.setText(str(current.get("namn") or ""))
         self.precisering.setPlainText(str(current.get("precisering") or ""))
         self.utbyggnadsordning.setCurrentText(str(current.get("utbyggnadsordning") or ""))
+        self.status.setCurrentText(str(current.get(model.STATUS_FIELD) or ""))
         self.riksintresse.setText(str(current.get("objektidentitet_ri") or ""))
         chosen = {model.ARROW_END: (True, False), model.ARROW_START: (False, True), model.ARROW_BOTH: (True, True),
                   model.ARROW_NONE: (False, False)}.get(current.get(model.ARROW_FIELD))
@@ -195,6 +206,8 @@ class AssignDialog(QDialog):
             values["precisering"] = self.precisering.toPlainText().strip() or None
         if self._has("utbyggnadsordning"):
             values["utbyggnadsordning"] = self.utbyggnadsordning.currentText().strip() or None
+        if self._has(model.STATUS_FIELD):
+            values[model.STATUS_FIELD] = model.normalized_status(self.status.currentText())
         if self._has("objektidentitet_ri"):
             values["objektidentitet_ri"] = self.riksintresse.text().strip() or None
         if self._has(model.ARROW_FIELD):

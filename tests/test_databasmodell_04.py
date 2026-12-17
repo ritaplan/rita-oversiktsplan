@@ -108,7 +108,7 @@ class GeoPackageUpgradeTests(unittest.TestCase):
         load_plan(self.path, self.project)
         meta = geopackage.read_meta(self.path)
         self.assertEqual((meta["schema_version"], meta["databasmodell"], meta["opkatalog_version"]),
-                         (str(model.SCHEMA_VERSION), "0.4", opkatalog.bundled().version))
+                         (str(model.SCHEMA_VERSION), model.DATABASMODELL, opkatalog.bundled().version))
         self.assertEqual(meta["opkatalog_version_fore_uppgradering"], "2.2")
         backup = geopackage.backup_path(self.path)
         self.assertEqual(backup.name, "plan_fore_uppgradering.gpkg")
@@ -199,8 +199,9 @@ class PostgisMigrationTests(unittest.TestCase):
         self.assertIn('INSERT INTO "planer"."planhandelse_lookup" ("plan", ', self.sql)
         self.assertIn('SELECT p."plan", ', self.sql)
 
-    def test_both_schema_3_and_4_can_be_upgraded(self):
-        self.assertEqual(storage.UPGRADABLE, ("3", "4"))
+    def test_schema_3_4_and_5_can_be_upgraded_but_only_3_and_4_are_migrated(self):
+        self.assertEqual(storage.UPGRADABLE, ("3", "4", "5"))
+        self.assertEqual(storage.MIGRATED, ("3", "4"))
 
 
 class CatalogRenameTests(unittest.TestCase):

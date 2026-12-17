@@ -9,16 +9,19 @@ under [Issues](https://github.com/ritaplan/rita-oversiktsplan/issues).
 - **Etiketten med riksintressets slag** är ett uttryck (namn – värde); i GeoServer blir det en funktion i SLD. Provad i GeoServer 3.0.2 med exempelplanen, med och utan namn. Ett uttryck som SLD inte kan uttrycka hoppar QGIS över; pluginet varnar då.
 - **Markanvändning från Topografi 10** är bara provad med låtsade filer med samma skikt och fält som Lantmäteriets (och en med 60 000 ytor för tiden: under 10 sekunder), inte med en riktig nedladdning: den kräver inloggning på Geotorget. Objekttyper och ändamål är tagna ur Lantmäteriets dokumentation av Topografi 10 (2026-10-20); skikten hittas på fältet `objekttyp`. Omklassningen är pluginets förslag, och Topografi 10 visar vad som finns på marken, inte alltid användningen. Sankmark, byggnader, mindre vägar och stigar tas inte med i förslaget. Ytor och linjer förenklas med 5 m.
 - **Topografi 10:s färger:** några av dem är mycket ljusa (öppen mark, industrigrå) och syns svagt mot vit bakgrund, som i Lantmäteriets egen karta. Grönområde har en egen blågrön ton, eftersom Topografi 10 saknar park och idrottsplanernas gröna låg för nära skogen; vägtrafik fick en mörkare grå av samma skäl.
-- **Utbyggnadsordningen** syns bara i mark- och vattenanvändningens ytor (inte linjer, punkter eller
-  utvecklingsinriktning). Med fler än fem–sex etapper blir tonerna svåra att skilja åt. Etappens text i fältet är
-  pluginets format, `namn (period)`; Lantmäteriets format har bara fritext.
+- **Utbyggnadsordningen** syns bara som text under namnet. En yta med etapp men utan användningsstatus ritas som
+  ny. Etappens text i fältet är pluginets format, `namn (period)`; Lantmäteriets format har bara fritext.
+- **Användningsstatusen i kartan** känner bara igen *befintlig*, *utvecklad* och *ny*. I *Tilldela innehåll* sparas de
+  med små bokstäver; skriver man dem i attributtabellen med stor bokstav ritas ytan som om den saknade status.
+  Utvecklingsinriktningen ritas inte efter status. Den blekare tonen för befintlig gör att närliggande färger (till
+  exempel olika slags bebyggelse) blir svårare att skilja åt. Stilen för GeoServer är bara kontrollerad som fil.
 - **Bården på överläggens ytor i GeoServer är inte provad.** Den är en kantlinje med förskjutning (`PerpendicularOffset` i SLD); i QGIS hamnar den alltid innanför kanten, men GeoServer kan förskjuta den utåt beroende på åt vilket håll ytans kant är ritad.
 - **Nya symboler och texter når inte sparade projekt.** De sätts när planen läggs till i kartan. Ett projekt som sparats med en äldre version behåller de gamla; öppna planen i ett nytt projekt för att få de nya.
 - **Namn på varje del i GeoServer.** QGIS skriver inte med det i stilfilen (SLD), så i GeoServer kan en yta i flera delar få namnet på bara en av dem. Inte provat.
 - **Pilspetsarna i GeoServer är inte provade.** Stilfilerna från *Spara stilar för GeoServer (SLD)…* använder GeoServers funktioner `endPoint`/`endAngle`; vridningen är beräknad, inte provad. Etiketternas placering i GeoServer kan skilja sig från QGIS.
 - **Kartbilden är inte färdig.** Arbete pågår med hur planen visas i kartan: symbologin (färger, kantlinjer och punktsymboler per innehållstyp) och presentationen i övrigt kommer att ändras. Se [Symbologi](symbologi.md).
 - **Kontroll mot specifikationen.** Exporten kontrollerar Lantmäteriets regler (OP-JSON-… och ÖP-X…) så som pluginet
-  tolkar dem ur objekttypskatalogen och dataproduktspecifikationen (Test 5). Den är inte provad mot Lantmäteriets
+  tolkar dem ur objekttypskatalogen och dataproduktspecifikationen (version 1.0). Den är inte provad mot Lantmäteriets
   validering i NGP, och den validerar inte mot JSON-schemat (ÖP-X01).
 - **Ändring av översiktsplanen** är pluginets tolkning av hur en ändring ska se ut i Lantmäteriets format: ändringen
   är ett eget beslut som påverkar innehållet i ändringen, och innehållet har ändringens datum påbörjat och
@@ -35,8 +38,7 @@ under [Issues](https://github.com/ritaplan/rita-oversiktsplan/issues).
 - **Leverans till NGP är inte provad mot Lantmäteriet.** Klienten är kopierad från Rita Detaljplan och testad mot en
   låtsasserver som beter sig som Uppdatering-API:et. Att informationstypen heter `oversiktsplan` och att
   mediatypen `application/vnd.lm.oversiktsplan.v2+json` tas emot är antaganden utifrån Lantmäteriets
-  specifikationssida. Exporten är inte validerad mot Lantmäteriets schema, och specifikationen är i testversion.
-  Prova i verifieringsmiljön först.
+  specifikationssida. Exporten är inte validerad mot Lantmäteriets schema. Prova i verifieringsmiljön först.
 - **Tolkningar i exporten:** hur dokumentens externa referens ska fyllas i (identitet, producentens identitet,
   tidsstämpel, vad den avser) säger schemat inte, se `core/export_lm.py`. Länkar till dokument tas bara med om de är
   webbadresser. Riksintressets id blir en extern referens med samma värde som identitet och producentens
@@ -76,8 +78,10 @@ under [Issues](https://github.com/ritaplan/rita-oversiktsplan/issues).
   innehåll (till exempel markanvändning och ett riksintresse) ritar du ytan en gång till, eller kopierar den.
 - **Snappning och topologi.** Pluginet ställer inte in snappning åt dig; använd QGIS egna inställningar.
 - **Uppgradering av katalogen i en befintlig plan.** En plan behåller den ÖP-katalog den skapades med, utom när
-  pluginet uppgraderar planen till en ny databasmodell: planer från 0.1.14 och äldre får ÖP-katalogen 2.3 när de öppnas
-  (se [Datamodell](datamodell.md)). Det finns inget eget verktyg för att byta katalog i en plan.
+  pluginet uppgraderar en plan från 0.1.14 eller äldre: den får ÖP-katalogen 2.3 när den öppnas (se
+  [Datamodell](datamodell.md)). Nya planer får 2.4; planer från 0.1.15–0.1.39 behåller sin katalog (2.3). Det finns inget eget verktyg för att byta katalog i en plan.
+- **Uppgraderingen till databasmodell 1.0** (fältet användningsstatus) är bara provad med automatiska tester, för
+  GeoPackage och som SQL för PostGIS, inte med en riktig plan eller en riktig databas.
 - **Uppgraderingen till databasmodell 0.4** är provad med automatiska tester och med en plan skapad av version 0.1.14,
   inte med en riktig plan med mycket innehåll. I PostGIS är SQL:en bara provad mot en låtsasdatabas: prova på en kopia av
   schemat först. Kopian `<filnamn>_fore_uppgradering.gpkg` som sparas bredvid en planfil kan tas bort när den uppgraderade
@@ -90,16 +94,17 @@ under [Issues](https://github.com/ritaplan/rita-oversiktsplan/issues).
 
 ## Underlagen ändras fortfarande
 
-- **Lantmäteriets nationella specifikation för översiktsplan** har status *test* (Test 5, publicerad 17 november
-  2026) och är inte fastställd. Exporten följer Test 5 (schemat `oversiktsplan-2.0`, oförändrat från test 4), utom
-  det nya frivilliga fältet *användningsstatus*, som pluginet inte har. För att klara Lantmäteriets uppladdning
+- **Lantmäteriets nationella specifikation för översiktsplan** är gällande i version 1.0 (publicerad 4 december
+  2026), och NGP väntas ta emot översiktsplaner från januari–februari 2027. Exporten följer 1.0 (schemat
+  `oversiktsplan-2.0`, oförändrat sedan test 4; reglerna är desamma som i Test 5), med det frivilliga fältet
+  *användningsstatus*. Lantmäteriets informationsspecifikation heter fortfarande *1.0 test 5*. För att klara Lantmäteriets uppladdning
   anpassar exporten filen men inte planen: underlag av andra typer än granskningsyttrande, MKB och översiktsplan
   lämnas utanför, *Energiproduktion* blir *Teknisk infrastruktur*, och infrastruktur och kommunikationer skickas utan
   precisering och kompletterande innehållstyp. Se [jämförelsen med Test 5](test5-jamforelse.md).
-- **Boverkets GIS-databasmodell** (version 0.4, november 2026), som pluginets tabeller följer, uppdateras under teståret
-  allteftersom specifikationen testas. Pluginet avviker medvetet från mallen på några punkter, se
+- **Boverkets GIS-databasmodell** (version 1.0, december 2026), som pluginets tabeller följer, kan fortfarande ändras.
+  Boverkets webbsida beskriver 0.4; 1.0 finns i *Projektfil översiktsplan QGIS*. Pluginet avviker medvetet från mallen på några punkter, se
   [Datamodell](datamodell.md).
-- **ÖP-katalogen** får nya versioner upp till två gånger per år. Pluginet har version 2.3 (oktober 2026).
+- **ÖP-katalogen** får nya versioner upp till två gånger per år. Pluginet har version 2.4 (december 2026).
 
 ## Inte provat
 

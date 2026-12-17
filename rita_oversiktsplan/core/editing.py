@@ -100,7 +100,7 @@ def selected_count(group) -> int:
 # -- kopiera innehåll -------------------------------------------------------------------------------------------------
 # Det som kopieras: samma fält som i Tilldela innehåll, utom namnet som hör till det enskilda objektet.
 COPIED_FIELDS = ("innehallstyp_varde", "kompletterandeInnehallstyp", "precisering", "sambandsniva_varde",
-                 "utbyggnadsordning")
+                 "utbyggnadsordning", model.STATUS_FIELD)
 
 
 def assignment_from(candidate: Candidate) -> Assignment:

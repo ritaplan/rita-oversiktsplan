@@ -190,7 +190,8 @@ def added_columns_sql(schema: str, existing_columns: Optional[set[tuple[str, str
     return statements
 
 
-UPGRADABLE = ("3", "4")  # schemaversioner i databasen som pluginet kan uppgradera
+UPGRADABLE = ("3", "4", "5")  # schemaversioner i databasen som pluginet kan uppgradera
+MIGRATED = ("3", "4")  # schemaversioner vars data flyttas till databasmodell 0.4 och katalogen byts
 
 
 def migration_sql(schema: str, catalog=None) -> list[str]:
@@ -219,13 +220,17 @@ def migration_sql(schema: str, catalog=None) -> list[str]:
     return parts
 
 
-def upgrade_schema_sql(schema: str, epsg: int) -> str:
+def upgrade_schema_sql(schema: str, epsg: int, old_version: str = "4") -> str:
     """Uppgraderar ett schema i databasen till pluginets schemaversion: saknade tabeller och kolumner läggs till,
-    datan flyttas till databasmodell 0.4 och alla planer i schemat (de delar tabeller) får den nya versionen. En
-    transaktion: går något fel är schemat som förut."""
+    datan i ett schema från version 3 eller 4 flyttas till databasmodell 0.4, och alla planer i schemat (de delar
+    tabeller) får den nya versionen. Ett schema från version 5 får bara de nya kolumnerna och behåller sin
+    katalogversion. En transaktion: går något fel är schemat som förut."""
     version = literal(model.SCHEMA_VERSION)
     parts = [statement + ";" for statement in ensure_schema_sql(schema, epsg, create_schema=False)]
-    parts += [statement + ";" for statement in migration_sql(schema)]
+    if old_version in MIGRATED:
+        parts += [statement + ";" for statement in migration_sql(schema)]
+    parts.append(f'UPDATE {quote(schema)}.{quote(model.META_TABLE)} SET "value" = {literal(model.DATABASMODELL)} '
+                 "WHERE \"key\" = 'databasmodell';")
     parts.append(f'UPDATE {quote(schema)}.{quote(model.META_TABLE)} SET "value" = {version} '
                  "WHERE \"key\" = 'schema_version';")
     parts.append(f'UPDATE {quote(schema)}.{quote(SCHEMA_TABLE)} SET "value" = {version} WHERE "key" = '
@@ -474,13 +479,15 @@ class PostgisStorage(Storage):
     def upgrade(self) -> bool:
         """Uppgraderar schemat om planen är skapad med en äldre version av pluginet. Returnerar True om något
         ändrades. Kräver rätt att ändra tabellerna i schemat."""
-        if self.read_meta().get("schema_version") not in UPGRADABLE:
+        old_version = self.read_meta().get("schema_version")
+        if old_version not in UPGRADABLE:
             return False
         try:
-            self.sql(upgrade_schema_sql(self.schema, self.epsg))
+            self.sql(upgrade_schema_sql(self.schema, self.epsg, old_version))
         except PostgisError as exc:
             raise PostgisError(f"Schemat {self.schema} är skapat med en äldre version av pluginet och behöver "
-                               "uppgraderas (till Boverkets databasmodell 0.4), men det gick inte. Den som har rätt att ändra "
+                               f"uppgraderas (till Boverkets databasmodell {model.DATABASMODELL}), men det gick inte. "
+                               "Den som har rätt att ändra "
                                f"tabellerna i schemat behöver öppna en plan i det en gång. {exc}") from exc
         return True
 

@@ -10,8 +10,8 @@ Här installerar du pluginet, skapar din första översiktsplan och lär känna 
   också igenom med QGIS 4.4.
 - Pluginet är en **tidig utvecklingsversion**. Läs [Kända begränsningar](../kanda-begransningar.md) innan du använder
   det i ett skarpt planarbete.
-- Underlagen ändras fortfarande. Lantmäteriets specifikation för översiktsplan är i testversion, och Boverkets
-  GIS-databasmodell uppdateras under teståret.
+- Underlagen är nya. Lantmäteriets specifikation för översiktsplan blev gällande (version 1.0) i december 2026, och
+  Boverkets GIS-databasmodell och ÖP-katalog kan fortfarande ändras.
 
 ## Installera pluginet
 

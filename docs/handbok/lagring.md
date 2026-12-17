@@ -57,9 +57,10 @@ där tal räknas som tal (ÖP 2 före ÖP 10). Klicka på en kolumnrubrik för a
   *Checka ut och öppna* är grå så länge någon av de valda planerna är skyddad.
 
 Sparar du QGIS-projektet följer planens lager med, och då behöver du inte öppna planen på nytt. En plan som skapats med
-en äldre version av pluginet uppgraderas när den öppnas. En plan i en fil från version 0.1.14 eller äldre
-uppgraderas till Boverkets databasmodell 0.4 och ÖP-katalogen 2.3; en kopia av filen som den var sparas först bredvid
-den, `<filnamn>_fore_uppgradering.gpkg` (se [Datamodell](../datamodell.md)).
+en äldre version av pluginet uppgraderas när den öppnas. En plan från version 0.1.15–0.1.39 får fältet
+*användningsstatus* (Boverkets databasmodell 1.0) och behåller sin ÖP-katalog. En plan i en fil från version 0.1.14 eller
+äldre uppgraderas dessutom till databasmodell 0.4 och ÖP-katalogen 2.3. En kopia av filen som den var sparas först
+bredvid den, `<filnamn>_fore_uppgradering.gpkg` (se [Datamodell](../datamodell.md)).
 
 ## Databashanteraren: importera, exportera, kopiera och ta bort planer
 

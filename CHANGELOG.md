@@ -2,6 +2,39 @@
 
 Formatet följer [Keep a Changelog](https://keepachangelog.com/sv/1.1.0/), versionsnumren [Semantic Versioning](https://semver.org/lang/sv/).
 
+## [0.1.40] – ÖP-katalogen 2.4 och användningsstatus
+
+- **Lantmäteriets specifikation 1.0.** Lantmäteriets nationella specifikation för översiktsplan är gällande i version
+  1.0 (publicerad 4 december 2026). Exportfilens format (schemat `oversiktsplan-2.0`) och reglerna i kontrollen är
+  desamma som i Test 5, så exporten behövde inte ändras utöver det nya fältet nedan. Texterna i pluginet och
+  handboken talar nu om version 1.0 i stället för testversionen.
+- **Användningsstatus.** Mark- och vattenanvändning och utvecklingsinriktning har det frivilliga fältet
+  *Användningsstatus* (`anvandningsstatus`), som i Lantmäteriets specifikation och Boverkets GIS-databasmodell 1.0:
+  fri text där kommunen själv bestämmer orden, till exempel om användningen är *befintlig*, *utvecklad* eller *ny*.
+  Fältet fylls i under *Tilldela innehåll*, med förslagen och de ord planen redan använder i en lista som går att
+  skriva över, och följer med i exporten. *Kopiera innehåll* kopierar det också.
+- **Befintlig, utvecklad och ny syns i kartan.** Mark- och vattenanvändningen visar användningsstatusen med både
+  fyllning och kant, så att skillnaden syns även i gråskala: *befintlig* blek utan kant, *utvecklad* i full färg med
+  streckad kant, *ny* mättad och något mörkare med kraftig heldragen kant. Linjer och punkter blir smalare/mindre för
+  befintlig och bredare/större för ny. Färgen säger fortfarande vad det är. Orden känns igen oavsett stora och små
+  bokstäver (de sparas med små), egna ord ritas som utan status, och stilen för GeoServer har bara vanliga
+  jämförelser.
+- **Etapperna i utbyggnadsordningen har ingen egen symbol längre.** Etappen står som text under namnet, som förut. En
+  yta med etapp men utan användningsstatus ritas som ny, så att de nya områdena i en befintlig plan syns direkt.
+  Tidigare gick färgen från mättad till ljus per etapp med streckad kant, vilket hade krockat med statusen.
+- **Boverkets GIS-databasmodell 1.0** (pluginets schema 6). En plan från 0.1.15–0.1.39 får fältet när den öppnas och
+  behåller sin ÖP-katalog; ingen data flyttas. En kopia av filen sparas först bredvid den, om det inte redan finns en
+  från en tidigare uppgradering. En plan i PostGIS får fältet på samma sätt, för alla planer i schemat.
+- **ÖP-katalogen 2.4** (14 december 2026) följer med pluginet och används för nya planer. Inga värden har ändrats
+  sedan 2.3: kodlistan för kommunens ställningstaganden till riksintressen har bytt namn, och riksintressena enligt 3
+  och 4 kap. miljöbalken har fått en längre beskrivningstext.
+- **Boverkets QGIS-projekt** (inbyggt i databasmodellens mallfil) går att öppna mot en plan från pluginet. Provat med
+  en kopia av exempelplanen: alla lager och relationer gick att läsa.
+- Ändrade filer: `core/model.py`, `core/geopackage.py`, `core/storage.py`, `core/export_lm.py`, `core/content.py`,
+  `core/editing.py`, `core/symbology.py`, `core/styles.py`, `core/rules.py`, `core/andring.py`, `core/ngp_client.py`, `gui/assign_dialog.py`,
+  `gui/export_dialog.py`, `gui/copy_tool.py`, `plugin.py`, `data/opkatalog.json`, `tools/build_sbom.py`, nya
+  `tests/test_databasmodell_10.py`, handboken, README, NOTICE och dokumentationen om datamodellen.
+
 ## [0.1.39] – webbkartans utseende
 
 - **Egen rubrik, logotyp och färger i webbkartan.** Dialogen *Webbkarta* har en ny ruta, *Utseende* (hopfälld tills

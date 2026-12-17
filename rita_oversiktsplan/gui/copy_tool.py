@@ -1,6 +1,6 @@
 """Kartverktyget "Kopiera innehåll" (som Kopiera bestämmelser i Rita Detaljplan): klicka på ett objekt med innehåll och
 sedan på de objekt som ska få samma innehåll (grupp, innehållstyp, kompletterande innehållstyp, sambandsnivå,
-precisering och utbyggnadsordning; inte namnet). Målet kan vara otilldelad geometri eller annat innehåll. Verktyget
+precisering, utbyggnadsordning och användningsstatus; inte namnet). Målet kan vara otilldelad geometri eller annat innehåll. Verktyget
 ligger kvar efter en kopiering så att man kan fortsätta till fler objekt; högerklick eller Esc väljer en ny källa."""
 from __future__ import annotations
 

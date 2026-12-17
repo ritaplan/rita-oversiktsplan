@@ -2,9 +2,10 @@
 
 Källa: Lantmäteriet, *Nationell dataproduktspecifikation för översiktsplan* 1.0 test 4 (kapitel 6, kvalitetskraven
 ÖP-X01–X07) och *Objekttypskatalog, informationsutbytesmodell Översiktsplan* 1.0 test 4 (reglerna OP-JSON-001–044),
-lästa 2026-10-19, och samma dokument i 1.0 Test 5 (publicerade 2026-11-17, lästa 2026-12-11), som lade till
-OP-JSON-060–062. Specifikationen är i testversion och reglerna kan ändras. Det här är pluginets tolkning av texten;
-Lantmäteriets egen validering i NGP är det som gäller.
+lästa 2026-10-19, samma dokument i 1.0 Test 5 (publicerade 2026-11-17, lästa 2026-12-11), som lade till
+OP-JSON-060–062, och i den gällande versionen 1.0 (publicerad 2026-12-04, läst 2026-12-17), där reglerna och deras
+texter är desamma som i Test 5. Det här är pluginets tolkning av texten; Lantmäteriets egen validering i NGP är det
+som gäller.
 
 OP-JSON-060–062 är enligt Lantmäteriet "krav på system för uppladdning, ej NGP": en fil som bryter mot dem stoppas, och
 kommunens system ska rätta filen före uppladdningen. :mod:`export_lm` gör det (se ``REPLACED_TYPES``,

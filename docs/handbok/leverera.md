@@ -41,7 +41,7 @@ och säger det som en varning (regel OP-JSON-060–062):
 
 Planen behåller sina värden, så planhandlingen, webbkartan och arkivpaketet visar det som kommunen beslutat.
 
-> Kontrollen är pluginets tolkning av Lantmäteriets specifikation (Test 5). Lantmäteriets egen validering i NGP kan
+> Kontrollen är pluginets tolkning av Lantmäteriets specifikation (version 1.0). Lantmäteriets egen validering i NGP kan
 > hitta mer.
 
 ## Spara som JSON-fil
@@ -61,7 +61,7 @@ Du kan spara filen även om kontrollen hittat fel, men då följer filen inte fo
 ## Leverera till NGP
 
 > **Kräver producentbehörighet** för översiktsplan hos Lantmäteriet. Leveransen är **inte provad mot Lantmäteriets
-> riktiga miljö**, och specifikationen är i testversion. Prova i verifieringsmiljön först.
+> riktiga miljö**. Prova i verifieringsmiljön först.
 
 <!-- FILM: leverera-ngp | Ställ in leveransen och leverera till verifieringsmiljön, ca 3 min -->
 

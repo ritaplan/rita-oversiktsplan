@@ -1,7 +1,7 @@
 """Datamodell (GeoPackage-schema) för en översiktsplan enligt Boverkets GIS-databasmodell för ÖP-modellen. Ren Python.
 
-Tabell- och kolumnnamnen följer Boverkets GeoPackage ``databasmodell_op_0.4`` (ÖP-katalogen 2.3 och, enligt Boverket,
-test 5 av Lantmäteriets nationella specifikation för översiktsplan), så att en plan som pluginet skapar har samma
+Tabell- och kolumnnamnen följer Boverkets GeoPackage ``databasmodell_op_1.0`` (ÖP-katalogen 2.4 och version 1.0 av
+Lantmäteriets nationella specifikation för översiktsplan), så att en plan som pluginet skapar har samma
 struktur som Boverkets mall. Allt innehåll pekar på planen med ``oversiktsplan`` (planens objektidentitet); *berör annat
 innehåll* och externa referenser till riksintressen är egna kopplingstabeller, och beslut har tre tabeller.
 Varje innehållstyp är ett lager i tre varianter: ``_polygon``, ``_line`` och ``_point`` (utom Område och
@@ -23,11 +23,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Optional
 
-DATABASMODELL = "0.4"  # Boverkets GIS-databasmodell som tabellerna följer
-SPEC_VERSION = "test 4"  # Lantmäteriets nationella specifikation för översiktsplan som exporten följer
-SCHEMA_VERSION = 5  # pluginets egen schemaversion (1: grundtabellerna; 2: + otilldelad geometri, standardvärden;
+DATABASMODELL = "1.0"  # Boverkets GIS-databasmodell som tabellerna följer
+SPEC_VERSION = "1.0"  # Lantmäteriets nationella specifikation för översiktsplan som exporten följer
+SCHEMA_VERSION = 6  # pluginets egen schemaversion (1: grundtabellerna; 2: + otilldelad geometri, standardvärden;
 # 3: + beslut_op; 4: + precisering i plangeometrin och rita_pilar i utvecklingsinriktningens linjer;
-# 5: Boverkets databasmodell 0.4, se geopackage.upgrade)
+# 5: Boverkets databasmodell 0.4, se geopackage.upgrade; 6: databasmodell 1.0, + anvandningsstatus i mark- och
+# vattenanvändning och utvecklingsinriktning)
 EPSG = 3006  # SWEREF 99 TM, som i Boverkets mall; standard för nya planer
 # Lantmäteriets geometri 2.0.1 (koordinatsystemPlan) tillåter SWEREF 99 TM och de tolv lokala zonerna
 EPSG_CODES = tuple(range(3006, 3019))
@@ -109,6 +110,21 @@ KOMPLETTERANDE_UI = LookupDef("innehall_op_kompletterandeutvecklingsinriktning_l
 _UTBYGGNADSORDNING = FieldDef("utbyggnadsordning", TEXT, "Utbyggnadsordning", multiline=True)
 _SAMBANDSNIVA = FieldDef("sambandsniva_varde", TEXT, "Sambandsnivå", lookup=SAMBANDSNIVA_LOOKUP.name)
 _RI = FieldDef("objektidentitet_ri", TEXT, "Riksintressets objektidentitet", length=38)
+# Användningsstatus (Lantmäteriets specifikation 1.0, Boverkets databasmodell 1.0): fri text där kommunen själv väljer
+# och beskriver värdena, till exempel om användningen är befintlig, utvecklad eller ny. Förslagen går att skriva över.
+STATUS_FIELD = "anvandningsstatus"
+STATUS_SUGGESTIONS = ("befintlig", "utvecklad", "ny")
+_STATUS = FieldDef(STATUS_FIELD, TEXT, "Användningsstatus")
+STATUS_CATEGORIES = ("utvecklingsinriktning", "markochvattenanvandning")  # lagren som har fältet
+
+
+def normalized_status(text) -> "str | None":
+    """Användningsstatusen som den sparas: utan mellanslag runt, tom = None, och förslagen (befintlig, utvecklad, ny)
+    med små bokstäver, så att symbolerna (även i GeoServer, utan funktioner) känner igen dem."""
+    text = str(text or "").strip()
+    if not text:
+        return None
+    return text.lower() if text.lower() in STATUS_SUGGESTIONS else text
 
 PLAN_AREA_KEY = "plangeometri"
 PLAN_AREA_ALIAS = "Plangeometri"  # lagrets namn i lagerpanelen
@@ -179,6 +195,7 @@ def _innehall(category: Category) -> tuple[FieldDef, ...]:
     fields = [
         *_identitet()[:1],
         FieldDef("vertikal_avgransning", TEXT, "Vertikal avgränsning", choices=AVGRANSNING),
+        *((_STATUS,) if category.key in STATUS_CATEGORIES else ()),  # på samma plats som i Boverkets databasmodell 1.0
         FieldDef("kompletterandeInnehallstyp", TEXT, "Kompletterande innehållstyp", lookup=category.kompletterande),
         FieldDef("namn", TEXT, "Namn"),
         FieldDef("innehallstyp_varde", TEXT, "Innehållstyp", required=True, lookup=category.lookup),
@@ -316,11 +333,12 @@ LAYERS: tuple[LayerDef, ...] = (OVERSIKTSPLAN, *CONTENT_LAYERS, *DOCUMENT_TABLES
 # läggs till i planer från äldre versioner
 ADDED_TABLES: tuple[LayerDef, ...] = (*DRAFT_LAYERS.values(), *DECISION_TABLES)
 # kolumner som lagts till i befintliga tabeller, läggs till i planer från äldre versioner: precisering och rita_pilar
-# (schema 4) och Boverkets databasmodell 0.4 (schema 5)
+# (schema 4), Boverkets databasmodell 0.4 (schema 5) och anvandningsstatus (schema 6, databasmodell 1.0)
 ADDED_COLUMNS: dict[str, tuple[str, ...]] = {
     **{d.name: (PLAN_FIELD,) for d in CONTENT_LAYERS},
+    **{d.name: (PLAN_FIELD, STATUS_FIELD) for d in CONTENT_LAYERS if d.category.key in STATUS_CATEGORIES},
     "innehall_op_plangeometri": ("precisering", PLAN_FIELD),
-    "innehall_op_utvecklingsinriktning_line": (PLAN_FIELD, ARROW_FIELD),
+    "innehall_op_utvecklingsinriktning_line": (PLAN_FIELD, STATUS_FIELD, ARROW_FIELD),
     "dokumentreferens_op": ("avser", "producentens_identitet", "tidsstampel"),
     "innehall_op_beror_annat_innehall": ("objektidentitet", "beror_objektidentitet"),
     "innehall_op_extern_referens_ri": ("objektidentitet", "dokumentreferens_id"),

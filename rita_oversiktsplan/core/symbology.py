@@ -41,11 +41,11 @@ NAME_FIELD = "namn"
 
 def apply(layer: QgsVectorLayer, category: model.Category, lookups: dict[str, list[str]], stages=()) -> None:
     """Sätter lagrets symboler, namnetiketter och skalgräns. ``stages`` är planens etapper i utbyggnadsordningen
-    (``utbyggnad.Stage``), som syns på mark- och vattenanvändningens ytor."""
+    (``utbyggnad.Stage``), som står under namnet på mark- och vattenanvändningens ytor."""
     if category.key == DEVELOPMENT:
         apply_development(layer, lookups.get(category.kompletterande, []))
-    elif stages and category.key == LAND_USE and layer.geometryType() == QgsWkbTypes.GeometryType.PolygonGeometry:
-        apply_stages(layer, category, lookups, stages)
+    elif category.key == LAND_USE and layer.fields().indexOf(model.STATUS_FIELD) >= 0:
+        apply_status(layer, category, lookups)
     else:
         _apply_categorized(layer, category, lookups)
     apply_labels(layer, category, stages)
@@ -61,36 +61,119 @@ def set_stage_widget(layer: QgsVectorLayer, stages) -> None:
     if not stages:
         layer.setEditorWidgetSetup(index, QgsEditorWidgetSetup("TextEdit", {"IsMultiline": True}))
         return
-    choices = [{"Ingen etapp (befintligt)": "{2839923C-8B7D-419E-B84B-CA2FE9B80EC7}"}]  # QGIS tecken för NULL
+    choices = [{"Ingen etapp": "{2839923C-8B7D-419E-B84B-CA2FE9B80EC7}"}]  # QGIS tecken för NULL
     choices += [{stage.label: stage.label} for stage in stages]
     layer.setEditorWidgetSetup(index, QgsEditorWidgetSetup("ValueMap", {"map": choices}))
 
 
-def apply_stages(layer: QgsVectorLayer, category: model.Category, lookups: dict[str, list[str]], stages) -> None:
-    """Mark- och vattenanvändning med utbyggnadsordning: en regel per värde, med en underregel för ytor utan etapp
-    (som förut) och en per etapp, där färgen går från mörk (första etappen) till ljus (sista) och kanten är kraftig och
-    streckad. Bara vanliga jämförelser i filtren, så att stilen fungerar i GeoServer."""
+STATUS_LABELS = {"befintlig": "Befintlig", "utvecklad": "Utvecklad", "ny": "Ny", None: "Utan användningsstatus"}
+
+
+def status_filters(with_stage: bool) -> list[tuple[Optional[str], str, str]]:
+    """(status, etikett, filter) för användningsstatusens regler. Orden känns igen som de skrivs (AssignDialog sparar
+    befintlig/utvecklad/ny med små bokstäver). En yta med etapp i utbyggnadsordningen men utan status räknas som ny.
+    Allt annat (tomt eller kommunens egna ord) ritas som förut. Regeln utan status har ett eget filter, inte ELSE: ett
+    ElseFilter i SLD gäller hela stilen, inte bara regeln ovanför. Bara jämförelser, inga funktioner (GeoServer)."""
+    status = QgsExpression.quotedColumnRef(model.STATUS_FIELD)
+    no_status = f"({status} IS NULL OR {status} = '')"
+    known = ", ".join(QgsExpression.quotedValue(word) for word in model.STATUS_SUGGESTIONS)
+    new = f"{status} = 'ny'"
+    own = f"({status} <> '' AND NOT ({status} IN ({known})))"  # kommunens egna ord
+    without = f"({no_status} OR {own})"
+    if with_stage:
+        stage = QgsExpression.quotedColumnRef(STAGE_FIELD)
+        has_stage = f"({stage} IS NOT NULL AND {stage} <> '')"
+        new = f"({new} OR ({no_status} AND {has_stage}))"
+        without = f"(({no_status} AND NOT {has_stage}) OR {own})"
+    return [(None, STATUS_LABELS[None], without),  # först: symbolen som förut (symbolhanteraren läser den första)
+            ("befintlig", STATUS_LABELS["befintlig"], f"{status} = 'befintlig'"),
+            ("utvecklad", STATUS_LABELS["utvecklad"], f"{status} = 'utvecklad'"),
+            ("ny", STATUS_LABELS["ny"], new)]
+
+
+def apply_status(layer: QgsVectorLayer, category: model.Category, lookups: dict[str, list[str]]) -> None:
+    """Mark- och vattenanvändning: en regel per värde (färgen) med en underregel per användningsstatus (fyllningens
+    styrka och kanten, ``status_symbol``). Linjer och punkter har dessutom skalstegen (``styles.SIZE_STEPS``) under
+    varje status."""
     field = styles.field_for(category.key)
     group = styles.group_for(category.key)
-    stage_field = QgsExpression.quotedColumnRef(STAGE_FIELD)
-    labels = [stage.label for stage in stages]
-    listed = ", ".join(QgsExpression.quotedValue(label) for label in labels)
-    without = f"({stage_field} IS NULL OR NOT ({stage_field} IN ({listed})))"
+    geometry = layer.geometryType()
+    polygon = geometry == QgsWkbTypes.GeometryType.PolygonGeometry
+    filters = status_filters(layer.fields().indexOf(STAGE_FIELD) >= 0)
     root = QgsRuleBasedRenderer.Rule(None)
     for value in [*lookups.get(category.lookup, []), None]:
         style = (styles.style_for(category.key, value) or FALLBACK) if value else Style(styles.UNASSIGNED_COLOR)
         rule = QgsRuleBasedRenderer.Rule(None, 0, 0, _value_filter(field, value), value or UNASSIGNED_LABEL)
-        rule.appendChild(QgsRuleBasedRenderer.Rule(symbol(style, group, layer.geometryType()), 0, 0, without,
-                                                   "Ingen etapp (befintligt)"))
-        for index, label in enumerate(labels):
-            color = styles.stage_color(style.color, index, len(labels))
-            alpha = styles.LAND_USE_ALPHA if group.fill_alpha is None else group.fill_alpha
-            fill = QgsSimpleFillSymbolLayer.create({"color": _rgb(color, alpha), "outline_style": "no"})
-            edge = _stroke(styles.darker(style.color), Group(styles.STAGE_DASH, styles.STAGE_EDGE, group.shape))
-            rule.appendChild(QgsRuleBasedRenderer.Rule(QgsFillSymbol([fill, edge]), 0, 0,
-                                                       _equals(STAGE_FIELD, label), label))
+        # Regeln utan värde är en ELSE-regel; i SLD kan den inte ha underregler med filter, och innehåll som saknar
+        # innehållstyp har ingen status att visa: en symbol som förut (i skalsteg för linjer och punkter).
+        for status, label, expression in (filters if value else [(None, "", "")]):
+            if polygon and not value:
+                rule.setSymbol(status_symbol(style, group, geometry, None))
+                continue
+            if polygon:
+                rule.appendChild(QgsRuleBasedRenderer.Rule(status_symbol(style, group, geometry, status), 0, 0,
+                                                           expression, label))
+                continue
+            child = QgsRuleBasedRenderer.Rule(None, 0, 0, expression, label) if value else rule
+            for inner, outer, factor in styles.SIZE_STEPS:
+                child.appendChild(QgsRuleBasedRenderer.Rule(status_symbol(style, group, geometry, status, factor),
+                                                            inner, outer, "", f"{round(factor * 100)} %"))
+            if value:
+                rule.appendChild(child)
         root.appendChild(rule)
     layer.setRenderer(QgsRuleBasedRenderer(root))
+
+
+def status_symbol(style: Style, group: Group, geometry, status: Optional[str], factor: float = 1.0):
+    """Symbolen för en användningsstatus. Befintlig: blek, ingen kant (tunn ljus linje, liten ljus punkt). Utvecklad:
+    full färg och streckad kant. Ny: mättad och mörkare med kraftig heldragen kant (bred linje, stor punkt med kraftig
+    kant). Utan status: som förut."""
+    polygon = geometry == QgsWkbTypes.GeometryType.PolygonGeometry
+    line = geometry == QgsWkbTypes.GeometryType.LineGeometry
+    if status is None or not style.filled:
+        if polygon:
+            return symbol(style, group, geometry)
+        return _line(style, group, factor) if line else _marker(style, group, factor)
+    dark = styles.darker(style.color)
+    if polygon:
+        alpha = styles.LAND_USE_ALPHA if group.fill_alpha is None else group.fill_alpha
+        if status == "befintlig":
+            return QgsFillSymbol([QgsSimpleFillSymbolLayer.create(
+                {"color": _rgb(styles.existing_color(style.color), alpha), "outline_style": "no"})])
+        if status == "utvecklad":
+            fill = QgsSimpleFillSymbolLayer.create({"color": _rgb(style.color, alpha), "outline_style": "no"})
+            return QgsFillSymbol([fill, _stroke(dark, Group(styles.STATUS_DEVELOPED_DASH,
+                                                            styles.STATUS_DEVELOPED_EDGE, group.shape))])
+        fill = QgsSimpleFillSymbolLayer.create({"color": _rgb(styles.new_color(style.color), alpha),
+                                                "outline_style": "no"})
+        return QgsFillSymbol([fill, _stroke(dark, Group("", styles.STATUS_NEW_EDGE, group.shape))])
+    if line:
+        base = style.line or styles.darker(style.color, 0.65)
+        width = max(1.2 * factor, styles.MIN_LINE_WIDTH)
+        if status == "befintlig":
+            color = tuple(round(c + (255 - c) * 0.45) for c in base)
+            return QgsLineSymbol([_stroke(color, Group("", 1, group.shape),
+                                          width=max(width * styles.STATUS_EXISTING_LINE, styles.MIN_LINE_WIDTH))])
+        if status == "utvecklad":
+            return QgsLineSymbol([_stroke(base, Group(styles.STATUS_DEVELOPED_DASH, 1, group.shape), width=width)])
+        return QgsLineSymbol([_stroke(styles.darker(base, 0.8), Group("", 1, group.shape),
+                                      width=width * styles.STATUS_NEW_LINE)])
+    if _svg_marker(style, group, 1.0) is not None:  # egen punktsymbol: bara storleken skiljer
+        size = {"befintlig": styles.STATUS_EXISTING_POINT, "ny": styles.STATUS_NEW_POINT}.get(status, 1.0)
+        return _marker(style, group, factor * size)
+    base = group.point_size or styles.default_point_size(group.shape)
+    size = max(base * factor, styles.MIN_MARKER_SIZE)
+    props = {"name": group.shape, "angle": str(group.angle), "color": _rgb(style.color),
+             "outline_color": _rgb(dark), "outline_width": "0.3", "size": str(round(size, 2))}
+    if status == "befintlig":
+        props.update({"color": _rgb(styles.existing_color(style.color)), "outline_color": _rgb(style.color),
+                      "size": str(round(size * styles.STATUS_EXISTING_POINT, 2))})
+    elif status == "utvecklad":
+        props.update({"outline_width": "0.5", "outline_style": "dash"})
+    else:
+        props.update({"color": _rgb(styles.new_color(style.color)), "outline_width": "0.8",
+                      "size": str(round(size * styles.STATUS_NEW_POINT, 2))})
+    return QgsMarkerSymbol.createSimple(props)
 
 
 def _apply_categorized(layer: QgsVectorLayer, category: model.Category, lookups: dict[str, list[str]]) -> None:

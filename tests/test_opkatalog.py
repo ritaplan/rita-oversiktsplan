@@ -16,7 +16,7 @@ class CatalogTests(unittest.TestCase):
         self.catalog = opkatalog.bundled()
 
     def test_the_bundled_catalog_is_version_2_3_with_its_source(self):
-        self.assertEqual(self.catalog.version, "2.3")
+        self.assertEqual(self.catalog.version, "2.4")
         self.assertIn("CC0", self.catalog.data["kalla"])
 
     def test_values_carry_name_id_group_and_group_id_like_the_specification(self):
@@ -79,7 +79,12 @@ class ModelTests(unittest.TestCase):
         for name in ("objektidentitet", "innehallstyp_varde", "kompletterandeInnehallstyp", "planhandelse_varde",
                      "illustrativa_granser", "under_ersattning", "utbyggnadsordning"):
             self.assertIn(name, columns)
-        self.assertNotIn("anvandningsstatus", columns)  # borttagen ur ÖP-katalogen 2.0
+        # användningsstatus är fri text (Lantmäteriets specifikation 1.0, Boverkets databasmodell 1.0), inget
+        # katalogvärde, och bara i mark- och vattenanvändning och utvecklingsinriktning
+        self.assertIn("anvandningsstatus", columns)
+        self.assertIsNone(model.layer("innehall_op_markochvattenanvandning_polygon").fields[
+            columns.index("anvandningsstatus")].lookup)
+        self.assertNotIn("anvandningsstatus", [f.name for f in model.layer("innehall_op_lis_polygon").fields])
 
     def test_the_plan_table_also_has_the_municipality_name_the_specification_requires(self):
         self.assertIn("kommunnamn", [f.name for f in model.OVERSIKTSPLAN.fields])

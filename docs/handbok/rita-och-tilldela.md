@@ -17,6 +17,11 @@ ger den sedan innehåll ur ÖP-katalogen med verktyget *Tilldela innehåll*.
    - **Innehållstyp** ur ÖP-katalogen. Katalogens beskrivning visas under.
    - **Namn** och **Precisering** för just det här objektet.
    - För vissa grupper också **Kompletterande innehållstyp**, **Sambandsnivå** och **Utbyggnadsordning**.
+   - För mark- och vattenanvändning och utvecklingsinriktning också **Användningsstatus**: om användningen till
+     exempel är *befintlig*, *utvecklad* eller *ny*. Välj ett av förslagen, ett ord som planen redan använder, eller
+     skriv ett eget. Kommunen bestämmer själv orden. Fältet är frivilligt och följer med i exporten. Kartan visar
+     *befintlig* blek utan kant, *utvecklad* med streckad kant och *ny* mättad med kraftig kant; egna ord ritas som
+     en yta utan status (se [Symbologi](../symbologi.md)).
 5. Klicka på **Tilldela**. Objektet flyttas till rätt lager och ritas med gruppens symbol.
 6. Fortsätt med nästa objekt. *Tilldela innehåll* är aktivt tills du väljer ett annat verktyg.
 

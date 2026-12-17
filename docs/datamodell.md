@@ -2,12 +2,12 @@
 
 Pluginet lagrar en översiktsplan i en GeoPackage-fil med samma tabeller och kolumner som Boverkets
 [GIS-databasmodell för ÖP-modellen](https://www.boverket.se/sv/om-boverket/oppna-data/gis-databas-op-modell/),
-version **0.4** (från pluginets version 0.1.15; tidigare 0.3). Enligt Boverket följer den versionen test 5 av
-Lantmäteriets
+version **1.0** (från pluginets version 0.1.40; tidigare 0.4 från 0.1.15 och 0.3 dessförinnan). Exporten följer
+version 1.0 av Lantmäteriets
 [nationella specifikation för översiktsplan](https://www.lantmateriet.se/sv/nationella-geodataplattformen/datamangder/oversiktsplan/),
-som publicerades 17 november 2026; exporten följer den (se [Kända begränsningar](kanda-begransningar.md)).
+som är gällande sedan december 2026 (se [Kända begränsningar](kanda-begransningar.md)).
 Värdena kommer från Boverkets [ÖP-katalog](https://www.boverket.se/sv/om-boverket/oppna-data/api-for-op-katalogen/),
-version **2.3**. Modellen finns i koden i `rita_oversiktsplan/core/model.py`.
+version **2.4**. Modellen finns i koden i `rita_oversiktsplan/core/model.py`.
 
 ## Tabellerna
 
@@ -51,6 +51,14 @@ beskriver inte kolumnen närmare. Kopplingar till hela planen gäller raden i `o
 (`…_polygon`) med tom geometri. Geometrin är frivillig för innehåll i specifikationen, men mark- och
 vattenanvändningen ska enligt föreskrifterna vara lägesbestämd och kan inte sakna geometri.
 
+## Uppgradering från databasmodell 0.4 (pluginets version 0.1.15–0.1.39)
+
+Databasmodell 1.0 har ett nytt fält, `anvandningsstatus`, i mark- och vattenanvändningens och
+utvecklingsinriktningens tre lager (se nedan). En plan från 0.4 får fältet när den öppnas första gången. Inget annat
+ändras: planen behåller sin katalogversion och ingen data flyttas. En kopia av filen sparas bredvid den,
+`<filnamn>_fore_uppgradering.gpkg`, om det inte redan finns en från en tidigare uppgradering. En plan i PostGIS får
+fältet på samma sätt, för alla planer i schemat.
+
 ## Uppgradering från databasmodell 0.3 (pluginets version 0.1.14 och äldre)
 
 En plan som skapats med en äldre version av pluginet uppgraderas när den öppnas första gången, enligt Boverkets
@@ -88,13 +96,18 @@ rätt att ändra tabellerna öppnar en plan i schemat.
   använder specifikationens kodlista (*fattat*, *överklagat*, *laga kraft*).
 - **Typer.** Datum lagras som datum, ja/nej-fält som booleska fält, och `digitalt_ursprung` som ja/nej (text i
   mallen). Presentationsskalan är ett heltal, som i specifikationen.
-- **Borttaget.** `anvandningsstatus` i mark- och vattenanvändning och utvecklingsinriktning finns kvar i mallen men togs
-  bort ur ÖP-katalogen i version 2.0, så pluginet har den inte.
+- **Användningsstatus.** `anvandningsstatus` i mark- och vattenanvändning och utvecklingsinriktning är fri text
+  (Lantmäteriets specifikation 1.0: kommunen väljer och beskriver värdena själv, till exempel *befintlig*, *utvecklad*
+  eller *ny*). Det är inget värde ur ÖP-katalogen och har ingen uppslagstabell. Det fylls i under *Tilldela innehåll*
+  och följer med i exporten.
 - **Uppslagstabellerna** har samma kolumner överallt (även `grupp_varde` och `gruppreferens`, som mallen har i sex av
-  dem) och fylls med värden ur den medföljande ÖP-katalogen 2.3. Värdena är desamma som i mallen.
-- **Jämförelse med mallfilen.** Pluginets fil har jämförts med Boverkets `databasmodell_op_0.4.gpkg` (hämtad
-  2026-11-07), tabell för tabell, kolumn för kolumn och värde för värde. Alla mallens tabeller och kolumner finns, utom
-  det som står i den här listan.
+  dem) och fylls med värden ur den medföljande ÖP-katalogen 2.4. Värdena är desamma som i mallen.
+- **Jämförelse med mallfilen.** Pluginets fil har jämförts med Boverkets `databasmodell_op_1.0.gpkg` (i
+  *Projektfil översiktsplan QGIS*, daterad 2026-12-04, hämtad 2026-12-17), tabell för tabell och kolumn för kolumn,
+  och värdena i uppslagstabellerna. Alla mallens tabeller och kolumner finns, utom det som står i den här listan.
+- **Boverkets QGIS-projekt.** Mallfilen har ett inbyggt QGIS-projekt (`OP_projekt`, QGIS 3.34) med lagren i grupper,
+  relationerna mellan tabellerna och UUID som standardvärde. Det har provats mot en kopia av pluginets exempelplan:
+  alla 81 lager och 352 relationer gick att läsa. Pluginet använder inte projektet; det har egna formulär och symboler.
 - **Behållet som i mallen:** tabellnamnet `avsnittsbokmärke` (med ä).
 
 ## ÖP-katalogen i pluginet
@@ -103,9 +116,11 @@ Pluginet har en kopia av ÖP-katalogen i `rita_oversiktsplan/data/opkatalog.json
 med `python tools/update_opkatalog.py`. Text och bild i API:et omfattas av CC0 enligt Boverkets användarvillkor.
 
 När en plan skapas kopieras katalogens värden in i planens uppslagstabeller. Planen behåller sedan den
-katalogversionen, utom när pluginet uppgraderar planen till en ny databasmodell (som 0.4, som följer ÖP-katalogen 2.3):
-då får planen pluginets katalog, med värdena som bytt namn omdöpta (se ovan). Boverket säger att en plan får fortsätta i
-den katalogversion som arbetet påbörjades i; i 2.3 har inga värden försvunnit, bara bytt namn.
+katalogversionen. Bara uppgraderingen från databasmodell 0.3 till 0.4 gav planen pluginets katalog (då 2.3), med
+värdena som bytt namn omdöpta (se ovan); uppgraderingen till 1.0 behåller planens katalog. Boverket säger att en plan
+får fortsätta i den katalogversion som arbetet påbörjades i. Från 2.3 till 2.4 har inga värden ändrats: bara kodlistan
+för kommunens ställningstaganden till riksintressen har bytt namn, och riksintressena har fått en längre
+beskrivningstext.
 
 ## Pluginets eget fält i utvecklingsinriktningens linjer
 

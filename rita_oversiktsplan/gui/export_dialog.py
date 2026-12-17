@@ -142,7 +142,7 @@ class ExportDialog(QDialog):
         self.file = QRadioButton("Spara som JSON-fil")
         self.file_box = ChoiceCard(self.file, "file_json.svg")
         self.file_box.body.addWidget(muted(f"Skriver planen i Lantmäteriets format för översiktsplan (Översiktsplan 2.0, "
-                                           f"testversion, {export_lm.MEDIATYP}) till en fil. Den kan granskas, skickas till "
+                                           f"specifikation 1.0, {export_lm.MEDIATYP}) till en fil. Den kan granskas, skickas till "
                                            "NGP-supporten eller laddas upp av en producent."))
 
         self.archive_radio = QRadioButton("Skapa arkivpaket")

@@ -18,7 +18,7 @@ from qgis_app import get_app  # noqa: E402
 get_app()
 
 from qgis.core import (QgsCategorizedSymbolRenderer, QgsFeature, QgsGeometry, QgsProject, QgsRenderContext,  # noqa: E402
-                       QgsSldExportContext, QgsWkbTypes)
+                       QgsRuleBasedRenderer, QgsSldExportContext, QgsWkbTypes)
 
 from rita_oversiktsplan.core import geopackage, model, project, styles, symbology  # noqa: E402
 
@@ -62,7 +62,7 @@ class GeoPackageTests(PlanFileCase):
                           "FROM innehall_op_markochvattenanvandning_lookup")
         self.assertEqual(len(rows), 21)
         self.assertIn(("Bostadsbebyggelse", "2b17bfa0-235d-49ac-8c7d-24afb9f22b8b", "Mark- och vattenanvändning",
-                       "2.3"), rows)
+                       "2.4"), rows)
         planhandelser = [r[0] for r in self.query("SELECT planhandelse_varde FROM planhandelse_lookup")]
         self.assertIn("Angivet innehåll fastställt som inaktuellt", planhandelser)  # ny i katalogen 2.1
 
@@ -80,8 +80,9 @@ class GeoPackageTests(PlanFileCase):
     def test_the_meta_table_records_versions(self):
         meta = geopackage.read_meta(self.path)
         self.assertEqual(meta["schema_version"], str(model.SCHEMA_VERSION))
-        self.assertEqual(meta["databasmodell"], "0.4")
-        self.assertEqual(meta["opkatalog_version"], "2.3")
+        self.assertEqual(meta["databasmodell"], "1.0")
+        self.assertEqual(meta["spec_version"], "1.0")
+        self.assertEqual(meta["opkatalog_version"], "2.4")
 
     def test_an_existing_file_is_never_overwritten(self):
         with self.assertRaises(FileExistsError):
@@ -211,13 +212,14 @@ class LoadPlanTests(PlanFileCase):
 
     def test_land_use_is_drawn_with_one_symbol_per_catalog_value_in_topografi_10_colours(self):
         renderer = self.layers["innehall_op_markochvattenanvandning_polygon"].renderer()
-        self.assertIsInstance(renderer, QgsCategorizedSymbolRenderer)
-        self.assertEqual(renderer.classAttribute(), "innehallstyp_varde")
-        categories = {c.value(): c for c in renderer.categories()}
-        self.assertEqual(len(categories), 21 + 1)  # värdena + "ej vald"
-        bostad = categories["Bostadsbebyggelse"].symbol().symbolLayer(0).color()
+        self.assertIsInstance(renderer, QgsRuleBasedRenderer)  # värde → användningsstatus
+        rules = {r.label(): r for r in renderer.rootRule().children()}
+        self.assertEqual(len(rules), 21 + 1)  # värdena + "ej vald"
+        self.assertIn('"innehallstyp_varde"', rules["Bostadsbebyggelse"].filterExpression())
+        plain = next(c for c in rules["Bostadsbebyggelse"].children() if c.label() == "Utan användningsstatus")
+        bostad = plain.symbol().symbolLayer(0).color()
         self.assertEqual((bostad.red(), bostad.green(), bostad.blue()), (242, 207, 155))  # Topografi 10: Låg bebyggelse
-        self.assertEqual(renderer.categories()[-1].label(), "Innehållstyp ej vald")
+        self.assertEqual(renderer.rootRule().children()[-1].label(), "Innehållstyp ej vald")
 
     def test_content_without_a_type_is_drawn_as_not_chosen(self):
         layer = self.layers["innehall_op_lis_polygon"]
@@ -264,7 +266,7 @@ class LoadPlanTests(PlanFileCase):
         for key in styles.NO_BAND:
             self.assertFalse(styles.GROUPS[key].band, key)
         self.assertIsInstance(self.layers["innehall_op_markochvattenanvandning_polygon"].renderer(),
-                              QgsCategorizedSymbolRenderer)
+                              QgsRuleBasedRenderer)
 
     def test_every_symbol_is_built_from_simple_symbol_layers_only(self):
         for table, layer in self.layers.items():
@@ -272,6 +274,16 @@ class LoadPlanTests(PlanFileCase):
             if isinstance(renderer, QgsCategorizedSymbolRenderer):
                 categories = renderer.categories()
                 symbols = [(c.value(), c.symbol()) for c in categories]
+                most = 2
+            elif "markochvattenanvandning" in table:  # värde → användningsstatus (→ skalsteg)
+                symbols = []
+
+                def leaves(rule, path=""):
+                    for child in rule.children():
+                        if child.symbol() is not None:
+                            symbols.append((f"{path} {child.label()}", child.symbol()))
+                        leaves(child, f"{path} {child.label()}")
+                leaves(renderer.rootRule())
                 most = 2
             elif table.endswith(("_line", "_point")) and table.startswith("innehall_op_") and \
                     "utvecklingsinriktning" not in table:  # linjer och punkter i skalsteg
