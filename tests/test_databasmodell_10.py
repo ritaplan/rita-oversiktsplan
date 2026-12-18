@@ -221,6 +221,13 @@ class StatusSymbolTests(unittest.TestCase):
         for (status, stage), expected in cases.items():
             self.assertEqual(self.status_of(status, stage), [expected], (status, stage))
 
+    def test_a_status_typed_with_capitals_in_the_attribute_table_is_drawn(self):
+        cases = {"Befintlig": "Befintlig", "UTVECKLAD": "Utvecklad", "Ny": "Ny", "NY": "Ny",
+                 "nY": "Utan användningsstatus", "Förtätning": "Utan användningsstatus"}
+        for status, expected in cases.items():
+            self.assertEqual(self.status_of(status), [expected], status)
+            self.assertEqual(self.status_of(status, "Etapp 1"), [expected], status)
+
     def test_the_statuses_differ_in_fill_and_edge(self):
         rules = self.bostad()
         plain, existing, developed, new = (rules[STATUS_LABELS[k]].symbol() for k in
@@ -256,13 +263,18 @@ class StatusSymbolTests(unittest.TestCase):
             sld = self.layers[table].exportSldStyleV3(context).toString()
             self.assertEqual(list(context.errors()), [], table)
             self.assertNotIn("<ogc:Function", sld, table)
-            for word in model.STATUS_SUGGESTIONS:
-                self.assertIn(f"<ogc:Literal>{word}</ogc:Literal>", sld, table)
+            for spelling in model.STATUS_SPELLINGS:
+                self.assertIn(f"<ogc:Literal>{spelling}</ogc:Literal>", sld, table)
             self.assertIn("stroke-dasharray", sld, table)
 
     def test_the_model_normalizes_only_the_suggested_words(self):
         self.assertEqual([model.normalized_status(t) for t in (" BEFINTLIG", "Utvecklad ", "", None, "Omvandling")],
                          ["befintlig", "utvecklad", None, None, "Omvandling"])
+
+    def test_the_web_map_recognizes_the_same_spellings_as_the_map(self):
+        self.assertEqual([model.recognized_status(t) for t in ("ny", "Ny", "NY", "BEFINTLIG", "Utvecklad")],
+                         ["ny", "ny", "ny", "befintlig", "utvecklad"])
+        self.assertEqual([model.recognized_status(t) for t in ("nY", "", None, "Förtätning")], [None] * 4)
 
 
 if __name__ == "__main__":

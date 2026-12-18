@@ -114,6 +114,11 @@ _RI = FieldDef("objektidentitet_ri", TEXT, "Riksintressets objektidentitet", len
 # och beskriver värdena, till exempel om användningen är befintlig, utvecklad eller ny. Förslagen går att skriva över.
 STATUS_FIELD = "anvandningsstatus"
 STATUS_SUGGESTIONS = ("befintlig", "utvecklad", "ny")
+# Stavningarna som kartan känner igen för varje förslag: små bokstäver (som Tilldela innehåll sparar), stor
+# begynnelsebokstav och versaler, för det som skrivs direkt i attributtabellen. Kartans filter har bara jämförelser,
+# inga funktioner som lower(), så att stilen fungerar i GeoServer; andra blandningar (till exempel "nY") känns inte igen.
+STATUS_SPELLINGS = {spelling: word for word in STATUS_SUGGESTIONS
+                    for spelling in (word, word.capitalize(), word.upper())}
 _STATUS = FieldDef(STATUS_FIELD, TEXT, "Användningsstatus")
 STATUS_CATEGORIES = ("utvecklingsinriktning", "markochvattenanvandning")  # lagren som har fältet
 
@@ -125,6 +130,12 @@ def normalized_status(text) -> "str | None":
     if not text:
         return None
     return text.lower() if text.lower() in STATUS_SUGGESTIONS else text
+
+
+def recognized_status(text) -> "str | None":
+    """Förslaget (befintlig, utvecklad, ny) som kartan ritar för ``text``, eller None för tomt och kommunens egna ord.
+    Samma stavningar som symbolernas filter (``STATUS_SPELLINGS``)."""
+    return STATUS_SPELLINGS.get(str(text or ""))
 
 PLAN_AREA_KEY = "plangeometri"
 PLAN_AREA_ALIAS = "Plangeometri"  # lagrets namn i lagerpanelen

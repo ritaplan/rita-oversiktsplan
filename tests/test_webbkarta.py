@@ -450,7 +450,7 @@ class ExportTests(ToolCase):
         layer.startEditing()
         for feature in layer.getFeatures():
             if feature["objektidentitet"] == HOUSES:
-                layer.changeAttributeValue(feature.id(), layer.fields().indexOf(model.STATUS_FIELD), "ny")
+                layer.changeAttributeValue(feature.id(), layer.fields().indexOf(model.STATUS_FIELD), "Ny")  # skrivet i attributtabellen
             else:
                 layer.changeAttributeValue(feature.id(), layer.fields().indexOf("utbyggnadsordning"), "Etapp 1")
         self.assertTrue(layer.commitChanges(), layer.commitErrors())

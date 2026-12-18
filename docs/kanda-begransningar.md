@@ -12,7 +12,9 @@ under [Issues](https://github.com/ritaplan/rita-oversiktsplan/issues).
 - **Utbyggnadsordningen** syns bara som text under namnet. En yta med etapp men utan användningsstatus ritas som
   ny. Etappens text i fältet är pluginets format, `namn (period)`; Lantmäteriets format har bara fritext.
 - **Användningsstatusen i kartan** känner bara igen *befintlig*, *utvecklad* och *ny*. I *Tilldela innehåll* sparas de
-  med små bokstäver; skriver man dem i attributtabellen med stor bokstav ritas ytan som om den saknade status.
+  med små bokstäver. I attributtabellen känns de också igen med stor begynnelsebokstav (*Ny*) och med versaler (*NY*),
+  men en annan blandning (*nY*) ritas som om ytan saknade status: stilen för GeoServer kan inte göra om till små
+  bokstäver.
   Utvecklingsinriktningen ritas inte efter status. Den blekare tonen för befintlig gör att närliggande färger (till
   exempel olika slags bebyggelse) blir svårare att skilja åt. Stilen för GeoServer är bara kontrollerad som fil.
 - **Bården på överläggens ytor i GeoServer är inte provad.** Den är en kantlinje med förskjutning (`PerpendicularOffset` i SLD); i QGIS hamnar den alltid innanför kanten, men GeoServer kan förskjuta den utåt beroende på åt vilket håll ytans kant är ritad.

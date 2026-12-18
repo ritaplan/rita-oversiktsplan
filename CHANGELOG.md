@@ -2,6 +2,15 @@
 
 Formatet följer [Keep a Changelog](https://keepachangelog.com/sv/1.1.0/), versionsnumren [Semantic Versioning](https://semver.org/lang/sv/).
 
+## [Ej utgivet]
+
+- **Användningsstatus med stor bokstav ritas.** Skrivs *Ny*, *Befintlig* eller *Utvecklad* (eller *NY* och så vidare)
+  direkt i attributtabellen får ytan nu sin status i kartan, i stilen för GeoServer och i webbkartan. Tidigare kändes
+  bara små bokstäver igen, och ytan ritades som om den saknade status. Andra blandningar (*nY*) känns fortfarande inte
+  igen, eftersom stilen för GeoServer bara har vanliga jämförelser.
+- Ändrade filer: `core/model.py`, `core/symbology.py`, `core/webbkarta.py`, `tests/test_databasmodell_10.py`,
+  `tests/test_webbkarta.py`, Symbologi, Kända begränsningar.
+
 ## [0.1.42] – nya kartbilder i exemplet på planhandling
 
 - **Kartbilderna i exemplet på planhandling är gjorda om** med symbolerna för användningsstatus: nya områden (Norrby,

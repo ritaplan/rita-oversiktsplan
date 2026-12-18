@@ -70,14 +70,20 @@ STATUS_LABELS = {"befintlig": "Befintlig", "utvecklad": "Utvecklad", "ny": "Ny",
 
 
 def status_filters(with_stage: bool) -> list[tuple[Optional[str], str, str]]:
-    """(status, etikett, filter) för användningsstatusens regler. Orden känns igen som de skrivs (AssignDialog sparar
-    befintlig/utvecklad/ny med små bokstäver). En yta med etapp i utbyggnadsordningen men utan status räknas som ny.
+    """(status, etikett, filter) för användningsstatusens regler. Orden känns igen med små bokstäver (som AssignDialog
+    sparar dem), med stor begynnelsebokstav och med versaler (``model.STATUS_SPELLINGS``), så att det som skrivs i
+    attributtabellen också ritas. En yta med etapp i utbyggnadsordningen men utan status räknas som ny.
     Allt annat (tomt eller kommunens egna ord) ritas som förut. Regeln utan status har ett eget filter, inte ELSE: ett
     ElseFilter i SLD gäller hela stilen, inte bara regeln ovanför. Bara jämförelser, inga funktioner (GeoServer)."""
     status = QgsExpression.quotedColumnRef(model.STATUS_FIELD)
     no_status = f"({status} IS NULL OR {status} = '')"
-    known = ", ".join(QgsExpression.quotedValue(word) for word in model.STATUS_SUGGESTIONS)
-    new = f"{status} = 'ny'"
+
+    def spelled(word: str) -> str:
+        return ", ".join(QgsExpression.quotedValue(s) for s, w in model.STATUS_SPELLINGS.items() if w == word)
+
+    is_ = {word: f"{status} IN ({spelled(word)})" for word in model.STATUS_SUGGESTIONS}
+    known = ", ".join(QgsExpression.quotedValue(spelling) for spelling in model.STATUS_SPELLINGS)
+    new = is_["ny"]
     own = f"({status} <> '' AND NOT ({status} IN ({known})))"  # kommunens egna ord
     without = f"({no_status} OR {own})"
     if with_stage:
@@ -86,8 +92,8 @@ def status_filters(with_stage: bool) -> list[tuple[Optional[str], str, str]]:
         new = f"({new} OR ({no_status} AND {has_stage}))"
         without = f"(({no_status} AND NOT {has_stage}) OR {own})"
     return [(None, STATUS_LABELS[None], without),  # först: symbolen som förut (symbolhanteraren läser den första)
-            ("befintlig", STATUS_LABELS["befintlig"], f"{status} = 'befintlig'"),
-            ("utvecklad", STATUS_LABELS["utvecklad"], f"{status} = 'utvecklad'"),
+            ("befintlig", STATUS_LABELS["befintlig"], is_["befintlig"]),
+            ("utvecklad", STATUS_LABELS["utvecklad"], is_["utvecklad"]),
             ("ny", STATUS_LABELS["ny"], new)]
 
 
