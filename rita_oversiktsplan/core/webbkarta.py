@@ -296,7 +296,7 @@ def usage_status(feature) -> Optional[str]:
         return None
     status = plain(feature[model.STATUS_FIELD])
     if status:
-        return status if status in model.STATUS_SUGGESTIONS else None
+        return model.recognized_status(status)
     return "ny" if _has_stage(feature) else None
 
 

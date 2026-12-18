@@ -167,7 +167,8 @@ gråskala, utskrivet och för den som är färgblind.
 | utan status | som ovan | som ovan | som ovan |
 
 Orden känns igen oavsett stora och små bokstäver när de fylls i under *Tilldela innehåll* (de sparas med små
-bokstäver). Kommunens egna ord ritas som *utan status*. **En yta med etapp i utbyggnadsordningen men utan status
+bokstäver). Skrivs de direkt i attributtabellen känner kartan igen dem med små bokstäver, med stor begynnelsebokstav
+(*Ny*) och med versaler (*NY*), men inte andra blandningar (*nY*). Kommunens egna ord ritas som *utan status*. **En yta med etapp i utbyggnadsordningen men utan status
 ritas som ny.** Etappen syns bara som text, under namnet i kartan; etapperna har ingen egen symbol. (Att bara göra
 färgen mörkare gjorde gult till oliv, som såg ut som en annan användning: den nya färgen blir därför mättad i samma
 färgton.) Innehåll utan innehållstyp ritas som förut, oavsett status. Utvecklingsinriktningen ritas inte efter status:
