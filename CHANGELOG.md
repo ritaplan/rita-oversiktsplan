@@ -2,7 +2,7 @@
 
 Formatet följer [Keep a Changelog](https://keepachangelog.com/sv/1.1.0/), versionsnumren [Semantic Versioning](https://semver.org/lang/sv/).
 
-## [Ej utgivet]
+## [0.1.43] – användningsstatus med stor bokstav ritas
 
 - **Användningsstatus med stor bokstav ritas.** Skrivs *Ny*, *Befintlig* eller *Utvecklad* (eller *NY* och så vidare)
   direkt i attributtabellen får ytan nu sin status i kartan, i stilen för GeoServer och i webbkartan. Tidigare kändes
