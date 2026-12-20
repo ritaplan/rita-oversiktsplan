@@ -24,7 +24,10 @@ under [Issues](https://github.com/ritaplan/rita-oversiktsplan/issues).
 - **Kartbilden är inte färdig.** Arbete pågår med hur planen visas i kartan: symbologin (färger, kantlinjer och punktsymboler per innehållstyp) och presentationen i övrigt kommer att ändras. Se [Symbologi](symbologi.md).
 - **Kontroll mot specifikationen.** Exporten kontrollerar Lantmäteriets regler (OP-JSON-… och ÖP-X…) så som pluginet
   tolkar dem ur objekttypskatalogen och dataproduktspecifikationen (version 1.0). Den är inte provad mot Lantmäteriets
-  validering i NGP, och den validerar inte mot JSON-schemat (ÖP-X01).
+  validering i NGP. Filen kontrolleras också mot Lantmäteriets JSON-schema (ÖP-X01), men först när exporten och
+  reglerna inte hittat några fel, så att samma fel inte visas två gånger. Kontrollen är pluginets egen (inget extra
+  paket behövs) och klarar de delar av JSON Schema som Lantmäteriets scheman använder. GeoJSON-delarna, som schemat
+  hämtar från geojson.org, kontrolleras mot pluginets egen motsvarighet efter GeoJSON-standarden.
 - **Ändring av översiktsplanen** är pluginets tolkning av hur en ändring ska se ut i Lantmäteriets format: ändringen
   är ett eget beslut som påverkar innehållet i ändringen, och innehållet har ändringens datum påbörjat och
   planhändelse. Ett beslut utan datum räknas som en pågående ändring och exporteras inte. Bara en ändring kan pågå åt
