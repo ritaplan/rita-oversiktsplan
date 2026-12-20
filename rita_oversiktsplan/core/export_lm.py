@@ -32,11 +32,12 @@ from typing import Any, Optional
 from qgis.core import NULL, QgsGeometry, QgsWkbTypes
 from qgis.PyQt.QtCore import QDate, QDateTime
 
-from . import beslut, model, opkatalog, relations, rules
+from . import beslut, model, opkatalog, relations, rules, schemakontroll
 from .project import draft_layers, layer_in_group, plan_storage
 
 MEDIATYP = "application/vnd.lm.oversiktsplan.v2+json"
 SCHEMA = "https://namespace.lantmateriet.se/distribution/geodatakatalog/oversiktsplan/v2/oversiktsplan-2.0.json"
+SCHEMA_FILE = "oversiktsplan-2.0.json"  # samma schema, i data/schemas
 DECIMALS = 3
 FEL, VARNING = "fel", "varning"
 LAND_USE = "markochvattenanvandning"
@@ -494,7 +495,20 @@ def export(group) -> tuple[dict, list[Problem]]:
     for finding in rules.check(collection, opkatalog.bundled()):
         table, fid = plan.where.get(finding.identity, (None, None)) if finding.identity else (None, None)
         plan.problem(finding.level, f"[{finding.rule}] {finding.text}", table, fid)
+    if not any(p.level == FEL for p in plan.problems):
+        _check_schema(plan, collection)
     return collection, plan.problems
+
+
+def _check_schema(plan: _Plan, collection: dict) -> None:
+    """ÖP-X01: filen ska följa Lantmäteriets JSON-schema. Görs bara när exporten och reglerna inte hittat några fel,
+    eftersom ett fel där (till exempel ett obligatoriskt fält som saknas) annars skulle visas en gång till här."""
+    features = collection["features"]
+    for error in schemakontroll.validate(collection, SCHEMA_FILE):
+        props = features[error.feature].get("properties") or {} if error.feature is not None else {}
+        identity = props.get("objektidentitet") if isinstance(props, dict) else None
+        table, fid = plan.where.get(identity, (None, None)) if identity else (None, None)
+        plan.problem(FEL, f"[ÖP-X01] Filen följer inte Lantmäteriets JSON-schema: {error.where}: {error.text}", table, fid)
 
 
 def dumps(collection: dict) -> str:

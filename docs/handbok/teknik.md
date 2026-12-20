@@ -260,8 +260,12 @@ Kontrollen har två delar:
 2. **Reglerna** (`core/rules.py`) kontrolleras på den färdiga exportfilen: Lantmäteriets kvalitetskrav ÖP-X01–X07 och
    reglerna OP-JSON-001–044. Varje fynd har regelns id.
 
-Spikar räknas som hörn där vinkeln mellan två linjesegment är högst 12° (ÖP-X05). Kontrollen validerar inte mot
-JSON-schemat (ÖP-X01).
+3. **JSON-schemat** (`core/schemakontroll.py`, ÖP-X01): när de två första delarna inte hittat några fel kontrolleras
+   filen mot Lantmäteriets schema `oversiktsplan-2.0.json`, som följer med pluginet i `data/schemas`. Felen visar var i
+   filen de sitter, till exempel `features[3].properties.datumPlanhandelse`. Kontrollen är skriven i ren Python, utan
+   extra paket, och delas med Rita Detaljplan.
+
+Spikar räknas som hörn där vinkeln mellan två linjesegment är högst 12° (ÖP-X05).
 
 ## Leveransen till NGP
 

@@ -2,6 +2,16 @@
 
 Formatet följer [Keep a Changelog](https://keepachangelog.com/sv/1.1.0/), versionsnumren [Semantic Versioning](https://semver.org/lang/sv/).
 
+## [Ej utgivet]
+
+- **Kontroll mot Lantmäteriets JSON-schema (ÖP-X01).** Leverans och export kontrollerar nu också att filen följer
+  schemat `oversiktsplan-2.0.json`: att alla obligatoriska uppgifter finns, att inga okända uppgifter följer med och att
+  datum, tidpunkter, UUID:er, kommunkoden och geometrierna har rätt form. Varje fel visar var i filen det sitter.
+  Kontrollen görs när exporten och reglerna inte hittat några andra fel. Den är skriven i ren Python, så inget nytt
+  paket behövs, och samma kontroll finns i Rita Detaljplan.
+- Ändrade filer: `core/schemakontroll.py` (ny), `core/export_lm.py`, `tests/test_schemakontroll.py` (ny), Kända
+  begränsningar, handbokens Teknik.
+
 ## [0.1.43] – användningsstatus med stor bokstav ritas
 
 - **Användningsstatus med stor bokstav ritas.** Skrivs *Ny*, *Befintlig* eller *Utvecklad* (eller *NY* och så vidare)
