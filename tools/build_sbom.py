@@ -3,7 +3,9 @@
     python tools/build_sbom.py           # skriver dist/rita_oversiktsplan-<version>.sbom.cdx.json och .zip.sha256
 
 SBOM:en följer CycloneDX 1.5 (JSON). Den beskriver pluginet, det som följer med i zip-filen (data från Boverket,
-Lantmäteriet, SCB och Library of Congress) och det pluginet kräver men inte levererar (QGIS med Python, PyQt, GDAL).
+Lantmäteriet, SCB och Library of Congress, och JavaScript-biblioteken OpenLayers och proj4js i webbkartan) och det
+pluginet kräver men inte levererar (QGIS med Python, PyQt, GDAL). Skriptet avbryter också om webbkartan fått en
+JavaScript-fil som varken är pluginets egen eller finns i ``BUNDLED_CODE``.
 Pluginet har inga andra beroenden: skriptet läser alla importer i koden och avbryter om det dyker upp ett paket som
 inte är QGIS eller standardbiblioteket. Då måste
 listan i ``KNOWN_THIRD_PARTY`` och dokumentet docs/sakerhet.md uppdateras medvetet. Zip-filen byggs först med
@@ -39,6 +41,20 @@ BUNDLED_DATA = [
      "Library of Congress villkor", "https://www.loc.gov/standards/premis/"),
 ]
 
+# Kod från andra som följer med i zip-filen, oförändrad (se NOTICE.md):
+# (sökväg under repots rot, namn, version, leverantör, licens (SPDX), purl, källa)
+BUNDLED_CODE = [
+    (f"{PLUGIN}/webbkarta/vendor/ol.js", "OpenLayers", "10.11.0", "OpenLayers Contributors", "BSD-2-Clause",
+     "pkg:npm/ol@10.11.0", "https://openlayers.org/"),
+    (f"{PLUGIN}/webbkarta/vendor/ol.css", "OpenLayers (stilmall)", "10.11.0", "OpenLayers Contributors", "BSD-2-Clause",
+     "pkg:npm/ol@10.11.0", "https://openlayers.org/"),
+    (f"{PLUGIN}/webbkarta/hajk/proj4.js", "proj4js", "2.19.10", "proj4js contributors", "MIT",
+     "pkg:npm/proj4@2.19.10", "https://github.com/proj4js/proj4js"),
+]
+# webbkartans egna skript (skrivna för pluginet); all annan JavaScript ska stå i BUNDLED_CODE
+OWN_SCRIPTS = {f"{PLUGIN}/webbkarta/textkarta.js", f"{PLUGIN}/webbkarta/origo/origo.js",
+               f"{PLUGIN}/webbkarta/hajk/hajk.js"}
+
 # Krävs av pluginet men levereras inte med det: (namn, version, kommentar)
 PLATFORM = [
     ("QGIS", ">=4.0", "Pluginet körs i QGIS och kräver 4.0 eller senare (qgisMinimumVersion i metadata.txt)."),
@@ -54,6 +70,12 @@ def sha256(path: Path) -> str:
         for block in iter(lambda: handle.read(1 << 20), b""):
             digest.update(block)
     return digest.hexdigest()
+
+
+def content_sha256(path: Path) -> str:
+    """Kontrollsumman för filen som den ligger i zip-filen: textfiler med LF (``build_zip.normalized``), även om
+    arbetskopian på Windows har CRLF. Annars stämmer SBOM:en bara med zip-filen när den byggs på Linux."""
+    return hashlib.sha256(build_zip.normalized(path.read_bytes())).hexdigest()
 
 
 def third_party_imports(root: Path = ROOT) -> set[str]:
@@ -74,8 +96,23 @@ def check_dependencies(root: Path = ROOT) -> None:
                          + ". Lägg till dem i KNOWN_THIRD_PARTY och PLATFORM här och i docs/sakerhet.md.")
 
 
+def check_bundled_code(root: Path = ROOT) -> None:
+    listed = {relative for relative, *_ in BUNDLED_CODE} | OWN_SCRIPTS
+    found = {path.relative_to(root).as_posix() for pattern in ("*.js", "*.mjs") for path in (root / PLUGIN).rglob(pattern)}
+    unknown = found - listed
+    if unknown:
+        raise SystemExit("Zip-filen får JavaScript som inte finns i materiallistan: " + ", ".join(sorted(unknown))
+                         + ". Lägg till filen i BUNDLED_CODE (eller OWN_SCRIPTS) här och i NOTICE.md.")
+    for relative, name, code_version, *_ in BUNDLED_CODE:  # ett uppdaterat bibliotek måste få ny version i listan
+        path = root / relative
+        if relative.endswith(".js") and path.is_file() and code_version not in path.read_text(encoding="utf-8"):
+            raise SystemExit(f"{relative} är inte {name} {code_version}: uppdatera versionen i BUNDLED_CODE och "
+                             "NOTICE.md.")
+
+
 def build_sbom(root: Path = ROOT, zip_path: Path | None = None) -> dict:
     check_dependencies(root)
+    check_bundled_code(root)
     meta = build_zip.read_metadata(root)
     version = build_zip.version(root)
     app_ref = f"pkg:github/ritaplan/rita-oversiktsplan@v{version}"
@@ -86,10 +123,20 @@ def build_sbom(root: Path = ROOT, zip_path: Path | None = None) -> dict:
         ref = f"file:{relative}"
         components.append({
             "type": "data", "bom-ref": ref, "name": name, "supplier": {"name": supplier},
-            "hashes": [{"alg": "SHA-256", "content": sha256(path)}],
+            "hashes": [{"alg": "SHA-256", "content": content_sha256(path)}],
             "licenses": [{"license": {"name": terms}}],
             "externalReferences": [{"type": "website", "url": source}],
             "properties": [{"name": "path-in-package", "value": relative}],
+        })
+        refs.append(ref)
+    for relative, name, code_version, supplier, license_id, purl, source in BUNDLED_CODE:
+        ref = f"file:{relative}"
+        components.append({
+            "type": "library", "bom-ref": ref, "name": name, "version": code_version, "supplier": {"name": supplier},
+            "purl": purl, "hashes": [{"alg": "SHA-256", "content": content_sha256(root / relative)}],
+            "licenses": [{"license": {"id": license_id}}],
+            "externalReferences": [{"type": "website", "url": source}],
+            "properties": [{"name": "path-in-package", "value": relative}, {"name": "bundled", "value": "true"}],
         })
         refs.append(ref)
     for name, platform_version, note in PLATFORM:

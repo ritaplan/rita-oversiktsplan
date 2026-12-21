@@ -66,7 +66,7 @@ def background_id(map_name: str) -> str:
 
 
 def check_map_name(map_name: str) -> None:
-    if not MAP_NAME.match(map_name):
+    if not MAP_NAME.fullmatch(map_name):  # inte match: $ godtar en avslutande radbrytning
         raise ValueError(f"Kartans namn i Hajk ({map_name!r}) får bara ha bokstäver a–z, siffror, - och _")
 
 
@@ -249,7 +249,7 @@ def _previous_map(layer_file: Path) -> Optional[str]:
         return None
     for entry in stored if isinstance(stored, list) else [stored]:
         old_id = entry.get("id", "") if isinstance(entry, dict) else ""
-        if old_id.endswith("_plan") and MAP_NAME.match(old_id[:-5]):
+        if old_id.endswith("_plan") and MAP_NAME.fullmatch(old_id[:-5]):
             return old_id[:-5]
     return None
 

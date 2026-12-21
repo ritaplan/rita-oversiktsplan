@@ -9,6 +9,8 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 import build_sbom  # noqa: E402
 import build_zip  # noqa: E402
+import release_assets  # noqa: E402
+import zipfile  # noqa: E402
 
 
 class SbomTest(unittest.TestCase):
@@ -36,10 +38,61 @@ class SbomTest(unittest.TestCase):
         self.assertEqual(listed, {component["bom-ref"] for component in sbom["components"]})
         json.dumps(sbom)  # går att skriva som JSON
 
+    def test_the_javascript_libraries_in_the_web_map_are_listed(self):
+        sbom = build_sbom.build_sbom()
+        libraries = {c["purl"]: c for c in sbom["components"] if c["type"] == "library" and "purl" in c}
+        self.assertTrue({"pkg:npm/ol@10.11.0", "pkg:npm/proj4@2.19.10"} <= set(libraries))
+        for relative, _, version, *_ in build_sbom.BUNDLED_CODE:  # versionen i filen är den som står i listan
+            if relative.endswith(".js"):
+                self.assertIn(version, (ROOT / relative).read_text(encoding="utf-8"), relative)
+
+    def test_an_unlisted_script_stops_the_build(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "rita_oversiktsplan" / "webbkarta").mkdir(parents=True)
+            (root / "rita_oversiktsplan" / "webbkarta" / "lodash.js").write_text("", encoding="utf-8")
+            with self.assertRaises(SystemExit) as stopped:
+                build_sbom.check_bundled_code(root)
+            self.assertIn("lodash.js", str(stopped.exception))
+
+    def test_checksums_are_for_the_file_as_it_is_in_the_zip(self):
+        """En arbetskopia på Windows har CRLF; zip-filen och SBOM:en har LF, så summan blir densamma överallt."""
+        with tempfile.TemporaryDirectory() as folder:
+            lf, crlf = Path(folder) / "lf.json", Path(folder) / "crlf.json"
+            lf.write_bytes(b'{\n  "a": 1\n}\n')
+            crlf.write_bytes(b'{\r\n  "a": 1\r\n}\r\n')
+            self.assertEqual(build_sbom.content_sha256(lf), build_sbom.content_sha256(crlf))
+            self.assertEqual(build_sbom.content_sha256(lf), build_sbom.sha256(lf))
+
     def test_every_bundled_file_exists_and_has_a_checksum(self):
         for component in build_sbom.build_sbom()["components"]:
             if component["type"] == "data":
                 self.assertEqual(len(component["hashes"][0]["content"]), 64)
+
+
+
+class ReleaseAssetsTest(unittest.TestCase):
+    """tools/release_assets.py: kontrollsumma och materiallista bara för en zip-fil med taggens innehåll."""
+
+    def test_a_zip_with_the_same_content_gets_checksum_and_sbom(self):
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)
+            released = build_zip.build(ROOT, folder / "release")
+            sums, sbom = release_assets.make(ROOT, released, folder / "ut")
+            self.assertEqual(sums.read_text(encoding="utf-8").split()[0], build_sbom.sha256(released))
+            app = json.loads(sbom.read_text(encoding="utf-8"))["metadata"]["component"]
+            self.assertEqual(app["hashes"][0]["content"], build_sbom.sha256(released))
+
+    def test_a_zip_that_differs_from_the_tag_is_stopped(self):
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)
+            released = build_zip.build(ROOT, folder / "release")
+            with zipfile.ZipFile(released, "a") as archive:
+                archive.writestr("rita_oversiktsplan/extra.py", "print('hej')\n")
+            with self.assertRaises(SystemExit) as stopped:
+                release_assets.make(ROOT, released, folder / "ut")
+            self.assertIn("extra.py", str(stopped.exception))
+            self.assertFalse((folder / "ut").exists())
 
 
 if __name__ == "__main__":
