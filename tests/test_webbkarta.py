@@ -266,6 +266,56 @@ class PreviewTests(unittest.TestCase):
                 server.stop()
             self.assertFalse(server.running)
 
+    def test_only_the_maps_own_files_are_served_from_a_chosen_folder(self):
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)
+            for name in ("index.html", "plan.json", "logotyp.png", "hemligt.docx", "Avtal.pdf"):
+                (folder / name).write_bytes(b"x")
+            (folder / "bilder").mkdir()
+            (folder / "bilder" / "bild1.png").write_bytes(PNG)
+            (folder / "bilder" / "annat.png").write_bytes(PNG)
+            server = PreviewServer()
+            url = server.start(folder, webbkarta.served)
+            try:
+                for name in ("index.html", "plan.json", "logotyp.png", "bilder/bild1.png"):
+                    with urllib.request.urlopen(url.replace("index.html", name)) as answer:
+                        self.assertEqual(answer.status, 200, name)
+                for name in ("hemligt.docx", "Avtal.pdf", "bilder/annat.png", "bilder/../hemligt.docx",
+                             "%68emligt.docx"):
+                    with self.assertRaises(urllib.error.HTTPError, msg=name):
+                        urllib.request.urlopen(url.replace("index.html", name))
+            finally:
+                server.stop()
+
+    def test_a_request_for_another_host_name_is_refused(self):
+        """DNS-rebinding: en webbsida som låter sitt namn peka på 127.0.0.1 skickar sitt eget namn som Host."""
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "index.html").write_text("<p>hej</p>", encoding="utf-8")
+            server = PreviewServer()
+            url = server.start(folder, webbkarta.served)
+            try:
+                with urllib.request.urlopen(url.replace("127.0.0.1", "localhost")) as answer:
+                    self.assertEqual(answer.status, 200)
+                request = urllib.request.Request(url, headers={"Host": "angripare.example:" + url.split(":")[2][:-11]})
+                with self.assertRaises(urllib.error.HTTPError):
+                    urllib.request.urlopen(request)
+            finally:
+                server.stop()
+
+    def test_the_hajk_map_name_cannot_end_with_a_line_break(self):
+        from rita_oversiktsplan.core import hajk
+        hajk.check_map_name("oversiktsplan_2026")
+        for name in ("oversiktsplan\n", "../karta", "a b", ""):
+            with self.assertRaises(ValueError, msg=repr(name)):
+                hajk.check_map_name(name)
+
+    def test_served_names(self):
+        self.assertTrue(all(webbkarta.served(name) for name in webbkarta.VIEWER_FILES))
+        self.assertTrue(webbkarta.served("rubriktypsnitt.woff2"))
+        self.assertFalse(webbkarta.served("logotyp.exe"))
+        self.assertFalse(webbkarta.served("vendor/annat.js"))
+        self.assertFalse(webbkarta.served(""))
+
 
 
 class AppearanceExportTests(unittest.TestCase):

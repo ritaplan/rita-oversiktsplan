@@ -567,7 +567,7 @@ class OversiktsplanPlugin:
                        f"stegen står i {hajk.README}.")
         else:
             # Genom den lilla webbservern på den här datorn, så att bakgrundskartan syns (inte från disken).
-            QDesktopServices.openUrl(QUrl(self.preview.start(index.parent)))
+            QDesktopServices.openUrl(QUrl(self.preview.start(index.parent, webbkarta.served)))
             self._info(f"Webbkartan är sparad i {folder} och visas i webbläsaren. Lägg mappen på en webbserver "
                        f"för att visa den för andra.")
         if problems:  # efter upplysningen, så att varningen står överst
@@ -613,7 +613,7 @@ class OversiktsplanPlugin:
             index = webbkarta.export(group, document, folder, appearance)
         except (OSError, ValueError) as exc:
             return f"Kunde inte göra webbkartan: {exc}"
-        url = self.preview.start(index.parent)
+        url = self.preview.start(index.parent, webbkarta.served)
         QDesktopServices.openUrl(QUrl(url))
         return None
 

@@ -405,6 +405,21 @@ def export(group, document_path: str | Path, folder: str | Path,
     return folder / "index.html"
 
 
+def served(path: str) -> bool:
+    """Om förhandsvisningen får lämna ut ``path`` (relativ till webbkartans mapp, med /): bara filerna som ``export``
+    skriver, så att annat i en mapp man valt (t.ex. Dokument) inte blir åtkomligt genom servern."""
+    if path in VIEWER_FILES or path in (TEXT_NAME, DATA_NAME, SCRIPT_NAME):
+        return True
+    folder, _, name = path.rpartition("/")
+    if folder == IMAGE_FOLDER:
+        return bool(_OWN_IMAGE.fullmatch(name))
+    if folder:
+        return False
+    stem, dot, suffix = name.rpartition(".")
+    return bool(dot) and ((stem == utseende.LOGO_NAME and f".{suffix}" in utseende.LOGO_TYPES)
+                          or (stem == utseende.FONT_NAME and f".{suffix}" in utseende.FONT_TYPES))
+
+
 def data_script(data: dict, text: str) -> str:
     """plan.js: planens data och texten som ett skript (``window.RITA_DATA``), så att webbkartan också går att öppna
     direkt från disken. Webbläsare hämtar inga filer (plan.json, planhandling.html) till en sida som öppnats så, men

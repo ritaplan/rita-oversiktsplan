@@ -2,6 +2,25 @@
 
 Formatet följer [Keep a Changelog](https://keepachangelog.com/sv/1.1.0/), versionsnumren [Semantic Versioning](https://semver.org/lang/sv/).
 
+## [Ej utgivet]
+
+### Säkerhet
+
+- **Förhandsvisningen av webbkartan lämnar bara ut webbkartans egna filer.** Webbservern på den egna datorn lämnade
+  tidigare ut allt i mappen som webbkartan exporterades till, och svarade oavsett vilket namn webbläsaren frågade efter.
+  Nu lämnas bara filerna som exporten skriver ut, och servern svarar bara på `127.0.0.1` och `localhost`
+  (säkerhetsbeskrivningens fynd 11).
+- **Materiallistan tar med webbkartans JavaScript-bibliotek** (OpenLayers 10.11.0 och proj4js 2.19.10) med version och
+  `purl`, och kontrollsummorna för datafilerna stämmer nu med filerna i zip-filen även när den byggs på Windows (fynd 12).
+- **Kontrollsumma och materiallista läggs automatiskt på varje release.** Det nya arbetsflödet `release-assets.yml`
+  kontrollerar att zip-filen på releasen har samma innehåll som taggen och lägger sedan dit `.zip.sha256` och
+  `.sbom.cdx.json`. Releaserna 0.1.38–0.1.44 saknade dem (fynd 13). Nytt skript: `tools/release_assets.py`.
+- Kartans namn i Hajk-paketet kontrolleras nu hela vägen (ett namn med en avslutande radbrytning godtogs).
+- Säkerhetsbeskrivningen omfattar nu webbkartan och version 0.1.44 (fynd 11–14).
+- Ändrade filer: `core/preview_server.py`, `core/webbkarta.py` (`served`), `core/hajk.py`, `plugin.py`,
+  `tools/build_sbom.py`, `tools/release_assets.py` (ny), `.github/workflows/release-assets.yml` (ny),
+  `tests/test_webbkarta.py`, `tests/test_sbom.py`, säkerhetsbeskrivningen, Utveckling.
+
 ## [0.1.44] – kontroll mot Lantmäteriets JSON-schema
 
 - **Kontroll mot Lantmäteriets JSON-schema (ÖP-X01).** Leverans och export kontrollerar nu också att filen följer

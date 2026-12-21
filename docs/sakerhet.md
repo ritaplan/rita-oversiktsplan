@@ -4,11 +4,15 @@ Det här dokumentet är till för dig som ska bedöma om Rita Översiktsplan kan
 kommuns IT-säkerhetsfunktion. Det beskriver vad pluginet gör, vilka data som rör sig vart, vad som är granskat och vad
 som inte är det. Rapportera säkerhetsbrister enligt [SECURITY.md](../SECURITY.md).
 
-**Omfattning:** version 0.1.27. Första genomgången gjordes för 0.1.13 (2026-11-03). Den bygger på sökningar över hela
+**Omfattning:** version 0.1.44 och det som rättats efter den (kommer i nästa version). Första genomgången gjordes för
+0.1.13 (2026-11-03). Den bygger på sökningar över hela
 koden och på läsning av koden som har nätverk, databas och filhantering. Den 2026-11-25 gicks det igenom som tillkommit
 sedan dess: sökningarna nedan kördes om, och koden för databashanteraren (import, export, kopiering, borttagning och
 skrivskydd), lagrens adresser och visningen av text ur databasen och filer lästes igenom. Genomgången hittade fynd 9 och
-10, som är åtgärdade i 0.1.27. Annat som tillkommit har inte lästs särskilt, men omfattas av sökningarna. Pluginet delar
+10, som är åtgärdade i 0.1.27. Den 2026-12-21 gicks det igenom som tillkommit från 0.1.28 till 0.1.44: webbkartan
+(exporten, förhandsvisningens webbserver, textkartans skript och paketen för Origo och Hajk med deras skript för
+GeoServer och Hajk), JSON-schemakontrollen och symbolhanteraren, samt releaserna på GitHub. Den hittade fynd 11–13.
+Annat som tillkommit har inte lästs särskilt, men omfattas av sökningarna. Pluginet delar
 mycket kod med [Rita Detaljplan](https://github.com/ritaplan/rita-detaljplan), vars
 [säkerhetsbeskrivning](https://github.com/ritaplan/rita-detaljplan/blob/main/docs/sakerhet.md) har samma upplägg.
 
@@ -31,10 +35,10 @@ mycket kod med [Rita Detaljplan](https://github.com/ritaplan/rita-detaljplan), v
 | Skickas data ut från datorn? | Bara när användaren själv väljer det: leverera planen till Lantmäteriet (*Leverera till NGP*), hämta riksintressen från Boverkets karttjänst, eller hämta kommunens yta från SCB när en ny plan skapas. Ingen telemetri, inga analysverktyg, inga uppdateringskontroller i pluginet. *Kontrollera anslutningen* loggar in mot Lantmäteriet när användaren klickar. |
 | Vilka rättigheter behövs? | Inga särskilda. Pluginet körs i QGIS med den inloggade användarens rättigheter. Det installerar inget och ändrar inga systeminställningar. Det startar inga program, förutom att webbläsaren eller filhanteraren öppnas när användaren klickar på en länk. |
 | Körs kod som hämtats utifrån? | Nej. Koden använder inte `eval`, `exec`, `subprocess`, `pickle` eller liknande. |
-| Vilka beroenden finns? | Bara QGIS (med dess Python, Qt och GDAL). Se materiallistan (SBOM) som följer med varje release. |
+| Vilka beroenden finns? | Pluginet kräver bara QGIS (med dess Python, Qt och GDAL). Webbkartan som pluginet exporterar har med sig två JavaScript-bibliotek, OpenLayers och proj4js (se [Beroenden](#beroenden)). Se materiallistan (SBOM) som följer med varje release. |
 | Var lagras lösenord och nycklar? | I QGIS autentiseringsdatabas, aldrig av pluginet. Databaslösenord hanteras av QGIS egna anslutningar. |
 | Finns personuppgifter? | Inga i pluginet. Vid utcheckning och skrivskydd i PostGIS lagras användarnamn och datornamn i planens metadata (fynd 2). Planens egna texter kan i sig innehålla personuppgifter, men de stannar på användarens dator tills användaren själv levererar eller exporterar dem. |
-| Hur kommer pluginet till användaren? | Som zip-fil från GitHub Releases eller via en pluginkälla som pekar på GitHub. Zip-filen byggs reproducerbart, och en kontrollsumma och en materiallista följer med varje release. |
+| Hur kommer pluginet till användaren? | Som zip-fil från GitHub Releases eller via en pluginkälla som pekar på GitHub. Zip-filens innehåll byggs reproducerbart, och en kontrollsumma och en materiallista följer med varje release (läggs dit automatiskt sedan fynd 13). |
 | Är koden granskad? | Av underhållaren med AI-stöd, och automatiskt med CodeQL. **Inte** av en oberoende part. Ingen certifiering finns. |
 | Vem svarar vid en sårbarhet? | Underhållaren, via GitHubs privata rapportering (se [SECURITY.md](../SECURITY.md)). Målet är ett första svar inom 14 dagar. Det är en enskild person på fritiden. |
 
@@ -43,11 +47,11 @@ mycket kod med [Rita Detaljplan](https://github.com/ritaplan/rita-detaljplan), v
 | Område | Bedömning |
 | --- | --- |
 | Körning av kod från indata (`eval`, `exec`, `subprocess`, `pickle`) | Förekommer inte i pluginets kod |
-| Beroenden utanför QGIS och Pythons standardbibliotek | Inga (se [Beroenden](#beroenden)) |
-| Nätverksmål | Fyra: Lantmäteriet (verifiering/produktion) eller en adress som användaren själv anger, Boverkets karttjänst och SCB:s karttjänst |
+| Beroenden utanför QGIS och Pythons standardbibliotek | Inga i pluginet. Webbkartan har med sig OpenLayers 10.11.0 och proj4js 2.19.10, oförändrade (se [Beroenden](#beroenden)) |
+| Nätverksmål | Fyra: Lantmäteriet (verifiering/produktion) eller en adress som användaren själv anger, Boverkets karttjänst och SCB:s karttjänst. Dessutom en liten webbserver för förhandsvisningen av webbkartan, som bara svarar på den egna datorn |
 | Hemligheter | Sparas inte av pluginet, utan i QGIS autentiseringsdatabas |
 | Databasåtkomst | Via QGIS sparade anslutningar, med användarens egna databasrättigheter |
-| Öppna fynd | 5 informativa (fynd 2–5 och 7). Åtgärdade: fynd 8 (medel) i 0.1.24, fynd 6, 9 och 10 (låga) och fynd 1 (felaktig dokumentation) |
+| Öppna fynd | 6 informativa (fynd 2–5, 7 och 14). Åtgärdade: fynd 8 (medel) i 0.1.24, fynd 6, 9, 10 och 11 (låga), fynd 12 och 13 (information) och fynd 1 (felaktig dokumentation) |
 | Distribution | Osignerade zip-filer med kontrollsumma och materiallista, och en pluginkälla som pekar på GitHub (se [Leveranskedja](#leveranskedja-och-distribution)) |
 
 ## Vad pluginet är och vilka rättigheter det har
@@ -72,10 +76,22 @@ Omfång: cirka 16 000 rader Python under `rita_oversiktsplan/` (utan tester).
 | Plandata | Lokal GeoPackage eller PostGIS-schema | QGIS lager | GDAL/SQLite respektive QGIS PostgreSQL-leverantör |
 | Planhandling (Word) | Word-fil som användaren väljer | Ny Word-fil eller webbsida (HTML) som användaren sparar | Läses lokalt med Pythons `zipfile` och `xml.etree`. Originalet ändras inte. Inget nätverk |
 | Arkivpaket | Filer som användaren väljer | En ny mapp med kopior, PREMIS-metadata och scheman | Skrivs lokalt av `core/archive.py`. Originalen rörs inte |
+| Webbkarta | Planens objekt, planhandlingen (Word) och utseendet som användaren väljer | En mapp som användaren väljer, och därifrån den webbserver där organisationen publicerar kartan | Skrivs lokalt av `core/webbkarta.py`, `origo.py` och `hajk.py`. Allt i mappen är tänkt att publiceras. Förhandsvisningen visar mappen i webbläsaren genom en webbserver på `127.0.0.1` (se nedan) |
 
 Nätverksanrop finns bara i `core/ngp_client.py` och i de funktioner som skickas `qgis_get` (`gui/riksintressen_dialog.py`),
 alltså hämtningen av riksintressen och av kommunens yta. Pythons `urllib` används enbart för att tolka och bygga adresser
 (`urllib.parse`), inte för att hämta något. Pluginet skickar ingen telemetri, och det finns inga andra nätverksmål i koden.
+
+**Förhandsvisningen av webbkartan** (`core/preview_server.py`) startar en liten webbserver i QGIS när användaren väljer
+att förhandsvisa eller exportera en fristående webbkarta. Den lyssnar bara på `127.0.0.1` med en slumpvis port, lämnar
+bara ut webbkartans egna filer (inte annat som ligger i mappen), svarar bara när webbläsaren frågar efter `127.0.0.1`
+eller `localhost` och stängs när QGIS stängs eller en ny förhandsvisning startas (fynd 11).
+
+**Webbkartan i webbläsaren** (`webbkarta/textkarta.js` m.fl.) laddar bara filer från sin egen mapp; bakgrundskartan och,
+i Origo- och Hajk-paketen, GeoServer hämtas från de adresser användaren angett. Planhandlingens text görs om till HTML av
+pluginet (`core/planhandling_html.py`), som kodar all text och bara gör länkar till `http(s)://`, e-post och ankare
+klickbara, innan sidan lägger in den. Skripten `konfigurera_geoserver.py` och `installera_i_hajk.py` i paketen körs av
+den som driftar servern, inte av pluginet (fynd 14).
 
 ## Hemligheter och inloggning
 
@@ -144,20 +160,29 @@ Pluginet importerar bara QGIS (`qgis`, `osgeo`/GDAL) och Pythons standardbibliot
 En medföljande kopia av ÖP-katalogen, kommunlistan, Lantmäteriets JSON-scheman och PREMIS-schemat ligger som filer i
 `rita_oversiktsplan/data/` (se [NOTICE.md](../NOTICE.md)).
 
+Webbkartan som pluginet exporterar har med sig två JavaScript-bibliotek, oförändrade från deras npm-paket:
+**OpenLayers 10.11.0** (`webbkarta/vendor/ol.js`, BSD-2-Clause) och **proj4js 2.19.10** (`webbkarta/hajk/proj4.js`, MIT,
+bara i Hajk-paketet). De körs i besökarens webbläsare, inte i QGIS. Inga kända sårbarheter i npm:s databas för de
+versionerna 2026-12-21. Den som publicerar webbkartan bör följa dem som övriga webbbibliotek.
+
 **Materiallista (SBOM).** `tools/build_sbom.py` skapar en materiallista i CycloneDX-format
 (`rita_oversiktsplan-<version>.sbom.cdx.json`) med pluginet, de medföljande datafilerna (med kontrollsummor) och det som
-krävs men inte levereras (QGIS med Python, PyQt och GDAL). Skriptet läser alla importer i koden och avbryter om ett nytt
-paket dyker upp som inte är listat, så listan kan inte tyst bli ofullständig. Den följer med varje release.
+krävs men inte levereras (QGIS med Python, PyQt och GDAL), och sedan fynd 12 även JavaScript-biblioteken med version och
+`purl` (`pkg:npm/ol@10.11.0`, `pkg:npm/proj4@2.19.10`). Skriptet läser alla importer i koden och avbryter om ett nytt
+paket dyker upp som inte är listat, och likaså om webbkartan får en JavaScript-fil som inte är listad eller om ett
+biblioteks version inte stämmer, så listan kan inte tyst bli ofullständig. Den följer med varje release.
 
 Testerna kräver bara QGIS och Pythons `unittest`.
 
 ## Leveranskedja och distribution
 
 - Koden ligger öppet på GitHub under GPL-2.0-eller-senare. Commits och taggar är **inte signerade**.
-- Release-filen (`rita_oversiktsplan-<version>.zip`) byggs reproducerbart av `tools/build_zip.py` (samma innehåll ger samma
-  zip). Från och med 0.1.13 följer en **SHA-256-kontrollsumma** (`.zip.sha256`) och en **materiallista**
-  (`.sbom.cdx.json`) med varje release. Zip-filen är **inte signerad**. Du kan själv kontrollera den: kontrollera taggen i
-  repot, kör `python tools/build_zip.py` och jämför kontrollsumman med den som publicerats.
+- Release-filen (`rita_oversiktsplan-<version>.zip`) byggs reproducerbart av `tools/build_zip.py`: samma källkod ger
+  samma filer i zip-filen, med samma tider och rättigheter. Själva zip-filen kan ändå skilja några byte mellan datorer,
+  eftersom komprimeringen beror på zlib-versionen. Från och med 0.1.13 följer en **SHA-256-kontrollsumma** (`.zip.sha256`)
+  och en **materiallista** (`.sbom.cdx.json`) med varje release. Sedan fynd 13 läggs de dit av arbetsflödet
+  `release-assets.yml` på GitHub, som först kontrollerar att zip-filen på releasen har samma innehåll som taggen.
+  Zip-filen är **inte signerad**. Du kan själv kontrollera den, se [Så kan du verifiera uppgifterna](#så-kan-du-verifiera-uppgifterna).
 - Det finns automatiska kontroller på GitHub (`.github/workflows/`): CodeQL (statisk kodanalys, vid varje ändring och en
   gång i veckan), ruff (kodkontroll), en kontroll att zip-filen blir identisk vid två byggen och att koden inte fått nya
   beroenden, samt OpenSSF Scorecard. Dependabot håller de fastlåsta versionerna av dessa verktyg uppdaterade. Testsviten
@@ -258,11 +283,52 @@ Ingen kod kunde köras. *Åtgärd:* sådan text visas som ren text eller kodas (
 `tests/test_untrusted_text.py`. Ställena har letats upp genom sökning, men det kan finnas fler med samma beteende och
 låga effekt.
 
+### 11. Förhandsvisningen lämnade ut hela den valda mappen (låg, åtgärdad efter 0.1.44)
+
+Förhandsvisningens webbserver (sedan 0.1.29) lämnade ut alla filer i mappen som webbkartan exporterades till, inte bara
+webbkartans. Exporterade man till en mapp med annat i, till exempel Dokument, kunde andra program på datorn läsa de
+filerna genom servern så länge QGIS var öppet. På en delad dator, till exempel en terminalserver, gäller det även andra
+användare, eftersom `127.0.0.1` delas. Servern kontrollerade inte heller vilket namn webbläsaren frågade efter, så en
+webbsida på nätet hade i teorin kunnat nå den genom att låta sitt eget namn peka på `127.0.0.1` (DNS-rebinding); porten är
+slumpvis och angreppet är inte provat. Ingenting kunde skrivas. *Åtgärd:* servern lämnar bara ut filerna som exporten
+skriver (`webbkarta.served`) och svarar bara på `127.0.0.1` och `localhost`. Test: `tests/test_webbkarta.py`
+(`PreviewTests`).
+
+### 12. Materiallistan saknade webbkartans JavaScript-bibliotek (information, rättad efter 0.1.44)
+
+OpenLayers (sedan 0.1.29) och proj4js (sedan 0.1.31) följer med i zip-filen men stod inte i materiallistan, och
+säkerhetsbeskrivningen sa att det inte fanns några beroenden utöver QGIS. Skriptet kontrollerade bara Pythons importer.
+Bibliotek och versioner stod i NOTICE.md. Dessutom räknades datafilernas kontrollsummor i materiallistan på filen som
+den låg på disken: byggdes releasen på Windows med CRLF-radslut stämde summan inte med filen i zip-filen (som har LF).
+Det gällde Lantmäteriets JSON-schema i materiallistorna sedan 0.1.13. *Åtgärd:* biblioteken står i materiallistan med
+version och `purl`, skriptet stoppar om okänd JavaScript dyker upp eller en version inte stämmer, och kontrollsummorna
+räknas på innehållet som det ligger i zip-filen. Test: `tests/test_sbom.py`.
+
+### 13. Releaser utan kontrollsumma och materiallista (information, rättad efter 0.1.44)
+
+Releaserna 0.1.38–0.1.44 publicerades utan `.zip.sha256` och `.sbom.cdx.json`, trots att detta dokument och
+SECURITY.md lovar dem. Zip-filerna har kontrollerats mot taggarna (2026-12-21): innehållet i 0.1.39–0.1.44 är detsamma
+som taggens, fil för fil. I 0.1.38 skiljer sig en rad i `CHANGELOG.md` från taggen (zip-filen byggdes innan raden
+ändrades); all kod är densamma. *Åtgärd:* arbetsflödet `.github/workflows/release-assets.yml` lägger kontrollsumman och
+materiallistan på varje ny release när den publiceras, efter att ha jämfört zip-filen med taggen, och kan köras för hand
+för en äldre tagg. Releasen stoppas inte av arbetsflödet; ett fel syns i Actions.
+
+### 14. Skripten för GeoServer och Hajk i webbkartans paket (information)
+
+`konfigurera_geoserver.py` loggar in i GeoServers REST-gränssnitt som administratör (Basic-inloggning) och lägger
+databasens användare och lösenord i GeoServers koppling. Lösenorden läses ur miljövariabler eller en `.env`-fil och
+skrivs inte ut. Om `GEOSERVER_URL` är `http://` till en annan dator skickas administratörslösenordet okrypterat.
+`installera_i_hajk.py` skriver i Hajks `layers.json` och kopierar kartan till App_Data. *Rekommendation:* kör skripten
+på servern mot `http://127.0.0.1` eller mot en `https://`-adress, använd en databasanvändare som bara får läsa (som
+skriptet föreslår), och ta bort `.env`-filen efteråt.
+
 ## Det som inte omfattas
 
 - Ingen dynamisk analys, ingen fuzzning och inget penetrationstest.
 - Ingen skanning av beroenden i verktyg: det finns inga externa Python-beroenden i QGIS att skanna, men QGIS, GDAL och
   PostgreSQL ligger utanför pluginets kontroll. Materiallistan gör att en organisation kan göra den kontrollen själv.
+  OpenLayers och proj4js kontrollerades för hand mot npm:s sårbarhetsdatabas 2026-12-21.
+- Webbservern där webbkartan publiceras (rubriker som Content-Security-Policy, Origo, Hajk och GeoServer) bedöms inte.
 - QGIS och GDAL:s egna sårbarheter, till exempel vid inläsning av hotfyllda filer, bedöms inte här.
 - Att Boverkets och SCB:s tjänster är pålitliga. Pluginet litar på svaren som på all annan öppen data och lägger in dem
   som underlag; en användare ska granska det som hämtats.
@@ -287,6 +353,9 @@ låga effekt.
    som ni själva kontrollerar.
 8. **Läs in materiallistan** (`.sbom.cdx.json`) i ert eget verktyg för sårbarhetsbevakning, så att QGIS-versionen som
    pluginet körs i följs upp tillsammans med övriga program.
+9. **Publicerar ni webbkartan:** lägg den på en webbserver med vanliga säkerhetsrubriker (till exempel en
+   Content-Security-Policy som bara tillåter skript från den egna adressen), följ OpenLayers och proj4js i er
+   sårbarhetsbevakning, och kom ihåg att allt i den exporterade mappen blir offentligt.
 
 ## Så kan du verifiera uppgifterna
 
@@ -297,8 +366,14 @@ Get-FileHash rita_oversiktsplan-<version>.zip -Algorithm SHA256
 ```
 
 Värdet ska vara detsamma som i filen `rita_oversiktsplan-<version>.zip.sha256` på releasesidan. Vill du inte lita på att
-filen är oförändrad sedan den laddades upp, hämta taggen `v<version>` från repot, kör `python tools/build_zip.py` och
-jämför kontrollsumman: bygget är reproducerbart, så samma källkod ger exakt samma zip-fil.
+filen är oförändrad sedan den laddades upp, hämta taggen `v<version>` från repot och kör
+
+```
+python tools/release_assets.py --source . --zip rita_oversiktsplan-<version>.zip --ut kontroll
+```
+
+Skriptet bygger zip-filen ur taggen och jämför innehållet fil för fil (namn, CRC-32 och storlek); det stoppar om något
+skiljer. Kontrollsumman för hela zip-filen jämförs inte, eftersom komprimeringen kan skilja mellan datorer.
 
 Sökningar mot källkoden (kör i repots rot):
 
