@@ -16,6 +16,7 @@ from qgis.PyQt.QtWidgets import (QCheckBox, QComboBox, QDateEdit, QDialog, QDial
 
 from ..core import geopackage, model, storage
 from ..core.opkatalog import bundled
+from . import theme
 from .kommun_combo import KommunCombo
 
 
@@ -72,7 +73,7 @@ class NewPlanDialog(QDialog):
         file_form.addRow("Spara i mapp", self.folder)
         self.file_note = QLabel("Planen sparas som .gpkg och QGIS-projektet som .qgz i mappen.")
         self.file_note.setWordWrap(True)
-        self.file_note.setEnabled(False)  # dämpad färg
+        theme.mute(self.file_note)  # dämpad färg
         file_form.addRow("", self.file_note)
 
         self.connection = QComboBox()
@@ -128,7 +129,7 @@ class NewPlanDialog(QDialog):
         self.about = QLabel(f"Planen skapas med Boverkets GIS-databasmodell {model.DATABASMODELL} och värden ur "
                             f"ÖP-katalogen {bundled().version}.")
         self.about.setWordWrap(True)
-        self.about.setEnabled(False)  # dämpad färg
+        theme.mute(self.about)  # dämpad färg
 
         self.buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         self.buttons.button(QDialogButtonBox.StandardButton.Ok).setText("Skapa")

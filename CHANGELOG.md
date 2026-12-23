@@ -4,6 +4,20 @@ Formatet följer [Keep a Changelog](https://keepachangelog.com/sv/1.1.0/), versi
 
 ## [Ej utgivet]
 
+### Nytt
+
+- **Ångra och Gör om för hela åtgärden.** En tilldelning flyttar ytan mellan två lager, men QGIS ångrar ett
+  lager i taget. Ångrade man i innehållets lager försvann ytan helt. De nya knapparna Ångra och Gör om i
+  verktygsfältet tar tillbaka allt som hörde till åtgärden, i alla lager. Ctrl+Z och Ctrl+Skift+Z gör samma sak när ett av planens lager är valt.
+  Det som är sparat går inte att ångra.
+
+### Rättat
+
+- **Läsbart i mörkt tema.** Fel, varningar och grå hjälptexter hade fasta färger som knappt syntes i QGIS mörka tema
+  *Night Mapping*. Färgerna följer nu temat, och den grå hjälptexten är tydligare också i ljust tema.
+- Ändrade filer: `core/undo.py`, `gui/undo_actions.py` och `gui/theme.py` (nya, gemensamma för båda pluginen),
+  `plugin.py`, `gui/toolbar.py`, dialogerna i `gui/`, handboken.
+
 ### Säkerhet
 
 - **Förhandsvisningen av webbkartan lämnar bara ut webbkartans egna filer.** Webbservern på den egna datorn lämnade

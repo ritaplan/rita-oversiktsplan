@@ -13,6 +13,7 @@ from qgis.PyQt.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QD
 
 from ..core import topografi
 from ..core.topografi import Key
+from . import theme
 from .richtext import plain
 
 SETTINGS_KEY = "rita_oversiktsplan/topografi_omklassning"
@@ -52,7 +53,7 @@ class TopografiDialog(QDialog):
         self.setMinimumWidth(720)
         intro = QLabel(INTRO)
         intro.setWordWrap(True)
-        intro.setEnabled(False)
+        theme.mute(intro)
 
         self.file = QgsFileWidget()
         self.file.setFilter("Topografi 10 eller Marktäcke (*.zip *.gpkg)")

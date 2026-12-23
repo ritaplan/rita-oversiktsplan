@@ -25,8 +25,9 @@ from .core import (archive, checkout, content, editing, export_lm, geopackage, i
                    kommunyta, riksintressen, storage, styles, symbol_settings, underlag, utbyggnad)
 from .core import documents, hajk, kartval, origo, utseende, webbkarta
 from .core import ngp_client as ngp
+from .core.undo import UndoHistory
 from .core.preview_server import PreviewServer
-from .core.project import (PlanError, active_plan_group, draft_layers, find_plan_group, is_read_only, layer_in_group,
+from .core.project import (PLAN_PROPERTY, PlanError, active_plan_group, draft_layers, find_plan_group, is_read_only, layer_in_group,
                            load_plan, plan_groups, plan_storage)
 from .gui.about_dialog import AboutDialog
 from .gui.andring_dialog import AndringDialog
@@ -48,6 +49,7 @@ from .gui.database_manager_dialog import DatabaseManagerDialog
 from .gui.select_tool import SelectTool
 from .gui.settings_dialog import SettingsDialog
 from .gui.symbol_dialog import SymbolDialog
+from .gui.undo_actions import UndoActions
 from .gui.webbkarta_dialog import HAJK, ORIGO, WebbkartaDialog
 from .gui.toolbar import PlanToolBar, icon
 
@@ -108,6 +110,8 @@ class OversiktsplanPlugin:
         self.copy_source: Optional[content.Candidate] = None  # Kopiera innehåll: objektet man kopierar från
         self.copy_assignment: Optional[content.Assignment] = None
         self.relate_source: Optional[content.Candidate] = None  # Berör annat innehåll: innehållet man utgår från
+        self.history: Optional[UndoHistory] = None  # ångra hela åtgärder, se core.undo
+        self.undo_actions: Optional[UndoActions] = None
         self.document_window = None  # programmet Skapa bokmärken i planhandling, om det är öppet
         self.preview = PreviewServer()  # förhandsvisningen av webbkartan (bara på den egna datorn)
         self._tasks: list = []  # leveranser till NGP som pågår i bakgrunden
@@ -122,6 +126,8 @@ class OversiktsplanPlugin:
 
     # -- livscykel ----------------------------------------------------------------
     def initGui(self):  # noqa: N802 - namnet krävs av QGIS
+        self.history = UndoHistory()
+        self.undo_actions = UndoActions(self.iface, self.history, self._plan_key, self._info)
         self.toolbar = PlanToolBar(self.iface, self, self.iface.mainWindow())
         self.iface.addToolBar(self.toolbar)
         if hasattr(self.iface, "currentLayerChanged"):  # knapparna följer planen man arbetar med
@@ -161,6 +167,8 @@ class OversiktsplanPlugin:
 
     def unload(self):
         self.preview.stop()
+        if self.undo_actions is not None:
+            self.undo_actions.close()
         project = QgsProject.instance()
         for signal, slot in ((project.readProject, self.project_read), (project.layersAdded, self._watch_layers),
                              (project.layersRemoved, self._refresh_later)):
@@ -414,6 +422,7 @@ class OversiktsplanPlugin:
         importera, tilldela och kopiera kräver att redigeringen är påbörjad (pennan)."""
         if self.toolbar is None:
             return
+        self._watch_history()
         group = active_plan_group(QgsProject.instance(), self.iface.activeLayer())
         is_editing = group is not None and editing.is_editing(group)
         if not is_editing:
@@ -423,6 +432,17 @@ class OversiktsplanPlugin:
         self.toolbar.set_state(group is not None, is_editing,
                                checkout.state(group) if group is not None else checkout.FILE)
         self._apply_label_visibility()  # en plan som just lästs in har sina texter påslagna
+
+    def _plan_key(self) -> Optional[str]:
+        """Den aktiva planens nyckel i ångrahistoriken."""
+        group = active_plan_group(QgsProject.instance(), self.iface.activeLayer())
+        return group.customProperty(PLAN_PROPERTY) if group is not None else None
+
+    def _watch_history(self) -> None:
+        """Ångrahistoriken följer lagren i alla öppna planer, så att den finns kvar när man byter plan."""
+        self.history.watch({group.customProperty(PLAN_PROPERTY): editing.plan_layers(group)
+                            for group in plan_groups(QgsProject.instance())})
+        self.undo_actions.refresh()
 
     def labels_hidden(self) -> bool:
         return self.toolbar is not None and self.toolbar.act_hide_labels.isChecked()

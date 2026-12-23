@@ -83,6 +83,7 @@ Rita Detaljplan.
 | **Checka ut / Checka in** (databas med pil) | För planer i en PostGIS-databas. | [Lagring](lagring.md#checka-ut-och-checka-in) |
 | **Börja redigera** (penna) | Öppnar alla planens lager för redigering. | [Rita och tilldela](rita-och-tilldela.md) |
 | **Avsluta redigering** (diskett) | Sparar eller kastar ändringarna. | [Rita och tilldela](rita-och-tilldela.md#spara) |
+| **Ångra** / **Gör om** (pilar bakåt och framåt) | Tar tillbaka det senaste du gjorde, i alla lager det ändrade. | [Rita och tilldela](rita-och-tilldela.md#ångra) |
 | **Planens uppgifter** (skrivplatta) | Planhändelse, beslut, underlag, etapper och standardvärden. | [Planens uppgifter](planens-uppgifter.md) |
 | **Leverans och export** (låda med pil upp) | Kontrollera, spara som JSON, leverera till NGP eller skapa arkivpaket. | [Leverera](leverera.md) |
 | **Skapa bokmärken i planhandling** (dokument med grön etikett) | Kopplar Word-texten till planens innehåll. | [Planhandlingen](planhandlingen.md) |

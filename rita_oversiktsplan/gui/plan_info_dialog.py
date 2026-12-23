@@ -19,6 +19,7 @@ from ..core import model
 from ..core.content import Decision, PlanInfo
 from ..core.underlag import Underlag
 from ..core.utbyggnad import Stage
+from . import theme
 
 NONE = "– ingen än –"
 NO_LIMIT = "Ingen vertikal avgränsning"
@@ -120,7 +121,7 @@ class PlanInfoDialog(QDialog):
         note = QLabel("Planhändelsen är det senaste som hänt planen, till exempel att samrådsunderlaget är färdigställt "
                       "eller att planen är antagen. Nytt innehåll får planens planhändelse.")
         note.setWordWrap(True)
-        note.setEnabled(False)
+        theme.mute(note)
         page = QWidget()
         form = _form(page)
         form.addRow("Planhändelse", self.planhandelse)
@@ -142,7 +143,7 @@ class PlanInfoDialog(QDialog):
                       "när planen är antagen. Antagandebeslutet gäller planen som helhet; en ändring av planen får "
                       "ett eget beslut (Insticksprogram → Rita Översiktsplan → Ändring av översiktsplanen).")
         note.setWordWrap(True)
-        note.setEnabled(False)
+        theme.mute(note)
         page = QWidget()
         form = _form(page)
         form.addRow("Diarienummer", self.diarienummer)
@@ -172,7 +173,7 @@ class PlanInfoDialog(QDialog):
                       "ändras i attributformuläret. Datum påbörjat får planens datum (fliken Planen), och "
                       "illustrativa gränser är alltid ja, som specifikationen kräver.")
         note.setWordWrap(True)
-        note.setEnabled(False)
+        theme.mute(note)
         page = QWidget()
         form = _form(page)
         form.addRow("Vertikal avgränsning", self.avgransning)
@@ -214,7 +215,7 @@ class PlanInfoDialog(QDialog):
                       "med samma underlagstyp samlas under samma underlag. En webbadress följer med i exporten; en "
                       "sökväg på datorn gör det inte.")
         note.setWordWrap(True)
-        note.setEnabled(False)
+        theme.mute(note)
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.addWidget(self.underlag_table, 1)
@@ -253,7 +254,7 @@ class PlanInfoDialog(QDialog):
                       "som förut. Byter du namn eller period på en etapp får objekten den nya texten. Tar du bort en "
                       "etapp behåller objekten sin text men ritas som befintliga.")
         note.setWordWrap(True)
-        note.setEnabled(False)
+        theme.mute(note)
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.addWidget(self.stage_table, 1)

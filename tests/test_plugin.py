@@ -122,8 +122,7 @@ class PluginTests(unittest.TestCase):
         self.assertEqual(toolbar.objectName(), "RitaOversiktsplanToolBar")
         texts = [a.text() for a in toolbar.actions() if not a.isSeparator()]
         self.assertEqual(texts, ["Ny översiktsplan…", "Öppna översiktsplan…", "Databashanteraren", "Checka ut", "Börja redigera",
-                                 "Avsluta redigering",
-                                 "Planens uppgifter", "Leverans och export", "Skapa bokmärken i planhandling",
+                                 "Avsluta redigering", "Ångra", "Gör om", "Planens uppgifter", "Leverans och export", "Skapa bokmärken i planhandling",
                                  "Webbkarta", "Markera",
                                  "Avmarkera alla", "Dölj texter", "Symbolhanteraren", "Rita yta", "Rita linje", "Rita punkt", "Importera geometri",
                                  "Hämta riksintressen", "Markanvändning från Topografi 10",

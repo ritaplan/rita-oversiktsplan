@@ -8,6 +8,8 @@ from qgis.PyQt.QtCore import QSize, Qt
 from qgis.PyQt.QtGui import QIcon
 from qgis.PyQt.QtWidgets import QFrame, QHBoxLayout, QLabel, QRadioButton, QVBoxLayout
 
+from . import theme
+
 ICONS = Path(__file__).resolve().parent.parent / "icons"
 ICON_SIZE = 28
 # korten: en tunn ram, och en färgad ram med lätt bakgrund på det valda kortet (genomskinligt, så att det passar båda teman)
@@ -16,7 +18,6 @@ QFrame#choiceCard { border: 1px solid rgba(128, 128, 128, 100); border-radius: 6
 QFrame#choiceCard:hover { border-color: rgba(30, 110, 200, 170); }
 QFrame#choiceCard[chosen="true"] { border: 2px solid rgba(30, 110, 200, 220); background-color: rgba(30, 110, 200, 22); }
 QFrame#choiceCard[available="false"] { background-color: rgba(128, 128, 128, 18); }
-QLabel#muted { color: palette(placeholder-text); }
 """
 
 
@@ -71,7 +72,7 @@ class ChoiceCard(QFrame):
 def muted(text: str = "") -> QLabel:
     """Förklarande text i dämpad färg, något mindre än rubriken."""
     label = QLabel(text)
-    label.setObjectName("muted")
+    theme.mute(label)
     label.setWordWrap(True)
     font = label.font()
     font.setPointSizeF(max(font.pointSizeF() - 1, 7))

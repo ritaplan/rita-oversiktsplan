@@ -10,6 +10,7 @@ from qgis.PyQt.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox
 
 from ..core import model, opkatalog, styles
 from ..core.content import Assignment
+from . import theme
 from .richtext import plain
 
 NONE = "– ingen –"
@@ -77,7 +78,7 @@ class AssignDialog(QDialog):
         self.suffix = suffix
         self.description = plain(QLabel())
         self.description.setWordWrap(True)
-        self.description.setEnabled(False)  # dämpad färg
+        theme.mute(self.description)  # dämpad färg
 
         self.form = QFormLayout()
         self.form.addRow("Grupp", self.group)
@@ -94,7 +95,7 @@ class AssignDialog(QDialog):
         note = QLabel("Planhändelse, vertikal avgränsning och andra uppgifter som gäller allt innehåll ställs in "
                       "under Planens uppgifter.")
         note.setWordWrap(True)
-        note.setEnabled(False)
+        theme.mute(note)
 
         self.buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         self.buttons.button(QDialogButtonBox.StandardButton.Ok).setText("Tilldela")

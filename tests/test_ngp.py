@@ -21,6 +21,7 @@ if True:
     from qgis.core import QgsSettings
     from rita_oversiktsplan.core import ngp_client as ngp
     from rita_oversiktsplan.core import settings
+    from rita_oversiktsplan.gui import theme
     from rita_oversiktsplan.gui.delivery_dialog import DeliveryDialog, confirmation_text
     from rita_oversiktsplan.gui.settings_dialog import SettingsDialog
     from fake_ngp import MEDIA_OP, FakeNgp
@@ -593,7 +594,7 @@ class SettingsDialogTests(SettingsTests):
             dialog.delivery["prod"].check.click()
         self.assertEqual(client.call_args[0][0].environment, "prod", "kontrollen gäller flikens miljö")
         self.assertIn("Aktiv", dialog.delivery["prod"].status.text())
-        self.assertIn("#1b7f3b", dialog.delivery["prod"].status.text())
+        self.assertIn(theme.colour("good"), dialog.delivery["prod"].status.text())
         self.assertIn("Inte kontrollerad", dialog.delivery["ver"].status.text(), "den andra fliken är orörd")
         with mock.patch.object(dialog, "_client", return_value=bad):
             dialog.delivery["prod"].check.click()

@@ -82,6 +82,8 @@ class PlanToolBar(QToolBar):
         self.addSeparator()
         self.act_start = self._action("start.svg", "Börja redigera", h.start_editing, START_TIP)
         self.act_stop = self._action("stop.svg", "Avsluta redigering", h.stop_editing, STOP_TIP)
+        self.addAction(h.undo_actions.act_undo)
+        self.addAction(h.undo_actions.act_redo)
         self.act_info = self._action("info.svg", "Planens uppgifter", h.open_info, INFO_TIP)
         self.act_export = self._action("export.svg", "Leverans och export", h.export_plan, EXPORT_TIP)
         self.act_document = self._action("planhandling.svg", "Skapa bokmärken i planhandling", h.open_document,

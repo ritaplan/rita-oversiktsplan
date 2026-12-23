@@ -10,6 +10,7 @@ from qgis.PyQt.QtGui import QIcon
 from qgis.PyQt.QtWidgets import QDialog, QDialogButtonBox, QFormLayout, QLabel, QLineEdit, QVBoxLayout
 
 from ..core import storage, transfer
+from . import theme
 from .database_target import DatabaseTarget
 from .richtext import plain
 
@@ -95,7 +96,7 @@ class ImportPlanDialog(QDialog):
 
     def _update(self, *_) -> None:
         self.info.setText(self._description or self._problem)
-        self.info.setStyleSheet("color: #b3261e;" if self._problem else "")
+        self.info.setStyleSheet(theme.text_style("error") if self._problem else "")
         self.buttons.button(QDialogButtonBox.StandardButton.Ok).setEnabled(self.is_valid())
 
     def values(self) -> ImportValues:

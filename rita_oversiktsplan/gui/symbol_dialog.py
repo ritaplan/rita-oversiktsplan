@@ -23,6 +23,7 @@ from qgis.PyQt.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox
 
 from ..core import model, styles, symbol_settings, symbology
 from ..core.styles import Overrides
+from . import theme
 
 KEY_ROLE = Qt.ItemDataRole.UserRole
 VALUE_ROLE = Qt.ItemDataRole.UserRole + 1
@@ -489,7 +490,7 @@ class SymbolDialog(QDialog):
         self.own_dash.setVisible(own)
         dash = self.own_dash.text().strip() if own else self.dash.currentData()
         if not symbol_settings.valid_dash(dash):
-            self.own_dash.setStyleSheet("color: #b00020")
+            self.own_dash.setStyleSheet(theme.text_style("error"))
             return
         self.own_dash.setStyleSheet("")
         shape, angle = self.shape.currentData()

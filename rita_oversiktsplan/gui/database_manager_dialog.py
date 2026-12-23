@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Optional
 
 from qgis.PyQt.QtCore import QModelIndex, QSize, QSortFilterProxyModel, Qt
-from qgis.PyQt.QtGui import QBrush, QColor, QIcon, QStandardItem, QStandardItemModel
+from qgis.PyQt.QtGui import QColor, QIcon, QStandardItem, QStandardItemModel
 from qgis.PyQt.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox,
                                  QFileDialog, QFrame, QHBoxLayout, QHeaderView, QInputDialog, QLabel, QLineEdit, QMenu,
                                  QMessageBox, QTableView, QToolButton, QVBoxLayout)
@@ -19,6 +19,7 @@ from qgis.PyQt.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QCo
 from .. import json_transfer
 from ..core import checkout, plan_overview, storage, transfer
 from ..core.plan_overview import PlanRow
+from . import theme
 from .copy_plan_dialog import CopyPlanDialog
 from .import_plan_dialog import ImportPlanDialog
 from .richtext import as_text, plain
@@ -187,8 +188,8 @@ class DatabaseManagerDialog(QDialog):
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
 
-        self.error = Banner("#b3261e")  # vad som gick fel, eller hoppades över
-        self.notice = Banner("#1b7f3b")  # vad som just gjordes (import, export, kopiering …)
+        self.error = Banner(theme.colour("error"))  # vad som gick fel, eller hoppades över
+        self.notice = Banner(theme.colour("good"))  # vad som just gjordes (import, export, kopiering …)
         self.count = plain(QLabel())
         self.hint = plain(QLabel())
         self.hint.setWordWrap(True)
@@ -230,7 +231,7 @@ class DatabaseManagerDialog(QDialog):
         self.delete_plans = self._tool("Ta bort plan…", "delete.svg",
                                        "Tar bort de valda planerna ur databasen. Det går inte att ångra, men du kan spara en "
                                        "säkerhetskopia först. Planer som är utcheckade eller skrivskyddade kan inte tas bort.")
-        self.delete_plans.setStyleSheet("QToolButton:enabled { color: #b3261e; }")
+        self.delete_plans.setStyleSheet(f"QToolButton:enabled {{ {theme.text_style('error')} }}")
         self.break_locks = self._tool("Bryt lås…", "unlock.svg",
                                       "Tar bort utcheckningen av de valda planerna. Den som hade planen utcheckad kan då inte "
                                       "längre checka in sina ändringar.")
@@ -351,7 +352,7 @@ class DatabaseManagerDialog(QDialog):
     def _fill(self) -> None:
         self.table.setSortingEnabled(False)
         self.model.removeRows(0, self.model.rowCount())
-        grey = QBrush(QColor("#7a7a7a"))
+        grey = theme.brush("muted")
         padlock = icon("lock.svg")
         shield = icon("shield.svg")
         for row in self._rows:
