@@ -5,7 +5,9 @@ from __future__ import annotations
 
 from typing import Optional
 
-from qgis.PyQt.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout, QLabel,
+from qgis.PyQt.QtCore import QModelIndex, Qt, pyqtSignal
+from qgis.PyQt.QtGui import QStandardItem, QStandardItemModel
+from qgis.PyQt.QtWidgets import (QCheckBox, QComboBox, QCompleter, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout, QLabel,
                                  QLineEdit, QPlainTextEdit, QVBoxLayout, QWidget)
 
 from ..core import model, opkatalog, styles
@@ -17,11 +19,62 @@ NONE = "– ingen –"
 GEOMETRY_WORDS = {**{suffix: word for suffix, _, word in model.GEOMETRIES}, model.NO_GEOMETRY: "utan geometri"}
 
 
+# det senaste valet som är förvalt för nästa objekt: namn, precisering och status hör till det enskilda objektet
+REMEMBERED = ("innehallstyp_varde", "kompletterandeInnehallstyp", "sambandsniva_varde")
+# fält som hör till det enskilda objektet: med flera markerade ändras de bara om man skrivit något nytt
+OWN_FIELDS = ("namn", "precisering", "objektidentitet_ri")
+MAX_HITS = 40
+
+
+class _Search(QLineEdit):
+    """Sökfältet: förslagen visas medan man skriver, och Retur tar det valda förslaget (eller det första). Med tomt fält går
+    Retur vidare till dialogen, som då tilldelar."""
+
+    chosen = pyqtSignal(QModelIndex)
+
+    def __init__(self, find):
+        super().__init__()
+        self._find = find  # texten -> [(rad, data)]
+        self.setPlaceholderText("Sök innehållstyp, t.ex. bostäder")
+        self.setClearButtonEnabled(True)
+        self.hits = QStandardItemModel(self)
+        completer = QCompleter(self.hits, self)
+        completer.setCompletionMode(QCompleter.CompletionMode.UnfilteredPopupCompletion)
+        completer.setMaxVisibleItems(12)
+        completer.activated[QModelIndex].connect(lambda index: self._choose(index.row()))
+        self.setCompleter(completer)
+        self.textEdited.connect(self.update_hits)
+
+    def update_hits(self, text: str) -> None:
+        self.hits.clear()
+        for label, data in self._find(text) if text.strip() else []:
+            item = QStandardItem(label)
+            item.setData(data, Qt.ItemDataRole.UserRole)
+            self.hits.appendRow(item)
+
+    def _choose(self, row: int) -> None:
+        if 0 <= row < self.hits.rowCount():
+            self.chosen.emit(self.hits.index(row, 0))
+
+    def keyPressEvent(self, event) -> None:  # noqa: N802 - Qt-namn
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and self.text().strip():
+            popup = self.completer().popup()
+            index = popup.currentIndex() if popup.isVisible() else QModelIndex()
+            popup.hide()
+            self._choose(index.row() if index.isValid() else 0)
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
+
 class AssignDialog(QDialog):
     def __init__(self, suffix: str, lookups: dict[str, list[str]], current: Optional[dict] = None,
-                 category: Optional[model.Category] = None, parent=None):
+                 category: Optional[model.Category] = None, parent=None, last: Optional[Assignment] = None,
+                 others: int = 0):
         """``suffix`` är geometrin (polygon, line, point), ``lookups`` värdena i planens uppslagstabeller och
-        ``current``/``category`` det objektet redan har, när man byter typ på tilldelat innehåll."""
+        ``current``/``category`` det objektet redan har, när man byter typ på tilldelat innehåll. ``last`` är det senaste
+        valet, som är förvalt för otilldelad geometri, och ``others`` hur många andra objekt som är markerade och kan få
+        samma innehåll."""
         super().__init__(parent)
         self.lookups = lookups
         self.catalog = opkatalog.bundled()
@@ -29,6 +82,8 @@ class AssignDialog(QDialog):
         self.setWindowTitle(f"Tilldela innehåll – {GEOMETRY_WORDS[suffix]}")
         self.setMinimumWidth(520)
 
+        self.search = _Search(self.find_types)
+        self.search.chosen.connect(self._found)
         self.group = QComboBox()
         for c in self.categories:
             self.group.addItem(c.alias, c.key)
@@ -81,6 +136,7 @@ class AssignDialog(QDialog):
         theme.mute(self.description)  # dämpad färg
 
         self.form = QFormLayout()
+        self.form.addRow("Sök", self.search)
         self.form.addRow("Grupp", self.group)
         self.form.addRow("Innehållstyp", self.value)
         self.form.addRow("", self.description)
@@ -105,15 +161,51 @@ class AssignDialog(QDialog):
         layout = QVBoxLayout(self)
         layout.addLayout(self.form)
         layout.addWidget(note)
+        word = {"polygon": "ytorna", "line": "linjerna", "point": "punkterna"}.get(suffix, "objekten")
+        one = {"polygon": "ytan", "line": "linjen", "point": "punkten"}.get(suffix, "objektet")
+        self.chk_all = QCheckBox(f"Ge även de {others} andra markerade {word} samma innehåll" if others > 1
+                                 else f"Ge även den andra markerade {one} samma innehåll")
+        self.chk_all.setToolTip("Namn, precisering och riksintressets id ändras bara på de andra om du skriver något nytt.")
+        self.chk_all.setChecked(others > 0)
+        self.chk_all.setVisible(others > 0)
+        layout.addWidget(self.chk_all)
         layout.addWidget(self.buttons)
 
         self.group.currentIndexChanged.connect(self._on_group)
         self.value.currentIndexChanged.connect(self._on_value)
+        if current is None and category is None and last is not None and last.category in self.categories:
+            category = last.category
+            current = {name: last.values.get(name) for name in REMEMBERED}
         if category is not None and category in self.categories:
             self.group.setCurrentIndex(self.categories.index(category))
         self._on_group()
         if current:
             self._fill(current)
+        self._own = {name: self.assignment().values.get(name) for name in OWN_FIELDS}
+        self.search.setFocus()
+
+    # -- sök ----------------------------------------------------------------------------
+    def find_types(self, text: str) -> list[tuple[str, tuple]]:
+        """Innehållstyperna, i alla grupper som geometrin kan ha, som innehåller alla orden i sitt namn, sin grupp eller
+        katalogens beskrivning. De som har orden i namnet kommer först."""
+        words = text.casefold().split()
+        hits = []
+        for index, category in enumerate(self.categories):
+            for value in self.lookups.get(category.lookup, []):
+                found = self._catalog_entry(category, value)
+                name = value.casefold()
+                everything = f"{name} {category.alias} {found.beskrivning if found is not None else ''}".casefold()
+                if all(w in everything for w in words):
+                    rank = 0 if name.startswith(words[0]) else 1 if all(w in name for w in words) else 2
+                    hits.append((rank, index, len(hits), f"{value}  –  {category.alias}", (category.key, value)))
+        return [(label, data) for _, _, _, label, data in sorted(hits)[:MAX_HITS]]
+
+    def _found(self, index: QModelIndex) -> None:
+        key, value = index.data(Qt.ItemDataRole.UserRole)
+        self.group.setCurrentIndex(self.group.findData(key))
+        self.value.setCurrentIndex(self.value.findText(value))
+        self.search.clear()
+        self.buttons.button(QDialogButtonBox.StandardButton.Ok).setFocus()  # Retur en gång till tilldelar
 
     # -- grupp och värden ---------------------------------------------------------------
     def category(self) -> model.Category:
@@ -166,10 +258,12 @@ class AssignDialog(QDialog):
         for value in values:
             combo.addItem(value, value)
 
-    def _on_value(self, *_):
-        category = self.category()
+    def _catalog_entry(self, category: model.Category, value: str):
         lookup = next(l for l in model.LOOKUPS if l.name == category.lookup)
-        found = self.catalog.find(lookup.category, self.value.currentText(), lookup.group, lookup.itself)
+        return self.catalog.find(lookup.category, value, lookup.group, lookup.itself)
+
+    def _on_value(self, *_):
+        found = self._catalog_entry(self.category(), self.value.currentText())
         self.description.setText(found.beskrivning if found is not None else "")
         self.form.setRowVisible(self.description, bool(self.description.text()))
 
@@ -214,3 +308,14 @@ class AssignDialog(QDialog):
         if self._has(model.ARROW_FIELD):
             values[model.ARROW_FIELD] = self.arrow_value()
         return Assignment(self.category(), values)
+
+    def includes_others(self) -> bool:
+        return self.chk_all.isChecked() and not self.chk_all.isHidden()
+
+    def assignment_for_others(self) -> Assignment:
+        """Tilldelningen till de andra markerade objekten: de behåller sitt eget namn, sin precisering och sitt
+        riksintresse-id om man inte skrivit något nytt."""
+        chosen = self.assignment()
+        values = {name: value for name, value in chosen.values.items()
+                  if name not in OWN_FIELDS or value != self._own.get(name)}
+        return Assignment(chosen.category, values)

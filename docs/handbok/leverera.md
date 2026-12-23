@@ -20,6 +20,18 @@ Välj ett av dem och klicka på knappen längst ned, som byter text efter valet.
 
 **Dubbelklicka** på en anmärkning för att markera och zooma till objektet.
 
+### Rätta felen i kartan
+
+Klicka på **Kontrollera planen** i verktygsfältet, eller på **Rätta i kartan…** i den blå rutan (dialogen stängs då).
+Samma lista visas i en **panel i nederkant** av QGIS, som kan vara öppen medan du redigerar.
+
+1. Klicka på **Visa nästa**. Kartan går till nästa anmärkning som gäller ett objekt.
+2. Rätta den och klicka på **Visa nästa** igen.
+3. Har planen ändrats står det på knappen **Kontrollera igen**. Klicka på den för att läsa om listan. När du sparar läses
+   den om av sig själv.
+
+### Vad som kontrolleras
+
 En anmärkning som kommer från en av Lantmäteriets regler börjar med regelns id, till exempel `[OP-JSON-042]`, så att du
 kan slå upp den. Några exempel på vad som kontrolleras:
 

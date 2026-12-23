@@ -25,6 +25,21 @@ ger den sedan innehåll ur ÖP-katalogen med verktyget *Tilldela innehåll*.
 5. Klicka på **Tilldela**. Objektet flyttas till rätt lager och ritas med gruppens symbol.
 6. Fortsätt med nästa objekt. *Tilldela innehåll* är aktivt tills du väljer ett annat verktyg.
 
+### Snabbare tilldelning
+
+- **Sök:** skriv en del av innehållstypens namn, till exempel *bostad*, i fältet överst. Sökningen gäller alla grupper
+  och även katalogens beskrivningar. Tryck **Retur** för att välja, och **Retur** igen för att tilldela.
+- **Senaste valet** är förvalt för nästa objekt med samma geometri: grupp, innehållstyp, kompletterande innehållstyp och
+  sambandsnivå. Namn, precisering och användningsstatus fyller du i för varje objekt.
+- **Flera på en gång:** markera objekten med [Markera](#markera) och klicka sedan med *Tilldela innehåll* på ett av dem.
+  Rutan längst ned säger hur många andra som får samma innehåll. Den gäller objekt i samma lager. Har objekten redan
+  innehåll behåller de sitt eget namn, sin precisering och sitt riksintresse-id, om du inte skriver något nytt.
+
+### Snappning
+
+När du klickar på pennan slås QGIS **snappning** på, mot hörn och linjer i alla lager. Är den redan på ändras inget av dina
+inställningar. Stäng av den i QGIS verktygsfält för snappning.
+
 <!-- BILD: tilldela-innehall.png | Dialogen Tilldela innehåll med grupp och innehållstyp valda -->
 
 ### Ändra innehåll

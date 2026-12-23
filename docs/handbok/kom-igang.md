@@ -85,6 +85,8 @@ Rita Detaljplan.
 | **Avsluta redigering** (diskett) | Sparar eller kastar ändringarna. | [Rita och tilldela](rita-och-tilldela.md#spara) |
 | **Ångra** / **Gör om** (pilar bakåt och framåt) | Tar tillbaka det senaste du gjorde, i alla lager det ändrade. | [Rita och tilldela](rita-och-tilldela.md#ångra) |
 | **Planens uppgifter** (skrivplatta) | Planhändelse, beslut, underlag, etapper och standardvärden. | [Planens uppgifter](planens-uppgifter.md) |
+| **Kontrollera planen** | Visar vad som avviker från Lantmäteriets format, i en panel där du går från fel till fel. | [Leverera](leverera.md#rätta-felen-i-kartan) |
+| **Planens innehåll** | Listar innehållet och visar var i kartan det finns. | [Kartan](kartan.md#planens-innehåll) |
 | **Leverans och export** (låda med pil upp) | Kontrollera, spara som JSON, leverera till NGP eller skapa arkivpaket. | [Leverera](leverera.md) |
 | **Skapa bokmärken i planhandling** (dokument med grön etikett) | Kopplar Word-texten till planens innehåll. | [Planhandlingen](planhandlingen.md) |
 | **Webbkarta** (webbläsare med text och karta) | Visar planhandlingens text bredvid en karta som följer läsningen, och exporterar den för webbservern (fristående, eller Origo eller Hajk med GeoServer). | [Webbkarta](webbkarta.md) |
@@ -100,10 +102,24 @@ Rita Detaljplan.
 | **Berör annat innehåll** | Kopplar ihop innehåll som hänger ihop. | [Rita och tilldela](rita-och-tilldela.md#berör-annat-innehåll) |
 
 Knappar som inte går att använda just nu är **gråa**. Utan en öppen plan går bara *Ny* och *Öppna*. För att rita,
-importera, tilldela, kopiera eller koppla innehåll måste du först klicka på **pennan**.
+importera, tilldela, kopiera eller koppla innehåll måste du först klicka på **pennan**. Håll muspekaren över en grå
+knapp för att se vad som behövs.
 
 Har du flera planer öppna gäller knapparna den plan som det markerade lagret hör till, annars den översta planen i
 lagerpanelen.
+
+### Statusraden
+
+Längst ned i QGIS står läget i planen: hur mycket innehåll den har, hur många objekt som är kvar att tilldela, och om
+plangeometri eller planhändelse saknas. Har du flera planer öppna står också planens namn.
+
+### Kortkommandon
+
+Alla knappar går att styra från tangentbordet. Inga genvägar är förvalda.
+
+1. Öppna **Inställningar → Kortkommandon…** i QGIS.
+2. Skriv *Rita Översiktsplan* i sökrutan.
+3. Välj ett verktyg, klicka på **Ändra** och tryck den tangentkombination du vill ha.
 
 ### Menyn
 

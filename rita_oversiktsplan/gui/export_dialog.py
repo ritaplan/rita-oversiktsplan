@@ -70,7 +70,8 @@ class ExportDialog(QDialog):
                  archive: Optional[Callable[[], Optional[str]]] = None,
                  settings: Optional[Callable[[], None]] = None,
                  config: Optional[Callable[[], NgpConfig]] = None,
-                 resuming: Optional[Callable[[NgpConfig], bool]] = None):
+                 resuming: Optional[Callable[[NgpConfig], bool]] = None,
+                 open_check: Optional[Callable[[], None]] = None):
         super().__init__(parent)
         self.setWindowTitle("Leverans och export")
         self.setWindowIcon(QIcon(str(ICONS / "export.svg")))
@@ -106,6 +107,13 @@ class ExportDialog(QDialog):
         self.list.itemDoubleClicked.connect(self._double_clicked)
         self.list_hint = muted("Dubbelklicka på en anmärkning för att visa objektet i kartan.")
         self.list_hint.setVisible(bool(problems))
+        self.check_button = QPushButton("Rätta i kartan…")
+        self.check_button.setIcon(QIcon(str(ICONS / "validate.svg")))
+        self.check_button.setToolTip("Stänger dialogen och öppnar panelen Kontrollera planen, som kan vara öppen medan du "
+                                     "rättar.")
+        self.check_button.clicked.connect(self._open_check)
+        self.check_button.setVisible(bool(problems) and open_check is not None)
+        self._check = open_check
         self.check_box = QGroupBox("Kontroll av planen")
         self.check_box.setObjectName("checkBox")
         self.check_box.setStyleSheet(CHECK_BOX_STYLE % CHECK_COLOURS[result])
@@ -116,7 +124,10 @@ class ExportDialog(QDialog):
         summary_row.addWidget(self.summary, 1)
         check_layout.addLayout(summary_row)
         check_layout.addWidget(self.list, 1)
-        check_layout.addWidget(self.list_hint)
+        hint_row = QHBoxLayout()
+        hint_row.addWidget(self.list_hint, 1)
+        hint_row.addWidget(self.check_button)
+        check_layout.addLayout(hint_row)
 
         # alternativen
         self.upload = QRadioButton("Leverera till NGP")
@@ -228,6 +239,10 @@ class ExportDialog(QDialog):
         self.upload_info.setMinimumHeight(self.upload_info.heightForWidth(self.minimumWidth() - 80))
         if self.layout() is not None:
             self.layout().activate()
+
+    def _open_check(self) -> None:
+        self.reject()
+        self._check()
 
     def _open_settings(self) -> None:
         if self._settings is not None:

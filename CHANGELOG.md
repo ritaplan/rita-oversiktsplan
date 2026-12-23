@@ -10,6 +10,21 @@ Formatet följer [Keep a Changelog](https://keepachangelog.com/sv/1.1.0/), versi
   lager i taget. Ångrade man i innehållets lager försvann ytan helt. De nya knapparna Ångra och Gör om i
   verktygsfältet tar tillbaka allt som hörde till åtgärden, i alla lager. Ctrl+Z och Ctrl+Skift+Z gör samma sak när ett av planens lager är valt.
   Det som är sparat går inte att ångra.
+- **Kontrollera planen är en panel med egen knapp.** Kontrollen fanns bara i *Leverans och export*, som låser kartan. Nu
+  ligger den också i nederkant och kan vara öppen medan du redigerar. **Visa nästa** går till nästa fel i kartan, och
+  panelen säger till när planen har ändrats sedan kontrollen.
+- **Planens innehåll.** En ny panel listar innehållstyperna i planen med antalet objekt och deras namn. Klicka på en så
+  markeras alla objekt som har den och kartan zoomar dit. Överst står det som är kvar att tilldela.
+- **Snabbare Tilldela innehåll.** Ett sökfält hittar innehållstypen i alla grupper. Ditt senaste val är förvalt för nästa
+  objekt med samma geometri. Är flera objekt i samma lager markerade kan alla få samma innehåll på en gång.
+- **Kortkommandon.** Alla knappar går att ge en egen genväg under *Inställningar → Kortkommandon*. Inga är förvalda.
+- **Statusraden visar läget i planen:** hur mycket innehåll den har, hur mycket som är kvar att tilldela och om
+  plangeometri eller planhändelse saknas.
+- **Snappningen slås på när du börjar redigera**, om den inte redan är på.
+- **Grå knappar förklarar sig.** Håll muspekaren över en grå knapp för att se vad som behövs.
+- Ändrade filer: `plugin.py`, `core/editing.py`, `gui/assign_dialog.py`, `gui/toolbar.py`, `gui/export_dialog.py`,
+  `core/overview.py`, `gui/problem_panel.py` och `gui/shortcuts.py` (nya) samt `gui/dock.py`, `gui/check_panel.py` och
+  `gui/overview_panel.py` (nya, gemensamma för båda pluginen), tester och handboken.
 
 ### Rättat
 

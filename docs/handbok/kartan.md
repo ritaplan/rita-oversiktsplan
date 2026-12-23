@@ -35,6 +35,15 @@ varje del där det får plats. Knappen **Dölj texter** släcker namnen i alla �
 
 Punkter och linjer syns i alla skalor och blir mindre i steg när du zoomar ut.
 
+## Planens innehåll
+
+Knappen **Planens innehåll** öppnar en panel i nederkant med alla innehållstyper i planen, antalet objekt och deras namn.
+
+- **Klicka på en rad** så markeras alla objekt som har innehållstypen och kartan zoomar till dem.
+- Överst står det som är kvar **att tilldela**.
+- **Sök** på innehållstyp eller namn i fältet överst.
+- Listan följer planen medan du redigerar.
+
 ## Symbolhanteraren
 
 Med knappen **Symbolhanteraren** ställer du själv in hur planen ritas. Pluginets symboler är förval.

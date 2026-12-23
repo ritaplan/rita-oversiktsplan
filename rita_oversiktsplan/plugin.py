@@ -21,8 +21,8 @@ from qgis.PyQt.QtGui import QCursor, QDesktopServices, QIcon
 from qgis.PyQt.QtWidgets import QAction, QApplication, QFileDialog, QMenu, QMessageBox
 from qgis.PyQt import sip
 
-from .core import (archive, checkout, content, editing, export_lm, geopackage, importer, model, relations, settings,
-                   kommunyta, riksintressen, storage, styles, symbol_settings, underlag, utbyggnad)
+from .core import (archive, checkout, content, editing, export_lm, geopackage, importer, model, overview, relations,
+                   settings, kommunyta, riksintressen, storage, styles, symbol_settings, underlag, utbyggnad)
 from .core import documents, hajk, kartval, origo, utseende, webbkarta
 from .core import ngp_client as ngp
 from .core.undo import UndoHistory
@@ -39,11 +39,14 @@ from .gui.assign_tool import AssignTool
 from .gui.checkout_actions import CheckoutActions
 from .gui.copy_tool import CopyTool
 from .gui.delivery_dialog import DeliveryDialog, confirmation_text
+from .gui.dock import add_panel, raise_panel, remove_panel
 from .gui.export_dialog import ExportDialog
 from .gui.import_dialog import ImportDialog
 from .gui.messages import push
 from .gui.new_plan_dialog import DATABASE, NewPlanDialog
+from .gui.overview_panel import OverviewPanel, zoom_to_selected
 from .gui.plan_info_dialog import PlanInfoDialog
+from .gui.problem_panel import ProblemPanel
 from .gui.richtext import plain as plain_widget
 from .gui.database_manager_dialog import DatabaseManagerDialog
 from .gui.select_tool import SelectTool
@@ -98,6 +101,7 @@ WEBBKARTA_TITLE_SIZE = "rita_oversiktsplan/webbkarta_rubrikstorlek"
 WEBBKARTA_LOGO_SIZE = "rita_oversiktsplan/webbkarta_logostorlek"
 WEBBKARTA_FONT_FILE = "rita_oversiktsplan/webbkarta_typsnittsfil"
 WEBBKARTA_TITLE = "rita_oversiktsplan/webbkarta_rubrik/"
+PANELS = ("RitaOversiktsplanKontroll", "RitaOversiktsplanInnehall")  # panelernas namn i QGIS
 NO_PLAN = "Ingen översiktsplan är öppen. Skapa en med Ny översiktsplan eller öppna en befintlig."
 
 
@@ -112,6 +116,16 @@ class OversiktsplanPlugin:
         self.relate_source: Optional[content.Candidate] = None  # Berör annat innehåll: innehållet man utgår från
         self.history: Optional[UndoHistory] = None  # ångra hela åtgärder, se core.undo
         self.undo_actions: Optional[UndoActions] = None
+        self.last_assignment: dict[str, content.Assignment] = {}  # geometri -> senaste valet i Tilldela innehåll
+        self.check_panel = self.check_dock = None  # Kontrollera planen
+        self.overview_panel = self.overview_dock = None  # Planens innehåll
+        self._check_group = None  # planen som kontrollen senast gällde
+        self._panel_plan: Optional[str] = None
+        self.status_text = ""
+        self._status_timer = QTimer()  # en gång per åtgärd: planens lager läggs till och öppnas ett i taget
+        self._status_timer.setSingleShot(True)
+        self._status_timer.setInterval(150)
+        self._status_timer.timeout.connect(self._update_status)
         self.document_window = None  # programmet Skapa bokmärken i planhandling, om det är öppet
         self.preview = PreviewServer()  # förhandsvisningen av webbkartan (bara på den egna datorn)
         self._tasks: list = []  # leveranser till NGP som pågår i bakgrunden
@@ -130,6 +144,8 @@ class OversiktsplanPlugin:
         self.undo_actions = UndoActions(self.iface, self.history, self._plan_key, self._info)
         self.toolbar = PlanToolBar(self.iface, self, self.iface.mainWindow())
         self.iface.addToolBar(self.toolbar)
+        self.toolbar.register_shortcuts(self.iface.mainWindow())  # genvägar i Inställningar → Kortkommandon
+        self.history.changed.connect(self._plan_edited)
         if hasattr(self.iface, "currentLayerChanged"):  # knapparna följer planen man arbetar med
             self.iface.currentLayerChanged.connect(self.refresh_tools)
         project = QgsProject.instance()
@@ -144,6 +160,8 @@ class OversiktsplanPlugin:
         self._add_action("Databashanteraren…", self.open_database_manager, icon("database.svg"))
         self._add_action("Importera geometri…", self.import_geometry, icon("import.svg"))
         self._add_action("Planens uppgifter…", self.open_info, icon("info.svg"))
+        self._add_action("Kontrollera planen", self.open_check, icon("validate.svg"))
+        self._add_action("Planens innehåll", self.open_overview, icon("overview.svg"))
         self._add_action("Ändring av översiktsplanen…", self.open_andring)
         self._add_action("Hämta riksintressen…", self.fetch_riksintressen)
         self._add_action("Skapa kommunens ställningstagande för markerade riksintressen", self.create_positions)
@@ -168,7 +186,16 @@ class OversiktsplanPlugin:
     def unload(self):
         self.preview.stop()
         if self.undo_actions is not None:
+            try:
+                self.history.changed.disconnect(self._plan_edited)
+            except TypeError:  # redan frånkopplad
+                pass
             self.undo_actions.close()
+        for dock in (self.check_dock, self.overview_dock):
+            remove_panel(self.iface, dock)
+        self.check_panel = self.check_dock = self.overview_panel = self.overview_dock = None
+        self._status_timer.stop()
+        self._show_status("")
         project = QgsProject.instance()
         for signal, slot in ((project.readProject, self.project_read), (project.layersAdded, self._watch_layers),
                              (project.layersRemoved, self._refresh_later)):
@@ -205,6 +232,7 @@ class OversiktsplanPlugin:
             self.iface.removePluginMenu(MENU, action)
         self.actions.clear()
         if self.toolbar is not None:
+            self.toolbar.unregister_shortcuts()
             main_window = self.iface.mainWindow()
             if main_window is not None:
                 main_window.removeToolBar(self.toolbar)
@@ -431,7 +459,112 @@ class OversiktsplanPlugin:
                     self._set_tool(name, False)
         self.toolbar.set_state(group is not None, is_editing,
                                checkout.state(group) if group is not None else checkout.FILE)
+        key = group.customProperty(PLAN_PROPERTY) if group is not None else None
+        if key != self._panel_plan:
+            self._panel_plan = key
+            if self.check_panel is not None:
+                self.check_panel.mark_stale()
+        self._status_timer.start()
         self._apply_label_visibility()  # en plan som just lästs in har sina texter påslagna
+
+    # -- statusraden och panelerna --------------------------------------------------------
+    def _plan_edited(self) -> None:
+        """Något i planen har ändrats, ångrats eller sparats."""
+        if self.check_panel is not None:
+            self.check_panel.mark_stale()
+        self._status_timer.start()
+
+    def _update_status(self) -> None:
+        group = active_plan_group(QgsProject.instance(), self.iface.activeLayer())
+        self._show_status(self._status_text(group) if group is not None else "")
+        if self.overview_panel is not None:
+            self.overview_panel.plan_changed()
+
+    def _show_status(self, text: str) -> None:
+        if text != self.status_text:
+            self.status_text = text
+            bar = self.iface.statusBarIface()
+            if bar is not None:
+                bar.showMessage(text, 0)
+
+    @staticmethod
+    def _status_text(group) -> str:
+        """Läget i planen, i QGIS statusrad: vad som finns och vad som återstår."""
+        parts = [f"Plan: {group.name()}"] if len(plan_groups(QgsProject.instance())) > 1 else []
+        layers = {d.name: layer_in_group(group, d.name) for d in model.CONTENT_LAYERS}
+        counts = {d.category.key: 0 for d in model.CONTENT_LAYERS}
+        for layer_def in model.CONTENT_LAYERS:
+            layer = layers[layer_def.name]
+            counts[layer_def.category.key] += max(layer.featureCount(), 0) if layer is not None else 0
+        if not counts.pop(model.PLAN_AREA_KEY, 0):
+            parts.append("Plangeometri saknas")
+        parts.append(f"Innehåll: {sum(counts.values())}")
+        drafts = sum(max(layer.featureCount(), 0) for layer in draft_layers(group).values() if layer is not None)
+        if drafts:
+            parts.append(f"{drafts} att tilldela")
+        if checkout.state(group) != checkout.DATABASE:  # en plan i databasen läses inte om i onödan
+            plan = content.plan_feature(group)
+            if plan is not None and not content.plain(plan["planhandelse_varde"]):
+                parts.append("Planhändelse saknas")
+        return "  ·  ".join(parts)
+
+    def open_check(self) -> None:
+        """Öppnar panelen Kontrollera planen, eller kör kontrollen igen om den redan är öppen."""
+        if self._group() is None:
+            return
+        if self.check_panel is None:
+            self.check_panel = ProblemPanel(self._run_check, self._show_problem)
+            self.check_dock = add_panel(self.iface, "Kontrollera planen", PANELS[0], self.check_panel, PANELS)
+        else:
+            self.check_panel.reload()
+        raise_panel(self.check_dock)
+
+    def _run_check(self) -> list[export_lm.Problem]:
+        self._check_group = group = self._group()
+        if group is None:
+            return []
+        try:
+            return export_lm.export(group)[1]
+        except (OSError, ValueError, RuntimeError) as exc:
+            self._warn(f"Kunde inte kontrollera planen: {exc}")
+            return []
+
+    def _show_problem(self, problem: export_lm.Problem) -> None:
+        if self._check_group in plan_groups(QgsProject.instance()):  # planen kan ha stängts sedan kontrollen
+            self._show_feature(self._check_group, problem.layer, problem.fid)
+
+    def _recheck(self) -> None:
+        """Efter sparandet har objekten nya id: en öppen kontroll körs om."""
+        if self.check_panel is not None and self.check_panel.isVisible():
+            self.check_panel.reload()
+
+    def open_overview(self) -> None:
+        """Öppnar panelen med planens allt innehåll (se ``core.overview``)."""
+        if self._group() is None:
+            return
+        if self.overview_panel is None:
+            self.overview_panel = OverviewPanel(self._read_overview, self.show_content, ("Innehållstyp", "Namn"),
+                                                "Planen har inget innehåll än.")
+            self.overview_dock = add_panel(self.iface, "Planens innehåll", PANELS[1], self.overview_panel, PANELS)
+        else:
+            self.overview_panel.reload()
+        raise_panel(self.overview_dock)
+
+    def _read_overview(self) -> list[overview.Entry]:
+        group = active_plan_group(QgsProject.instance(), self.iface.activeLayer())
+        return overview.read(group) if group is not None else []
+
+    def show_content(self, key) -> int:
+        """Markerar allt innehåll av en typ och zoomar till det. Returnerar antalet objekt."""
+        group = self._group()
+        if group is None:
+            return 0
+        editing.clear_selection(group)
+        found = overview.locate(group, key)
+        for layer, fids in found:
+            layer.selectByIds(fids)
+        zoom_to_selected(self.iface.mapCanvas(), [layer for layer, _ in found])
+        return sum(len(fids) for _, fids in found)
 
     def _plan_key(self) -> Optional[str]:
         """Den aktiva planens nyckel i ångrahistoriken."""
@@ -788,7 +921,8 @@ class OversiktsplanPlugin:
                               deliver=lambda: self.deliver_ngp(group, collection, errors, confirmed=True),
                               archive=lambda: self.open_archive(group), settings=self.open_settings,
                               config=lambda: settings.ngp_config(),
-                              resuming=lambda config: self._resuming(group, config, plan_id))
+                              resuming=lambda config: self._resuming(group, config, plan_id),
+                              open_check=self.open_check)
         dialog.exec()
         return dialog
 
@@ -1123,6 +1257,7 @@ class OversiktsplanPlugin:
         if failed:
             self._warn(f"{failed} av planens lager kunde inte öppnas för redigering.")
             return False
+        editing.enable_snapping(QgsProject.instance())
         self._info("Planens lager är öppna för redigering. Rita, importera eller tilldela innehåll; avsluta med "
                    "Avsluta redigering.")
         return True
@@ -1148,6 +1283,7 @@ class OversiktsplanPlugin:
             self._warn("Kunde inte spara: " + " | ".join(errors))
             return False
         self._info("Sparade planen och avslutade redigeringen." if save else "Kastade ändringarna.")
+        QTimer.singleShot(0, self._recheck)  # efter att historiken sagt till om att planen ändrats
         return True
 
     def _ask_save(self):
@@ -1366,7 +1502,27 @@ class OversiktsplanPlugin:
         except Exception:  # noqa: BLE001 - symbolerna får aldrig stoppa tilldelningen
             return None
 
+    def _preselected(self, group, candidate: content.Candidate) -> Optional[content.Assignment]:
+        """Det som är valt från början för otilldelad geometri: det man valde sist. Första gången är det mark- och
+        vattenanvändning när plangeometrin redan finns."""
+        if candidate.suffix in self.last_assignment:
+            return self.last_assignment[candidate.suffix]
+        plan_area = layer_in_group(group, model.content_layer(model.CATEGORIES[0], "polygon").name)
+        if plan_area is None or not plan_area.featureCount():
+            return None
+        return content.Assignment(next(c for c in model.CATEGORIES if c.key == "markochvattenanvandning"))
+
+    @staticmethod
+    def _also_selected(candidate: content.Candidate) -> list[content.Candidate]:
+        """De andra markerade objekten i samma lager, om det man klickade på själv är markerat."""
+        selected = candidate.layer.selectedFeatureIds()
+        if candidate.fid not in selected:
+            return []
+        return [dataclasses.replace(candidate, fid=fid) for fid in sorted(selected) if fid != candidate.fid]
+
     def assign(self, group, candidate: content.Candidate) -> bool:
+        """Tilldelar det man klickat på, och de andra markerade objekten i samma lager om man vill."""
+        others = self._also_selected(candidate)
         if self.assign_tool is not None:
             self.assign_tool.highlight(candidate.layer, candidate.fid)
         lookups = {lookup.name: plan_storage(group).read_lookup(lookup) for lookup in model.LOOKUPS}
@@ -1379,21 +1535,28 @@ class OversiktsplanPlugin:
         lookups[model.STATUS_FIELD] = content.used_statuses(group)
         # planens egna pilar per tema (symbolhanteraren) är standard i dialogen
         with styles.overridden(self._own_symbols(group)):
-            dialog = AssignDialog(candidate.suffix, lookups, current, candidate.category, self.iface.mainWindow())
+            dialog = AssignDialog(candidate.suffix, lookups, current, candidate.category, self.iface.mainWindow(),
+                                  last=self._preselected(group, candidate), others=len(others))
             accepted = dialog.exec()
             if self.assign_tool is not None:
                 self.assign_tool.clear_highlight()
             if not accepted:
                 return False
             assignment = dialog.assignment()
+            shared = dialog.assignment_for_others()
+            targets = [(candidate, assignment)] + ([(o, shared) for o in others] if dialog.includes_others() else [])
         try:
-            layer, _ = content.assign(group, candidate, assignment)
+            for target, wanted in targets:
+                layer, _ = content.assign(group, target, wanted)
         except ValueError as exc:
             self._warn(str(exc))
             return False
+        if assignment.category.key != model.PLAN_AREA_KEY:  # plangeometrin ritas oftast bara en gång
+            self.last_assignment[candidate.suffix] = assignment
         layer.triggerRepaint()
         candidate.layer.triggerRepaint()
-        self._info(f"{assignment.category.alias}: {assignment.values.get('innehallstyp_varde')}. Spara med "
+        count = f" ({len(targets)} objekt)" if len(targets) > 1 else ""
+        self._info(f"{assignment.category.alias}: {assignment.values.get('innehallstyp_varde')}{count}. Spara med "
                    "Avsluta redigering (disketten) när du är klar.")
         return True
 
@@ -1420,6 +1583,7 @@ class OversiktsplanPlugin:
             self._warn("Kunde inte spara " + " | ".join(failed))
         elif saved:
             self._info(f"Sparade {saved} lager.")
+            QTimer.singleShot(0, self._recheck)
         else:
             self._info("Det fanns inget osparat.")
         return saved

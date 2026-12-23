@@ -49,6 +49,19 @@ class FakeIface:
         self.active = None
         self.add_feature = mock.Mock()
         self.canvas = QgsMapCanvas()
+        self.status = mock.Mock()
+        self.docks = []
+
+    def statusBarIface(self):  # noqa: N802
+        return self.status
+
+    def addTabifiedDockWidget(self, area, dock, others=(), raise_tab=False):  # noqa: N802
+        self.window.addDockWidget(area, dock)
+        self.docks.append(dock)
+
+    def removeDockWidget(self, dock):  # noqa: N802
+        self.window.removeDockWidget(dock)
+        self.docks.remove(dock)
 
     def messageBar(self):  # noqa: N802
         return self.bar
@@ -107,6 +120,7 @@ class PluginTests(unittest.TestCase):
         texts = [a.text() for a in self.iface.menus[MENU].actions() if not a.isSeparator()]
         self.assertEqual(texts, ["Ny översiktsplan…", "Öppna översiktsplan…", "Databashanteraren…", "Importera geometri…",
                                  "Planens uppgifter…",
+                                 "Kontrollera planen", "Planens innehåll",
                                  "Ändring av översiktsplanen…", "Hämta riksintressen…",
                                  "Skapa kommunens ställningstagande för markerade riksintressen",
                                  "Markanvändning från Topografi 10…",
@@ -122,7 +136,8 @@ class PluginTests(unittest.TestCase):
         self.assertEqual(toolbar.objectName(), "RitaOversiktsplanToolBar")
         texts = [a.text() for a in toolbar.actions() if not a.isSeparator()]
         self.assertEqual(texts, ["Ny översiktsplan…", "Öppna översiktsplan…", "Databashanteraren", "Checka ut", "Börja redigera",
-                                 "Avsluta redigering", "Ångra", "Gör om", "Planens uppgifter", "Leverans och export", "Skapa bokmärken i planhandling",
+                                 "Avsluta redigering", "Ångra", "Gör om", "Planens uppgifter", "Kontrollera planen",
+                                 "Planens innehåll", "Leverans och export", "Skapa bokmärken i planhandling",
                                  "Webbkarta", "Markera",
                                  "Avmarkera alla", "Dölj texter", "Symbolhanteraren", "Rita yta", "Rita linje", "Rita punkt", "Importera geometri",
                                  "Hämta riksintressen", "Markanvändning från Topografi 10",
