@@ -4,7 +4,7 @@ Det här dokumentet är till för dig som ska bedöma om Rita Översiktsplan kan
 kommuns IT-säkerhetsfunktion. Det beskriver vad pluginet gör, vilka data som rör sig vart, vad som är granskat och vad
 som inte är det. Rapportera säkerhetsbrister enligt [SECURITY.md](../SECURITY.md).
 
-**Omfattning:** version 0.1.44 och det som rättats efter den (kommer i nästa version). Första genomgången gjordes för
+**Omfattning:** version 0.1.45. Första genomgången gjordes för
 0.1.13 (2026-11-03). Den bygger på sökningar över hela
 koden och på läsning av koden som har nätverk, databas och filhantering. Den 2026-11-25 gicks det igenom som tillkommit
 sedan dess: sökningarna nedan kördes om, och koden för databashanteraren (import, export, kopiering, borttagning och
@@ -283,7 +283,7 @@ Ingen kod kunde köras. *Åtgärd:* sådan text visas som ren text eller kodas (
 `tests/test_untrusted_text.py`. Ställena har letats upp genom sökning, men det kan finnas fler med samma beteende och
 låga effekt.
 
-### 11. Förhandsvisningen lämnade ut hela den valda mappen (låg, åtgärdad efter 0.1.44)
+### 11. Förhandsvisningen lämnade ut hela den valda mappen (låg, åtgärdad i 0.1.45)
 
 Förhandsvisningens webbserver (sedan 0.1.29) lämnade ut alla filer i mappen som webbkartan exporterades till, inte bara
 webbkartans. Exporterade man till en mapp med annat i, till exempel Dokument, kunde andra program på datorn läsa de
@@ -294,7 +294,7 @@ slumpvis och angreppet är inte provat. Ingenting kunde skrivas. *Åtgärd:* ser
 skriver (`webbkarta.served`) och svarar bara på `127.0.0.1` och `localhost`. Test: `tests/test_webbkarta.py`
 (`PreviewTests`).
 
-### 12. Materiallistan saknade webbkartans JavaScript-bibliotek (information, rättad efter 0.1.44)
+### 12. Materiallistan saknade webbkartans JavaScript-bibliotek (information, rättad i 0.1.45)
 
 OpenLayers (sedan 0.1.29) och proj4js (sedan 0.1.31) följer med i zip-filen men stod inte i materiallistan, och
 säkerhetsbeskrivningen sa att det inte fanns några beroenden utöver QGIS. Skriptet kontrollerade bara Pythons importer.
@@ -304,7 +304,7 @@ Det gällde Lantmäteriets JSON-schema i materiallistorna sedan 0.1.13. *Åtgär
 version och `purl`, skriptet stoppar om okänd JavaScript dyker upp eller en version inte stämmer, och kontrollsummorna
 räknas på innehållet som det ligger i zip-filen. Test: `tests/test_sbom.py`.
 
-### 13. Releaser utan kontrollsumma och materiallista (information, rättad efter 0.1.44)
+### 13. Releaser utan kontrollsumma och materiallista (information, rättad i 0.1.45)
 
 Releaserna 0.1.38–0.1.44 publicerades utan `.zip.sha256` och `.sbom.cdx.json`, trots att detta dokument och
 SECURITY.md lovar dem. Zip-filerna har kontrollerats mot taggarna (2026-12-21): innehållet i 0.1.39–0.1.44 är detsamma
