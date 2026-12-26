@@ -16,6 +16,7 @@ from qgis.PyQt.QtWidgets import (QButtonGroup, QCheckBox, QDialog, QDialogButton
 from ..core import export_lm
 from ..core.ngp_client import NgpConfig
 from . import theme
+from .check_shield import shield_icon
 from .choice_card import CARD_STYLE, ICONS, ChoiceCard, muted
 from .delivery_dialog import confirmation_text
 from .richtext import plain
@@ -108,7 +109,7 @@ class ExportDialog(QDialog):
         self.list_hint = muted("Dubbelklicka på en anmärkning för att visa objektet i kartan.")
         self.list_hint.setVisible(bool(problems))
         self.check_button = QPushButton("Rätta i kartan…")
-        self.check_button.setIcon(QIcon(str(ICONS / "validate.svg")))
+        self.check_button.setIcon(shield_icon((self.errors, len(problems) - self.errors)))
         self.check_button.setToolTip("Stänger dialogen och öppnar panelen Kontrollera planen, som kan vara öppen medan du "
                                      "rättar.")
         self.check_button.clicked.connect(self._open_check)

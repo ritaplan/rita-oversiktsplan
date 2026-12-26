@@ -157,7 +157,7 @@ class OversiktsplanPlugin:
         self._add_action("Databashanteraren…", self.open_database_manager, icon("database.svg"))
         self._add_action("Importera geometri…", self.import_geometry, icon("import.svg"))
         self._add_action("Planens uppgifter…", self.open_info, icon("info.svg"))
-        self._add_action("Kontrollera planen", self.open_check, icon("validate.svg"))
+        self.toolbar.shield.add(self._add_action("Kontrollera planen", self.open_check))
         self._add_action("Ändring av översiktsplanen…", self.open_andring)
         self._add_action("Hämta riksintressen…", self.fetch_riksintressen)
         self._add_action("Skapa kommunens ställningstagande för markerade riksintressen", self.create_positions)
@@ -452,9 +452,10 @@ class OversiktsplanPlugin:
             for name in ("assign", "copy", "relate"):
                 if name in self.map_tools:
                     self._set_tool(name, False)
+        key = group.customProperty(PLAN_PROPERTY) if group is not None else None
+        self.toolbar.shield.follow(key)
         self.toolbar.set_state(group is not None, is_editing,
                                checkout.state(group) if group is not None else checkout.FILE)
-        key = group.customProperty(PLAN_PROPERTY) if group is not None else None
         if key != self._panel_plan:
             self._panel_plan = key
             if self.check_panel is not None:
@@ -465,6 +466,8 @@ class OversiktsplanPlugin:
     # -- statusraden och panelen --------------------------------------------------------
     def _plan_edited(self) -> None:
         """Något i planen har ändrats, ångrats eller sparats."""
+        if self.toolbar.shield.changed():
+            self.refresh_tools()  # tipset på knappen
         if self.check_panel is not None:
             self.check_panel.mark_stale()
         self._status_timer.start()
@@ -517,19 +520,32 @@ class OversiktsplanPlugin:
         if group is None:
             return []
         try:
-            return export_lm.export(group)[1]
+            return self._export(group)[1]
         except (OSError, ValueError, RuntimeError) as exc:
             self._warn(f"Kunde inte kontrollera planen: {exc}")
             return []
+
+    def _export(self, group) -> tuple[dict, list[export_lm.Problem]]:
+        """Planen i Lantmäteriets format och det kontrollen hittade, som också visas på skölden."""
+        self.history.flush()  # ändringar som är på väg in i historiken är med i kontrollen
+        collection, problems = export_lm.export(group)
+        errors = sum(1 for p in problems if p.level == export_lm.FEL)
+        self.toolbar.shield.checked(group.customProperty(PLAN_PROPERTY), errors, len(problems) - errors)
+        self.refresh_tools()
+        return collection, problems
 
     def _show_problem(self, problem: export_lm.Problem) -> None:
         if self._check_group in plan_groups(QgsProject.instance()):  # planen kan ha stängts sedan kontrollen
             self._show_feature(self._check_group, problem.layer, problem.fid)
 
     def _recheck(self) -> None:
-        """Efter sparandet har objekten nya id: en öppen kontroll körs om."""
+        """Kontrollerar planen när den är sparad: skölden visar läget, och en öppen panel får objektens nya id."""
+        if self.toolbar is None or self._plan_key() is None:  # planen eller pluginet hann stängas
+            return
         if self.check_panel is not None and self.check_panel.isVisible():
             self.check_panel.reload()
+        else:
+            self._run_check()
 
     def _plan_key(self) -> Optional[str]:
         """Den aktiva planens nyckel i ångrahistoriken."""
@@ -606,6 +622,7 @@ class OversiktsplanPlugin:
             self._warn(str(exc))
             return
         group.setName(f"Översiktsplan – {dialog.plan_info().titel or plan_storage(group).name}")
+        self._plan_edited()  # uppgifterna sparas direkt och går inte via ångrahistoriken
         self._info("Sparade planens uppgifter." + (f" {changed} objekt fick planens planhändelse." if changed else ""))
 
     def open_webbkarta(self) -> Optional[Path]:
@@ -767,6 +784,7 @@ class OversiktsplanPlugin:
         dialog = AndringDialog(group, plan_storage(group).read_lookup(model.PLANHANDELSE_LOOKUP),
                                self.iface.mainWindow())
         dialog.exec()
+        self._plan_edited()
         self.refresh_tools()
         return dialog
 
@@ -856,7 +874,7 @@ class OversiktsplanPlugin:
         if group is None:
             return None
         try:
-            collection, problems = export_lm.export(group)
+            collection, problems = self._export(group)
         except (OSError, ValueError, RuntimeError) as exc:
             self._warn(f"Kunde inte exportera planen: {exc}")
             return None

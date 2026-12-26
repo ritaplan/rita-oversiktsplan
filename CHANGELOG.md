@@ -13,6 +13,9 @@ Formatet följer [Keep a Changelog](https://keepachangelog.com/sv/1.1.0/), versi
 - **Kontrollera planen är en panel med egen knapp.** Kontrollen fanns bara i *Leverans och export*, som låser kartan. Nu
   ligger den också i nederkant och kan vara öppen medan du redigerar. **Visa nästa** går till nästa fel i kartan, och
   panelen säger till när planen har ändrats sedan kontrollen.
+- **Skölden på knappen visar läget.** Den är röd när den senaste kontrollen hittade fel, gul vid bara varningar, grön utan
+  anmärkningar och grå när planen inte är kontrollerad eller har ändrats sedan dess. Planen kontrolleras också när du
+  sparar, men inte medan du ritar.
 - **Snabbare Tilldela innehåll.** Ett sökfält hittar innehållstypen i alla grupper. Ditt senaste val är förvalt för nästa
   objekt med samma geometri. Är flera objekt i samma lager markerade kan alla få samma innehåll på en gång.
 - **Kortkommandon.** Alla knappar går att ge en egen genväg under *Inställningar → Kortkommandon*. Inga är förvalda.
@@ -21,7 +24,7 @@ Formatet följer [Keep a Changelog](https://keepachangelog.com/sv/1.1.0/), versi
 - **Snappningen slås på när du börjar redigera**, om den inte redan är på.
 - **Grå knappar förklarar sig.** Håll muspekaren över en grå knapp för att se vad som behövs.
 - Ändrade filer: `plugin.py`, `core/editing.py`, `gui/assign_dialog.py`, `gui/toolbar.py`, `gui/export_dialog.py`,
-  `gui/problem_panel.py` och `gui/shortcuts.py` (nya) samt `gui/dock.py` och `gui/check_panel.py` (nya, gemensamma för
+  `gui/problem_panel.py` och `gui/shortcuts.py` (nya) samt `gui/dock.py`, `gui/check_panel.py` och `gui/check_shield.py` (nya, gemensamma för
   båda pluginen), tester och handboken.
 
 ### Rättat

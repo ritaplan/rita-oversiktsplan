@@ -87,6 +87,23 @@ class CheckPanelTests(PanelCase):
         self.assertTrue(all(p.fid > 0 for p in panel.issues if p.fid is not None), "objektens nya id efter sparandet")
         self.next_area(panel)
 
+    def test_the_shield_shows_the_latest_check_and_never_checks_by_itself(self):
+        shield, button = self.plugin.toolbar.shield, self.plugin.toolbar.act_validate
+        self.assertIsNone(shield.result, "inte kontrollerad än: grå")
+        self.plugin.open_check()
+        self.assertGreater(shield.result[0], 0, "planen har fel: röd")
+        self.assertIn("Senaste kontrollen", button.toolTip())
+        self.plugin.check_dock.hide()
+        self.edit()
+        self.assertIsNotNone(shield.result, "att börja redigera ändrar inte planen")
+        with mock.patch("rita_oversiktsplan.plugin.export_lm.export") as export:
+            self.draw(SQUARE)
+        export.assert_not_called()
+        self.assertIsNone(shield.result, "ändrad sedan kontrollen: grå")
+        self.assertIn("har ändrats", button.toolTip())
+        self.stop()
+        self.assertGreater(shield.result[0], 0, "kontrolleras när planen sparas")
+
     def test_the_export_dialog_closes_and_opens_the_panel(self):
         self.assigned()
 

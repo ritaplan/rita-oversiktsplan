@@ -10,6 +10,7 @@ from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtGui import QIcon
 from qgis.PyQt.QtWidgets import QAction, QToolBar, QWidget
 
+from .check_shield import CheckShield
 from .shortcuts import Shortcuts
 
 ICONS = Path(__file__).resolve().parent.parent / "icons"
@@ -97,6 +98,7 @@ class PlanToolBar(QToolBar):
         self.addAction(h.undo_actions.act_redo)
         self.act_info = self._action("info.svg", "Planens uppgifter", h.open_info, INFO_TIP)
         self.act_validate = self._action("validate.svg", "Kontrollera planen", h.open_check, VALIDATE_TIP)
+        self.shield = CheckShield([self.act_validate])
         self.act_export = self._action("export.svg", "Leverans och export", h.export_plan, EXPORT_TIP)
         self.act_document = self._action("planhandling.svg", "Skapa bokmärken i planhandling", h.open_document,
                                          DOCUMENT_TIP)
@@ -128,6 +130,7 @@ class PlanToolBar(QToolBar):
         self.set_checkout_state(checkout_state if has_plan else "none")
         self._enable(self.act_start, has_plan and not editing, EDITING_TIP if has_plan else NO_PLAN_TIP)
         self._enable(self.act_stop, has_plan and editing, NOT_EDITING_TIP if has_plan else NO_PLAN_TIP)
+        self._tips[self.act_validate] = f"{VALIDATE_TIP} {self.shield.tip}"
         for action in (self.act_info, self.act_validate, self.act_export, self.act_document, self.act_webbkarta, self.act_select, self.act_deselect,
                        self.act_hide_labels, self.act_symbols, self.act_riksintressen, self.act_topografi):
             self._enable(action, has_plan, NO_PLAN_TIP)
