@@ -21,8 +21,8 @@ from qgis.PyQt.QtGui import QCursor, QDesktopServices, QIcon
 from qgis.PyQt.QtWidgets import QAction, QApplication, QFileDialog, QMenu, QMessageBox
 from qgis.PyQt import sip
 
-from .core import (archive, checkout, content, editing, export_lm, geopackage, importer, model, overview, relations,
-                   settings, kommunyta, riksintressen, storage, styles, symbol_settings, underlag, utbyggnad)
+from .core import (archive, checkout, content, editing, export_lm, geopackage, importer, model, relations, settings,
+                   kommunyta, riksintressen, storage, styles, symbol_settings, underlag, utbyggnad)
 from .core import documents, hajk, kartval, origo, utseende, webbkarta
 from .core import ngp_client as ngp
 from .core.undo import UndoHistory
@@ -44,7 +44,6 @@ from .gui.export_dialog import ExportDialog
 from .gui.import_dialog import ImportDialog
 from .gui.messages import push
 from .gui.new_plan_dialog import DATABASE, NewPlanDialog
-from .gui.overview_panel import OverviewPanel, zoom_to_selected
 from .gui.plan_info_dialog import PlanInfoDialog
 from .gui.problem_panel import ProblemPanel
 from .gui.richtext import plain as plain_widget
@@ -101,7 +100,6 @@ WEBBKARTA_TITLE_SIZE = "rita_oversiktsplan/webbkarta_rubrikstorlek"
 WEBBKARTA_LOGO_SIZE = "rita_oversiktsplan/webbkarta_logostorlek"
 WEBBKARTA_FONT_FILE = "rita_oversiktsplan/webbkarta_typsnittsfil"
 WEBBKARTA_TITLE = "rita_oversiktsplan/webbkarta_rubrik/"
-PANELS = ("RitaOversiktsplanKontroll", "RitaOversiktsplanInnehall")  # panelernas namn i QGIS
 NO_PLAN = "Ingen översiktsplan är öppen. Skapa en med Ny översiktsplan eller öppna en befintlig."
 
 
@@ -118,7 +116,6 @@ class OversiktsplanPlugin:
         self.undo_actions: Optional[UndoActions] = None
         self.last_assignment: dict[str, content.Assignment] = {}  # geometri -> senaste valet i Tilldela innehåll
         self.check_panel = self.check_dock = None  # Kontrollera planen
-        self.overview_panel = self.overview_dock = None  # Planens innehåll
         self._check_group = None  # planen som kontrollen senast gällde
         self._panel_plan: Optional[str] = None
         self.status_text = ""
@@ -161,7 +158,6 @@ class OversiktsplanPlugin:
         self._add_action("Importera geometri…", self.import_geometry, icon("import.svg"))
         self._add_action("Planens uppgifter…", self.open_info, icon("info.svg"))
         self._add_action("Kontrollera planen", self.open_check, icon("validate.svg"))
-        self._add_action("Planens innehåll", self.open_overview, icon("overview.svg"))
         self._add_action("Ändring av översiktsplanen…", self.open_andring)
         self._add_action("Hämta riksintressen…", self.fetch_riksintressen)
         self._add_action("Skapa kommunens ställningstagande för markerade riksintressen", self.create_positions)
@@ -191,9 +187,8 @@ class OversiktsplanPlugin:
             except TypeError:  # redan frånkopplad
                 pass
             self.undo_actions.close()
-        for dock in (self.check_dock, self.overview_dock):
-            remove_panel(self.iface, dock)
-        self.check_panel = self.check_dock = self.overview_panel = self.overview_dock = None
+        remove_panel(self.iface, self.check_dock)
+        self.check_panel = self.check_dock = None
         self._status_timer.stop()
         self._show_status("")
         project = QgsProject.instance()
@@ -467,7 +462,7 @@ class OversiktsplanPlugin:
         self._status_timer.start()
         self._apply_label_visibility()  # en plan som just lästs in har sina texter påslagna
 
-    # -- statusraden och panelerna --------------------------------------------------------
+    # -- statusraden och panelen --------------------------------------------------------
     def _plan_edited(self) -> None:
         """Något i planen har ändrats, ångrats eller sparats."""
         if self.check_panel is not None:
@@ -477,8 +472,6 @@ class OversiktsplanPlugin:
     def _update_status(self) -> None:
         group = active_plan_group(QgsProject.instance(), self.iface.activeLayer())
         self._show_status(self._status_text(group) if group is not None else "")
-        if self.overview_panel is not None:
-            self.overview_panel.plan_changed()
 
     def _show_status(self, text: str) -> None:
         if text != self.status_text:
@@ -514,7 +507,7 @@ class OversiktsplanPlugin:
             return
         if self.check_panel is None:
             self.check_panel = ProblemPanel(self._run_check, self._show_problem)
-            self.check_dock = add_panel(self.iface, "Kontrollera planen", PANELS[0], self.check_panel, PANELS)
+            self.check_dock = add_panel(self.iface, "Kontrollera planen", "RitaOversiktsplanKontroll", self.check_panel)
         else:
             self.check_panel.reload()
         raise_panel(self.check_dock)
@@ -537,34 +530,6 @@ class OversiktsplanPlugin:
         """Efter sparandet har objekten nya id: en öppen kontroll körs om."""
         if self.check_panel is not None and self.check_panel.isVisible():
             self.check_panel.reload()
-
-    def open_overview(self) -> None:
-        """Öppnar panelen med planens allt innehåll (se ``core.overview``)."""
-        if self._group() is None:
-            return
-        if self.overview_panel is None:
-            self.overview_panel = OverviewPanel(self._read_overview, self.show_content, ("Innehållstyp", "Namn"),
-                                                "Planen har inget innehåll än.")
-            self.overview_dock = add_panel(self.iface, "Planens innehåll", PANELS[1], self.overview_panel, PANELS)
-        else:
-            self.overview_panel.reload()
-        raise_panel(self.overview_dock)
-
-    def _read_overview(self) -> list[overview.Entry]:
-        group = active_plan_group(QgsProject.instance(), self.iface.activeLayer())
-        return overview.read(group) if group is not None else []
-
-    def show_content(self, key) -> int:
-        """Markerar allt innehåll av en typ och zoomar till det. Returnerar antalet objekt."""
-        group = self._group()
-        if group is None:
-            return 0
-        editing.clear_selection(group)
-        found = overview.locate(group, key)
-        for layer, fids in found:
-            layer.selectByIds(fids)
-        zoom_to_selected(self.iface.mapCanvas(), [layer for layer, _ in found])
-        return sum(len(fids) for _, fids in found)
 
     def _plan_key(self) -> Optional[str]:
         """Den aktiva planens nyckel i ångrahistoriken."""

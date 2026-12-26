@@ -86,7 +86,6 @@ Rita Detaljplan.
 | **Ångra** / **Gör om** (pilar bakåt och framåt) | Tar tillbaka det senaste du gjorde, i alla lager det ändrade. | [Rita och tilldela](rita-och-tilldela.md#ångra) |
 | **Planens uppgifter** (skrivplatta) | Planhändelse, beslut, underlag, etapper och standardvärden. | [Planens uppgifter](planens-uppgifter.md) |
 | **Kontrollera planen** | Visar vad som avviker från Lantmäteriets format, i en panel där du går från fel till fel. | [Leverera](leverera.md#rätta-felen-i-kartan) |
-| **Planens innehåll** | Listar innehållet och visar var i kartan det finns. | [Kartan](kartan.md#planens-innehåll) |
 | **Leverans och export** (låda med pil upp) | Kontrollera, spara som JSON, leverera till NGP eller skapa arkivpaket. | [Leverera](leverera.md) |
 | **Skapa bokmärken i planhandling** (dokument med grön etikett) | Kopplar Word-texten till planens innehåll. | [Planhandlingen](planhandlingen.md) |
 | **Webbkarta** (webbläsare med text och karta) | Visar planhandlingens text bredvid en karta som följer läsningen, och exporterar den för webbservern (fristående, eller Origo eller Hajk med GeoServer). | [Webbkarta](webbkarta.md) |

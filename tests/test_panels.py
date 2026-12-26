@@ -1,4 +1,4 @@
-"""Panelerna Kontrollera planen och Planens innehåll, statusraden, kortkommandona, snappningen och det snabbare Tilldela
+"""Panelen Kontrollera planen, statusraden, kortkommandona, snappningen och det snabbare Tilldela
 innehåll (sök, senaste valet och flera objekt på en gång)."""
 import sys
 import unittest
@@ -11,14 +11,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from test_tools import LAND_USE, OTHER, RISK, SQUARE, ToolCase  # noqa: E402
 
-from qgis.core import Qgis, QgsFeature, QgsGeometry, QgsPointXY, QgsProject  # noqa: E402
+from qgis.core import Qgis, QgsFeature, QgsGeometry, QgsProject  # noqa: E402
 from qgis.gui import QgsShortcutsManager  # noqa: E402
 from qgis.PyQt.QtCore import QEvent, Qt  # noqa: E402
 from qgis.PyQt.QtGui import QKeyEvent  # noqa: E402
 from qgis.PyQt.QtTest import QTest  # noqa: E402
 from qgis.PyQt.QtWidgets import QMessageBox  # noqa: E402
 
-from rita_oversiktsplan.core import content, model, overview  # noqa: E402
+from rita_oversiktsplan.core import content, model  # noqa: E402
 from rita_oversiktsplan.core.project import draft_layers, plan_storage  # noqa: E402
 from rita_oversiktsplan.gui.assign_dialog import AssignDialog  # noqa: E402
 from rita_oversiktsplan.gui.export_dialog import ExportDialog  # noqa: E402
@@ -105,40 +105,12 @@ class CheckPanelTests(PanelCase):
         self.plugin.check_panel.reload()
         self.assertEqual(self.plugin.check_panel.list.count(), 0)
 
-    def test_the_panels_are_removed_with_the_plugin(self):
+    def test_the_panel_is_removed_with_the_plugin(self):
         self.plugin.open_check()
-        self.plugin.open_overview()
-        self.assertEqual(len(self.iface.docks), 2)
+        self.assertEqual(len(self.iface.docks), 1)
         self.plugin.unload()
         self.assertEqual(self.iface.docks, [])
         self.plugin.initGui()  # addCleanup stänger av en gång till
-
-
-class OverviewTests(PanelCase):
-    def test_one_row_per_type_with_the_names_and_where_they_are(self):
-        self.assigned()
-        self.assigned(OTHER, values={"innehallstyp_varde": "Bostadsbebyggelse", "namn": "Söder"})
-        self.assigned(THIRD, RISK, {"innehallstyp_varde": "Översvämning"})
-        self.draw(SQUARE)
-        rows = {(e.group, e.name): e for e in overview.read(self.group)}
-        self.assertEqual(next(iter(rows))[0], overview.UNASSIGNED, "det som återstår kommer först")
-        housing = rows[(LAND_USE.alias, "Bostadsbebyggelse")]
-        self.assertEqual((housing.count, housing.detail), (2, "Norr, Söder"))
-        self.assertEqual(rows[(RISK.alias, "Översvämning")].count, 1)
-        self.assertEqual(self.plugin.show_content(housing.key), 2)
-        self.assertEqual(self.land_use().selectedFeatureCount(), 2)
-        self.assertTrue(self.iface.canvas.extent().contains(QgsPointXY(150, 50)))
-
-    def test_the_panel_follows_the_plan(self):
-        self.edit()
-        self.plugin.open_overview()
-        pump()
-        panel = self.plugin.overview_panel
-        self.assertEqual(panel.entries, [])
-        self.assertIn("inget innehåll", panel.summary.text())
-        self.draw(SQUARE)
-        pump(500)
-        self.assertEqual([e.group for e in panel.entries], [overview.UNASSIGNED])
 
 
 class HelpTests(PanelCase):

@@ -1,5 +1,5 @@
 """Verktygsfältet Rita Översiktsplan, i samma ordning som i Rita Detaljplan: ny och öppna plan, checka ut eller in
-(planer i en databas); pennan (börja och avsluta redigeringen), planens uppgifter, kontrollen, planens innehåll, export och Skapa bokmärken i
+(planer i en databas); pennan (börja och avsluta redigeringen), planens uppgifter, kontrollen, export och Skapa bokmärken i
 planhandling och webbkartan; markera och avmarkera, dölj texter och symbolhanteraren; rita yta, linje och punkt och importera
 geometri; tilldela och kopiera innehåll."""
 from __future__ import annotations
@@ -28,8 +28,6 @@ STOP_TIP = "Avsluta redigering: spara och avsluta, förkasta och avsluta, eller 
 INFO_TIP = "Planens uppgifter: planen, planhändelse, beslut och standardvärden för nytt innehåll"
 VALIDATE_TIP = ("Kontrollera planen: visar vad som avviker från Lantmäteriets format, i en panel i nederkant som kan vara öppen "
                 "medan du rättar.")
-OVERVIEW_TIP = ("Planens innehåll: allt innehåll i en lista. Klicka på en innehållstyp för att visa alla objekt som har den i "
-                "kartan.")
 NO_PLAN_TIP = "Öppna eller skapa en översiktsplan först."
 NEEDS_EDITING_TIP = "Klicka på pennan (Börja redigera) först."
 EDITING_TIP = "Redigeringen pågår redan. Avsluta den med disketten."
@@ -99,7 +97,6 @@ class PlanToolBar(QToolBar):
         self.addAction(h.undo_actions.act_redo)
         self.act_info = self._action("info.svg", "Planens uppgifter", h.open_info, INFO_TIP)
         self.act_validate = self._action("validate.svg", "Kontrollera planen", h.open_check, VALIDATE_TIP)
-        self.act_overview = self._action("overview.svg", "Planens innehåll", h.open_overview, OVERVIEW_TIP)
         self.act_export = self._action("export.svg", "Leverans och export", h.export_plan, EXPORT_TIP)
         self.act_document = self._action("planhandling.svg", "Skapa bokmärken i planhandling", h.open_document,
                                          DOCUMENT_TIP)
@@ -131,7 +128,7 @@ class PlanToolBar(QToolBar):
         self.set_checkout_state(checkout_state if has_plan else "none")
         self._enable(self.act_start, has_plan and not editing, EDITING_TIP if has_plan else NO_PLAN_TIP)
         self._enable(self.act_stop, has_plan and editing, NOT_EDITING_TIP if has_plan else NO_PLAN_TIP)
-        for action in (self.act_info, self.act_validate, self.act_overview, self.act_export, self.act_document, self.act_webbkarta, self.act_select, self.act_deselect,
+        for action in (self.act_info, self.act_validate, self.act_export, self.act_document, self.act_webbkarta, self.act_select, self.act_deselect,
                        self.act_hide_labels, self.act_symbols, self.act_riksintressen, self.act_topografi):
             self._enable(action, has_plan, NO_PLAN_TIP)
         for action in (*self.act_draw.values(), self.act_import, self.act_assign, self.act_copy, self.act_relate):
