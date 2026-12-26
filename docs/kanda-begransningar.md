@@ -81,7 +81,8 @@ under [Issues](https://github.com/ritaplan/rita-oversiktsplan/issues).
   plan som inte är utcheckad.
 - **Samma yta med flera innehåll.** En ritad yta får ett innehåll när den tilldelas. Ska samma område ha flera
   innehåll (till exempel markanvändning och ett riksintresse) ritar du ytan en gång till, eller kopierar den.
-- **Snappning och topologi.** Pluginet ställer inte in snappning åt dig; använd QGIS egna inställningar.
+- **Topologi.** Pluginet slår på QGIS snappning när du börjar redigera, men har ingen topologikontroll som Rita Detaljplan:
+  små glapp och överlapp mellan ytor hittas inte.
 - **Uppgradering av katalogen i en befintlig plan.** En plan behåller den ÖP-katalog den skapades med, utom när
   pluginet uppgraderar en plan från 0.1.14 eller äldre: den får ÖP-katalogen 2.3 när den öppnas (se
   [Datamodell](datamodell.md)). Nya planer får 2.4; planer från 0.1.15–0.1.39 behåller sin katalog (2.3). Det finns inget eget verktyg för att byta katalog i en plan.

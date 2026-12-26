@@ -31,7 +31,8 @@ En översiktsplan som påbörjas 1 januari 2027 eller senare ska kunna tillgäng
 - **Ritar planen:** *Ny översiktsplan* skapar en GeoPackage med Boverkets GIS-databasmodell (1.0) och värden ur
   ÖP-katalogen 2.4. Rita först och tilldela sedan: rita en yta, linje eller punkt och ge den innehåll med verktyget
   *Tilldela innehåll*. Geometri från andra lager kan importeras i stället för att ritas om, och innehåll kan kopieras
-  från ett objekt till andra.
+  från ett objekt till andra. Flera markerade objekt kan få samma innehåll på en gång, och Ångra tar tillbaka hela
+  åtgärden i alla lager.
 - **Innehåll ur ÖP-katalogen:** innehållstyp, kompletterande innehållstyp, planhändelse och sambandsnivå väljs i
   listor. Det som gäller hela planen ställs in en gång under *Planens uppgifter*. Objektidentitet (UUID),
   versionsdatum och illustrativa gränser fylls i automatiskt.
@@ -42,7 +43,8 @@ En översiktsplan som påbörjas 1 januari 2027 eller senare ska kunna tillgäng
 - **Hämtar underlag:** befintlig mark- och vattenanvändning ur Lantmäteriets Topografi 10 eller Marktäcke (filer du
   laddat ner) och riksintressen ur Boverkets karttjänst.
 - **Ändring av översiktsplanen** som ett eget ärende, med egen planhändelse och eget beslut.
-- **Kontrollerar planen** mot Lantmäteriets specifikation för översiktsplan och visar det som saknas.
+- **Kontrollerar planen** mot Lantmäteriets specifikation för översiktsplan, i en panel som visar felen i kartan medan du rättar
+  dem. Skölden på knappen visar om planen har fel.
 - **Levererar till NGP** via Lantmäteriets Uppdatering-API, med valideringsrapporten i en dialog, eller sparar planen
   som JSON-fil.
 - **Skapar bokmärken i planhandlingen** (Word): ett eget fönster där textavsnitten granskas och kopplas till planens
@@ -142,6 +144,7 @@ Vill du köra direkt från källkoden, se [Utveckling](docs/utveckling.md).
 3. Klicka **Rita yta** (eller linje eller punkt) och rita.
 4. Klicka **Tilldela innehåll**, klicka på det du ritat och välj grupp och innehållstyp.
 5. Klicka **Avsluta redigering** (disketten) och välj **Spara och avsluta**.
+6. Klicka på skölden (**Kontrollera planen**) och gå igenom det som är fel eller saknas.
 
 Fler detaljer, steg för steg: [Användarhandbok](docs/anvandning.md), även på [ritaplan.xyz/handbok-op.html](https://ritaplan.xyz/handbok-op.html).
 

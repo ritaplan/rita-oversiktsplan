@@ -13,7 +13,7 @@ Handboken går igenom arbetet steg för steg, i den ordning du normalt gör det.
 
 ## Innehåll
 
-1. [Kom igång](handbok/kom-igang.md) – installera, skapa en plan och lär känna verktygsfältet
+1. [Kom igång](handbok/kom-igang.md) – installera, skapa en plan, lär känna verktygsfältet och ställ in kortkommandon
 2. [Planens uppgifter](handbok/planens-uppgifter.md) – planhändelse, beslut, underlag och utbyggnadsordning
 3. [Rita och tilldela innehåll](handbok/rita-och-tilldela.md) – rita, ge innehåll ur ÖP-katalogen, importera och koppla
 4. [Hämta underlag](handbok/hamta-underlag.md) – markanvändning från Topografi 10 och riksintressen
@@ -21,7 +21,7 @@ Handboken går igenom arbetet steg för steg, i den ordning du normalt gör det.
 6. [Planhandlingen](handbok/planhandlingen.md) – bokmärken i Word och kopplingar till innehållet
 7. [Webbkarta](handbok/webbkarta.md) – planhandlingens text med en karta som följer läsningen
 8. [Ändring av planen](handbok/andring.md) – ett eget planärende för en del av planen
-9. [Leverera planen](handbok/leverera.md) – kontrollen, JSON-filen och leveransen till NGP
+9. [Leverera planen](handbok/leverera.md) – kontrollen och sköldens färg, JSON-filen och leveransen till NGP
 10. [Arkivpaket](handbok/arkivpaket.md) – förbered planen för långtidsbevarande
 11. [Lagring och databaser](handbok/lagring.md) – GeoPackage, PostGIS och utcheckning
 12. [Sätta upp en databas](handbok/databas.md) – för databasansvariga: schema, rättigheter och användare
