@@ -11,6 +11,7 @@ from qgis.PyQt.QtWidgets import (QApplication, QCheckBox, QDialog, QDialogButton
                                  QPushButton, QRadioButton, QVBoxLayout)
 
 from ..core import riksintressen
+from . import theme
 from .richtext import plain
 
 INTRO = ("Hämtar riksintressena enligt 3 och 4 kap. miljöbalken ur Boverkets samlade karttjänst och lägger in dem som "
@@ -44,7 +45,7 @@ class RiksintressenDialog(QDialog):
         self.setMinimumWidth(620)
         intro = QLabel(INTRO)
         intro.setWordWrap(True)
-        intro.setEnabled(False)
+        theme.mute(intro)
 
         self.boxes: dict[riksintressen.Source, QCheckBox] = {}
         sources = QGroupBox("Riksintressen")

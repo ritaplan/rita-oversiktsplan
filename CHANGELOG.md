@@ -4,6 +4,53 @@ Formatet följer [Keep a Changelog](https://keepachangelog.com/sv/1.1.0/), versi
 
 ## [Ej utgivet]
 
+### Nytt
+
+- **Ångra och Gör om för hela åtgärden**
+  - En tilldelning flyttar ytan mellan två lager, men QGIS ångrar ett lager i taget. Ångrade man i innehållets lager
+    försvann ytan helt.
+  - De nya knapparna **Ångra** och **Gör om** i verktygsfältet tar tillbaka allt som hörde till åtgärden, i alla lager. De
+    går att använda flera gånger.
+  - Ctrl+Z och Ctrl+Skift+Z gör samma sak när ett av planens lager är valt.
+  - Det som är sparat går inte att ångra.
+- **Kontrollera planen i en panel**
+  - Kontrollen fanns bara i *Leverans och export*, som låser kartan. Nu har den en egen knapp och en panel i nederkant som
+    kan vara öppen medan du redigerar.
+  - **Visa nästa** går till nästa fel i kartan.
+  - **Kontrollera igen** säger till när planen har ändrats. När du sparar läses listan om av sig själv.
+  - **Rätta i kartan…** i *Leverans och export* öppnar samma panel.
+- **Skölden på knappen visar den senaste kontrollen**
+  - **Röd** med kryss: planen har fel. **Gul** med utropstecken: bara varningar. **Grön** med bock: inga anmärkningar.
+    **Grå** med frågetecken: inte kontrollerad, eller ändrad sedan kontrollen.
+  - Håll muspekaren över skölden för att se antalet fel och varningar.
+  - Planen kontrolleras när du öppnar panelen, klickar på *Kontrollera igen*, sparar eller öppnar *Leverans och export*,
+    aldrig medan du ritar.
+- **Snabbare Tilldela innehåll**
+  - Ett **sökfält** hittar innehållstypen i alla grupper, också på ord i katalogens beskrivning.
+  - Ditt **senaste val** är förvalt för nästa objekt med samma geometri.
+  - Är **flera objekt** i samma lager markerade kan alla få samma innehåll på en gång. De som redan har innehåll behåller
+    sitt namn, sin precisering och sitt riksintresse-id om du inte skriver något nytt.
+- **Kortkommandon**
+  - Alla knappar går att ge en egen genväg under *Inställningar → Kortkommandon*. Inga är förvalda.
+- **Hjälp på vägen**
+  - **Statusraden** visar hur mycket innehåll planen har, hur mycket som är kvar att tilldela och om plangeometri eller
+    planhändelse saknas.
+  - **Grå knappar** säger i sitt tips vad som behövs för att de ska gå att använda.
+  - **Snappningen** slås på när du börjar redigera. Är den redan på ändras inget av dina inställningar.
+
+### Rättat
+
+- **Läsbart i mörkt tema**
+  - Fel, varningar och grå hjälptexter hade fasta färger som knappt syntes i QGIS mörka tema *Night Mapping*. Färgerna
+    följer nu temat i alla dialoger.
+  - Den grå hjälptexten är tydligare också i ljust tema.
+
+### För utvecklare
+
+- Nya filer: `core/undo.py`, `gui/undo_actions.py`, `gui/theme.py`, `gui/dock.py`, `gui/check_panel.py` och
+  `gui/check_shield.py` (gemensamma för båda pluginen), `gui/problem_panel.py` och `gui/shortcuts.py`.
+- CodeQL-arbetsflödet använder version 4.39.7.
+
 ### Säkerhet
 
 - **Förhandsvisningen av webbkartan lämnar bara ut webbkartans egna filer.** Webbservern på den egna datorn lämnade

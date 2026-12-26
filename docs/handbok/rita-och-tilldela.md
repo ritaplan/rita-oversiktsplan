@@ -25,6 +25,21 @@ ger den sedan innehåll ur ÖP-katalogen med verktyget *Tilldela innehåll*.
 5. Klicka på **Tilldela**. Objektet flyttas till rätt lager och ritas med gruppens symbol.
 6. Fortsätt med nästa objekt. *Tilldela innehåll* är aktivt tills du väljer ett annat verktyg.
 
+### Snabbare tilldelning
+
+- **Sök:** skriv en del av innehållstypens namn, till exempel *bostad*, i fältet överst. Sökningen gäller alla grupper
+  och även katalogens beskrivningar. Tryck **Retur** för att välja, och **Retur** igen för att tilldela.
+- **Senaste valet** är förvalt för nästa objekt med samma geometri: grupp, innehållstyp, kompletterande innehållstyp och
+  sambandsnivå. Namn, precisering och användningsstatus fyller du i för varje objekt.
+- **Flera på en gång:** markera objekten med [Markera](#markera) och klicka sedan med *Tilldela innehåll* på ett av dem.
+  Rutan längst ned säger hur många andra som får samma innehåll. Den gäller objekt i samma lager. Har objekten redan
+  innehåll behåller de sitt eget namn, sin precisering och sitt riksintresse-id, om du inte skriver något nytt.
+
+### Snappning
+
+När du klickar på pennan slås QGIS **snappning** på, mot hörn och linjer i alla lager. Är den redan på ändras inget av dina
+inställningar. Stäng av den i QGIS verktygsfält för snappning.
+
 <!-- BILD: tilldela-innehall.png | Dialogen Tilldela innehåll med grupp och innehållstyp valda -->
 
 ### Ändra innehåll
@@ -61,6 +76,19 @@ Ett enskilt objekt kan ändras i attributformuläret, med identifieringsverktyge
 > **Samma område med flera innehåll?** En ritad yta får ett innehåll. Ska samma område ha flera, till exempel
 > markanvändning och ett riksintresse, ritar du ytan en gång till eller kopierar den.
 
+## Ångra
+
+**Ångra** (bakåtpilen i verktygsfältet) tar tillbaka det senaste du gjorde i planen, i alla lager det ändrade. Ångrar
+du en tilldelning ligger ytan till exempel åter under **Att tilldela**. **Gör om** gör det du nyss ångrade igen. Båda
+går att använda flera gånger.
+
+- **Ctrl+Z** och **Ctrl+Skift+Z** gör samma sak när ett av planens lager är valt i lagerpanelen. Är QGIS egen Ångra grå
+  händer inget med Ctrl+Z; använd knappen i stället.
+- QGIS egna knappar och menyval för Ångra tar bara tillbaka ändringen i det valda lagret. Pluginet försöker då ta med
+  de andra lagren också.
+- Medan du ritar en yta tar Backsteg bort den senaste punkten. Avsluta eller avbryt ritandet innan du ångrar.
+- Det som är sparat går inte att ångra.
+
 ## Importera geometri
 
 Finns geometrin redan, till exempel i den gällande översiktsplanen, en utredning eller en DWG/DXF-fil, kan du hämta in
@@ -84,7 +112,7 @@ Det här händer:
 - Källan ändras inte.
 - Ogiltiga geometrier, till exempel ytor som korsar sig själva, importeras ändå, men du får veta hur många de är.
 
-Spara med **Avsluta redigering**, eller ångra med QGIS Ångra.
+Spara med **Avsluta redigering**, eller ta bort dem igen med [**Ångra**](#ångra).
 
 ## Markera
 

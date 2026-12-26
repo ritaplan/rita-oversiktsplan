@@ -11,6 +11,7 @@ from qgis.PyQt.QtWidgets import (QCheckBox, QComboBox, QDateEdit, QDialog, QDial
                                  QWidget)
 
 from ..core import andring
+from . import theme
 from .plan_info_dialog import OptionalDate
 from .richtext import as_text, esc, plain
 
@@ -42,7 +43,7 @@ def _py(edit: QDateEdit) -> datetime.date:
 def _note(text: str) -> QLabel:
     label = QLabel(text)
     label.setWordWrap(True)
-    label.setEnabled(False)  # dämpad färg
+    theme.mute(label)  # dämpad färg
     return label
 
 

@@ -9,18 +9,20 @@ from __future__ import annotations
 from typing import Callable, Optional
 
 from qgis.PyQt.QtCore import QSize, Qt
-from qgis.PyQt.QtGui import QBrush, QColor, QIcon
+from qgis.PyQt.QtGui import QIcon
 from qgis.PyQt.QtWidgets import (QButtonGroup, QCheckBox, QDialog, QDialogButtonBox, QGroupBox, QHBoxLayout, QLabel,
                                  QListWidget, QListWidgetItem, QPushButton, QRadioButton, QVBoxLayout)
 
 from ..core import export_lm
 from ..core.ngp_client import NgpConfig
+from . import theme
+from .check_shield import shield_icon
 from .choice_card import CARD_STYLE, ICONS, ChoiceCard, muted
 from .delivery_dialog import confirmation_text
 from .richtext import plain
 
 MARKS = {export_lm.FEL: "✘", export_lm.VARNING: "▲"}
-COLORS = {export_lm.FEL: QColor(179, 38, 30), export_lm.VARNING: QColor(176, 110, 0)}
+COLORS = {export_lm.FEL: "error", export_lm.VARNING: "warning"}
 UPLOAD, FILE, ARCHIVE = "upload", "file", "archive"
 # kontrollen är inte ett av alternativen och får inte se ut som ett valt kort (blå ram): en grå ruta med en bred kant i
 # resultatets färg (genomskinlig, så att den fungerar i ljust och mörkt tema)
@@ -30,7 +32,7 @@ QGroupBox#checkBox { background-color: rgba(128, 128, 128, 22); border: 1px soli
 QGroupBox#checkBox::title { subcontrol-origin: margin; subcontrol-position: top left; left: 10px; padding: 0 4px; }
 """
 CHECK_COLOURS = {"good": "27, 127, 59, 230", "warning": "214, 140, 0, 230", "error": "179, 38, 30, 230"}
-MARKS_RESULT = {"good": ("✔", "#1b7f3b"), "warning": ("▲", "#b06e00"), "error": ("✘", "#b3261e")}
+MARKS_RESULT = {"good": ("✔", "good"), "warning": ("▲", "warning"), "error": ("✘", "error")}
 
 
 def summary(collection: dict, problems: list[export_lm.Problem]) -> str:
@@ -69,7 +71,8 @@ class ExportDialog(QDialog):
                  archive: Optional[Callable[[], Optional[str]]] = None,
                  settings: Optional[Callable[[], None]] = None,
                  config: Optional[Callable[[], NgpConfig]] = None,
-                 resuming: Optional[Callable[[NgpConfig], bool]] = None):
+                 resuming: Optional[Callable[[NgpConfig], bool]] = None,
+                 open_check: Optional[Callable[[], None]] = None):
         super().__init__(parent)
         self.setWindowTitle("Leverans och export")
         self.setWindowIcon(QIcon(str(ICONS / "export.svg")))
@@ -88,7 +91,7 @@ class ExportDialog(QDialog):
         result = "error" if self.errors else "warning" if problems else "good"
         mark, colour = MARKS_RESULT[result]
         self.check_mark.setText(mark)
-        self.check_mark.setStyleSheet(f"color: {colour}; font-size: 18px; font-weight: bold; min-width: 20px;")
+        self.check_mark.setStyleSheet(f"color: {theme.colour(colour)}; font-size: 18px; font-weight: bold; min-width: 20px;")
         self.summary = QLabel(summary(collection, problems))
         self.summary.setWordWrap(True)
         self.list = _ProblemList()
@@ -96,7 +99,7 @@ class ExportDialog(QDialog):
         self.list.setWordWrap(True)  # långa anmärkningar radbryts i stället för att rulla i sidled
         for problem in problems:
             item = QListWidgetItem(f"{MARKS[problem.level]}  {problem.text}")
-            item.setForeground(QBrush(COLORS[problem.level]))
+            item.setForeground(theme.brush(COLORS[problem.level]))
             item.setData(Qt.ItemDataRole.UserRole, problem)
             if problem.layer and problem.fid is not None:
                 item.setToolTip("Dubbelklicka för att visa objektet.")
@@ -105,6 +108,13 @@ class ExportDialog(QDialog):
         self.list.itemDoubleClicked.connect(self._double_clicked)
         self.list_hint = muted("Dubbelklicka på en anmärkning för att visa objektet i kartan.")
         self.list_hint.setVisible(bool(problems))
+        self.check_button = QPushButton("Rätta i kartan…")
+        self.check_button.setIcon(shield_icon((self.errors, len(problems) - self.errors)))
+        self.check_button.setToolTip("Stänger dialogen och öppnar panelen Kontrollera planen, som kan vara öppen medan du "
+                                     "rättar.")
+        self.check_button.clicked.connect(self._open_check)
+        self.check_button.setVisible(bool(problems) and open_check is not None)
+        self._check = open_check
         self.check_box = QGroupBox("Kontroll av planen")
         self.check_box.setObjectName("checkBox")
         self.check_box.setStyleSheet(CHECK_BOX_STYLE % CHECK_COLOURS[result])
@@ -115,7 +125,10 @@ class ExportDialog(QDialog):
         summary_row.addWidget(self.summary, 1)
         check_layout.addLayout(summary_row)
         check_layout.addWidget(self.list, 1)
-        check_layout.addWidget(self.list_hint)
+        hint_row = QHBoxLayout()
+        hint_row.addWidget(self.list_hint, 1)
+        hint_row.addWidget(self.check_button)
+        check_layout.addLayout(hint_row)
 
         # alternativen
         self.upload = QRadioButton("Leverera till NGP")
@@ -124,7 +137,7 @@ class ExportDialog(QDialog):
         self.upload_info.setTextFormat(Qt.TextFormat.RichText)
         self.upload_problems = plain(QLabel())
         self.upload_problems.setWordWrap(True)
-        self.upload_problems.setStyleSheet("color: #b3261e;")
+        self.upload_problems.setStyleSheet(theme.text_style("error"))
         self.settings_button = QPushButton("Inställningar…")
         self.settings_button.setToolTip("Inställningar för leverans till NGP: miljö, adresser och inloggning.")
         self.settings_button.clicked.connect(self._open_settings)
@@ -227,6 +240,10 @@ class ExportDialog(QDialog):
         self.upload_info.setMinimumHeight(self.upload_info.heightForWidth(self.minimumWidth() - 80))
         if self.layout() is not None:
             self.layout().activate()
+
+    def _open_check(self) -> None:
+        self.reject()
+        self._check()
 
     def _open_settings(self) -> None:
         if self._settings is not None:

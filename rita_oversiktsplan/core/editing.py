@@ -2,7 +2,7 @@
 avmarkera och kopiera innehåll mellan objekt, som motsvarande verktyg i Rita Detaljplan."""
 from __future__ import annotations
 
-from qgis.core import QgsFeatureRequest, QgsGeometry, QgsRectangle, QgsVectorLayer
+from qgis.core import Qgis, QgsFeatureRequest, QgsGeometry, QgsProject, QgsRectangle, QgsVectorLayer
 
 from . import model
 from .content import Assignment, Candidate, plain
@@ -32,6 +32,21 @@ def start_editing(group) -> int:
         if not layer.isEditable() and not layer.startEditing():
             failed += 1
     return failed
+
+
+def enable_snapping(project: QgsProject) -> bool:
+    """Slår på QGIS snappning när redigeringen börjar, mot hörn och linjer i alla lager: det man ritar ligger i Att tilldela
+    och ska kunna följa innehållet och underlaget. Är snappningen redan på ändras inget. Returnerar om den slogs på."""
+    config = project.snappingConfig()
+    if config.enabled():
+        return False
+    config.setEnabled(True)
+    config.setMode(Qgis.SnappingMode.AllLayers)
+    config.setTypeFlag(Qgis.SnappingType.Vertex | Qgis.SnappingType.Segment)
+    config.setTolerance(12)
+    config.setUnits(Qgis.MapToolUnit.Pixels)
+    project.setSnappingConfig(config)
+    return True
 
 
 def is_editing(group) -> bool:

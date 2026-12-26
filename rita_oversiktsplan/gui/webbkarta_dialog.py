@@ -18,6 +18,7 @@ from qgis.PyQt.QtWidgets import (QButtonGroup, QComboBox, QDialog, QDialogButton
 from qgis.gui import QgsCollapsibleGroupBox, QgsColorButton
 
 from ..core import kartval, utseende
+from . import theme
 
 INTRO = ("Gör en webbkarta där planhandlingens text visas bredvid kartan och kartan följer läsningen: den zoomar "
          "till och markerar det avsnittet handlar om. Texten tas direkt ur Word-dokumentet med bokmärken, med "
@@ -280,7 +281,7 @@ class WebbkartaDialog(QDialog):
         form.addRow("Logotypens storlek", logo_size_row)
         self.logo_status = QLabel()
         self.logo_status.setWordWrap(True)
-        self.logo_status.setStyleSheet("color: #b3261e;")
+        self.logo_status.setStyleSheet(theme.text_style("error"))
         self.logo_status.hide()
         form.addRow("", self.logo_status)
         self.bar_color = self._color_button(appearance.bar, utseende.BAR, "Toppfältets färg",
@@ -339,14 +340,14 @@ class WebbkartaDialog(QDialog):
         form.addRow("Rubrikens storlek", size_row)
         self.font_status = QLabel()
         self.font_status.setWordWrap(True)
-        self.font_status.setStyleSheet("color: #b3261e;")
+        self.font_status.setStyleSheet(theme.text_style("error"))
         self.font_status.hide()
         form.addRow("", self.font_status)
         self.font_name.currentTextChanged.connect(self._update)
         self.font_file.textChanged.connect(self._update)
         self.text_status = QLabel()
         self.text_status.setWordWrap(True)
-        self.text_status.setStyleSheet("color: #b3261e;")
+        self.text_status.setStyleSheet(theme.text_style("error"))
         self.text_status.hide()
         form.addRow("", self.text_status)
         for button in (self.bar_color, self.text_color):
