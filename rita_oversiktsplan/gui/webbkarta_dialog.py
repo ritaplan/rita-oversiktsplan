@@ -494,7 +494,7 @@ class WebbkartaDialog(DialogWindow):
     # -- händelser ----------------------------------------------------------------------------------------------------
     def showEvent(self, event) -> None:
         super().showEvent(event)
-        self.resize(max(WIDTH, self.minimumSizeHint().width()), self.height())
+        self.resize(max(self.width(), self.minimumSizeHint().width()), self.height())
         self._fit()
 
     def _fit(self) -> None:

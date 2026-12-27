@@ -11,6 +11,8 @@ Formatet följer [Keep a Changelog](https://keepachangelog.com/sv/1.1.0/), versi
     till för. Det gäller också frågor som *Vill du spara ändringarna?*
   - **Planens uppgifter** har en meny till vänster i stället för flikar.
   - *Kontrollera planen* har samma stil.
+  - Dialogerna öppnas på samma ställe, mitt över kartan och nedanför QGIS meddelanden. De är bredare än förut men ryms alltid på
+    skärmen.
   - Fönstret flyttas i rubrikraden och ändrar storlek i kanterna. Stilen följer ljust och mörkt tema.
 - **Färre knappar i verktygsfältet**
   - Knappar som hör ihop delar plats, och pilen bredvid visar resten: 26 knappar har blivit 22. Inget verktyg har tagits bort, och
