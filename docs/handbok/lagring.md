@@ -39,6 +39,16 @@ Klicka på **Öppna översiktsplan** (mappen). Finns det databasanslutningar vis
 - **Lokal fil (GeoPackage)…** – peka ut filen.
 - **PostGIS-databas…** – visar en översikt över alla planer i databasen.
 
+Pilen bredvid knappen visar också de fem **senaste planerna** du arbetade med. Klicka på en för att öppna den:
+
+- Är planen redan öppen blir den aktiv.
+- Är kartan tom öppnas projektet som planen låg i, om det är sparat, så att bakgrundskartan kommer med. Annars läggs planen till i
+  det öppna projektet.
+- En plan i en databas öppnas skrivskyddad. En utcheckad plan visas som planen i databasen.
+- En grå rad betyder att filen eller databasanslutningen inte hittas.
+
+Listan sparas i din QGIS-profil, med anslutningens namn men aldrig lösenord. **Rensa listan** tömmer den.
+
 Översikten (alla scheman som skapats med pluginet) har en rad per plan och kolumner för titel, planhändelse och dess
 datum, påbörjad, diarienummer, beslut fattat, laga kraft, skrivskydd och vem som har planen utcheckad. Listan är sorterad på titel,
 där tal räknas som tal (ÖP 2 före ÖP 10). Klicka på en kolumnrubrik för att sortera på något annat.

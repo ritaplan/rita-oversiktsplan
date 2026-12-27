@@ -1,5 +1,6 @@
 """Pluginet i QGIS: meny och verktygsfält, Ny översiktsplan, rita först och tilldela sedan innehåll, Planens
 uppgifter med standardvärden, Spara, och dialogerna."""
+import os
 import datetime
 import shutil
 import sqlite3
@@ -216,6 +217,28 @@ class PluginTests(unittest.TestCase):
                 self.plugin.new_plan()
             self.assertEqual(target.read_bytes(), b"x")
             self.assertIn("finns redan", self.iface.last_message())
+
+    def test_a_recent_plan_is_remembered_opened_again_and_not_opened_twice(self):
+        import tempfile
+        from qgis.core import QgsProject
+        from rita_oversiktsplan.core import geopackage
+        from rita_oversiktsplan.core.project import plan_groups
+        from rita_oversiktsplan.core.recent_plans import RecentPlans
+        project = QgsProject.instance()
+        project.clear()
+        self.addCleanup(project.clear)
+        self.plugin.recent = RecentPlans(f"rita_test/{os.getpid()}")  # tester kan köras samtidigt
+        target = Path(tempfile.mkdtemp()) / "op.gpkg"
+        geopackage.create_geopackage(target, PLAN)
+        self.assertTrue(self.plugin._load(target))
+        self.plugin._update_status()
+        plan, = self.plugin.recent.plans()
+        self.assertEqual(Path(plan.path), target.resolve())
+        self.plugin.open_recent(plan)
+        self.assertEqual(len(plan_groups(project)), 1)
+        project.clear()
+        self.plugin.open_recent(plan)
+        self.assertEqual(len(plan_groups(project)), 1)
 
     def test_without_an_open_plan_the_plan_commands_say_so(self):
         QgsProject.instance().clear()

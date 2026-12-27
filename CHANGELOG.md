@@ -4,6 +4,17 @@ Formatet följer [Keep a Changelog](https://keepachangelog.com/sv/1.1.0/), versi
 
 ## Ej utgivet
 
+### Nytt
+
+- **Ny ruta för Ny översiktsplan**
+  - Rutan har en stadsplan från 1906 som bakgrund, med pluginets märke, version och en länk till ritaplan.xyz. Fälten är
+    desamma som förut.
+- **Senaste planer under Öppna**
+  - Pilen bredvid **Öppna** visar de fem planer du senast arbetade med, med kommun, planhändelse och när. Ett klick öppnar planen,
+    från fil eller databas. Är den redan öppen blir den aktiv.
+  - Är kartan tom öppnas projektet som planen låg i, så att bakgrundskartan kommer med.
+  - En plan vars fil har flyttats eller tagits bort är grå. **Rensa listan** tömmer listan.
+
 ### Ändrat
 
 - **Alla dialoger har samma stil som i Rita Detaljplan**

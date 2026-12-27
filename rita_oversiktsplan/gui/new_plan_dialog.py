@@ -11,13 +11,13 @@ from pathlib import Path
 from qgis.core import QgsCoordinateReferenceSystem
 from qgis.gui import QgsFileWidget
 from qgis.PyQt.QtCore import QDate
-from qgis.PyQt.QtWidgets import (QCheckBox, QComboBox, QDateEdit, QDialogButtonBox, QFormLayout, QHBoxLayout,
+from qgis.PyQt.QtWidgets import (QCheckBox, QComboBox, QDateEdit, QDialogButtonBox, QHBoxLayout,
                                  QLabel, QLineEdit, QRadioButton, QVBoxLayout, QWidget)
 
 from ..core import geopackage, model, storage
 from ..core.opkatalog import bundled
 from . import theme
-from .dialog_window import DialogWindow
+from .cover_window import CoverWindow, crs_name, labelled, side_by_side
 from .kommun_combo import KommunCombo
 
 
@@ -27,18 +27,18 @@ def safe_filename(name: str) -> str:
 
 
 FILE, DATABASE = "file", "database"
+GAP = 10  # mellan fälten
 DEFAULT_SCHEMA = "oversiktsplan"
 CRS_TIP = ("Planens koordinatsystem. Lantmäteriets specifikation tillåter SWEREF 99 TM och de tolv lokala SWEREF "
            "99-zonerna; Boverkets GIS-databasmodell använder SWEREF 99 TM. Välj den zon kommunen arbetar i. Kan inte "
            "ändras efteråt. I en databas delar alla planer i samma schema koordinatsystem.")
 
 
-class NewPlanDialog(DialogWindow):
+class NewPlanDialog(CoverWindow):
     def __init__(self, parent=None, connections: dict | None = None):
-        super().__init__(parent)
+        super().__init__("Rita Översiktsplan", parent)
         self._connections = connections if connections is not None else storage.postgis_connections()
         self.setWindowTitle("Ny översiktsplan")
-        self.setMinimumWidth(480)
 
         self.kommun = KommunCombo()
         self.kommun.setToolTip("Kommunen som planen gäller. Kommunkoden och namnet sparas i planen.")
@@ -55,6 +55,7 @@ class NewPlanDialog(DialogWindow):
             self.use_postgis.setToolTip("Det finns inga PostgreSQL-anslutningar i QGIS. Lägg till en i "
                                         "Datakällshanteraren → PostgreSQL → Ny.")
         where = QHBoxLayout()
+        where.setSpacing(18)
         where.addWidget(self.use_file)
         where.addWidget(self.use_postgis)
         where.addStretch(1)
@@ -68,14 +69,14 @@ class NewPlanDialog(DialogWindow):
         self.folder.setToolTip("Mappen där planfilen och projektfilen sparas. För en plan i databasen sparas bara "
                                "projektfilen här.")
         self.file_box = QWidget()
-        file_form = QFormLayout(self.file_box)
-        file_form.setContentsMargins(0, 0, 0, 0)
-        file_form.addRow("Filnamn", self.filnamn)
-        file_form.addRow("Spara i mapp", self.folder)
+        files = QVBoxLayout(self.file_box)
+        files.setContentsMargins(0, 0, 0, 0)
+        files.setSpacing(4)
+        files.addLayout(side_by_side(labelled("Filnamn", self.filnamn), labelled("Mapp", self.folder)))
         self.file_note = QLabel("Planen sparas som .gpkg och QGIS-projektet som .qgz i mappen.")
         self.file_note.setWordWrap(True)
         theme.mute(self.file_note)  # dämpad färg
-        file_form.addRow("", self.file_note)
+        files.addWidget(self.file_note)
 
         self.connection = QComboBox()
         for name in sorted(self._connections):
@@ -93,17 +94,17 @@ class NewPlanDialog(DialogWindow):
                                 "siffror och understreck.")
         self._plan_id_edited = False
         self.postgis_box = QWidget()
-        postgis_form = QFormLayout(self.postgis_box)
-        postgis_form.setContentsMargins(0, 0, 0, 0)
-        postgis_form.addRow("Anslutning", self.connection)
-        postgis_form.addRow("Schema", self.schema)
-        postgis_form.addRow("Plan-id", self.plan_id)
+        database = QVBoxLayout(self.postgis_box)
+        database.setContentsMargins(0, 0, 0, 0)
+        database.setSpacing(GAP)
+        database.addLayout(labelled("Anslutning", self.connection))
+        database.addLayout(side_by_side(labelled("Schema", self.schema), labelled("Plan-id", self.plan_id)))
         self.postgis_box.setVisible(False)
 
         # -- planen ----------------------------------------------------------------------------------------------
         self.crs = QComboBox()
         for epsg in model.EPSG_CODES:
-            self.crs.addItem(f"EPSG:{epsg} – {QgsCoordinateReferenceSystem(f'EPSG:{epsg}').description()}", epsg)
+            self.crs.addItem(crs_name(QgsCoordinateReferenceSystem(f"EPSG:{epsg}").description(), epsg), epsg)
         self.crs.setCurrentIndex(self.crs.findData(model.EPSG))
         self.crs.setToolTip(CRS_TIP)
         self.paborjad = QDateEdit(QDate.currentDate())
@@ -112,20 +113,11 @@ class NewPlanDialog(DialogWindow):
         self.paborjad.setToolTip("Dagen arbetet med planen påbörjades. Planer som påbörjas 1 januari 2027 eller senare "
                                  "ska kunna tillgängliggöras och behandlas digitalt.")
 
-        form = QFormLayout()
-        form.addRow("Kommun", self.kommun)
-        form.addRow("Planens titel", self.titel)
-        form.addRow("Lagras i", where)
-        form.addRow("", self.file_box)
-        form.addRow("", self.postgis_box)
-        form.addRow("Koordinatsystem", self.crs)
-        form.addRow("Påbörjad", self.paborjad)
-        self.municipality_area = QCheckBox("Hämta kommunens hela yta (från SCB)")
+        self.municipality_area = QCheckBox("Kommunens hela yta blir plangeometri (från SCB)")
         self.municipality_area.setChecked(True)
         self.municipality_area.setToolTip(
             "Kommunens yta (SCB:s statistikområden DeSO, sammanslagna) blir planens plangeometri direkt. Kryssa ur om planen gäller en "
             "mindre del av kommunen: då ritar du plangeometrin själv.")
-        form.addRow("Plangeometri", self.municipality_area)
 
         self.about = QLabel(f"Planen skapas med Boverkets GIS-databasmodell {model.DATABASMODELL} och värden ur "
                             f"ÖP-katalogen {bundled().version}.")
@@ -138,10 +130,19 @@ class NewPlanDialog(DialogWindow):
         self.buttons.accepted.connect(self.accept)
         self.buttons.rejected.connect(self.reject)
 
-        layout = QVBoxLayout(self)
-        layout.addLayout(form)
-        layout.addWidget(self.about)
-        layout.addWidget(self.buttons)
+        fields = QVBoxLayout()
+        fields.setSpacing(GAP)
+        fields.addLayout(labelled("Kommun", self.kommun))
+        fields.addLayout(labelled("Planens titel", self.titel))
+        fields.addLayout(labelled("Lagras i", where))
+        fields.addWidget(self.postgis_box)
+        fields.addWidget(self.file_box)
+        fields.addLayout(labelled("Koordinatsystem", self.crs))
+        fields.addLayout(labelled("Påbörjad", self.paborjad))
+        fields.addWidget(self.municipality_area)
+        fields.addWidget(self.about)
+        fields.addStretch(1)
+        self.set_content(fields, self.buttons)
 
         self.titel.textChanged.connect(self._suggest)
         self.filnamn.textEdited.connect(lambda *_: setattr(self, "_filnamn_edited", True))
