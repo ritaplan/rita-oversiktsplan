@@ -45,7 +45,7 @@ När pluginet är installerat finns verktygsfältet **Rita Översiktsplan** och 
 2. Fyll i dialogen:
    - **Kommun** – skriv några bokstäver och välj i listan. Kommunkoden följer med.
    - **Planens titel** – till exempel *Översiktsplan 2040*.
-   - **Lagras i** – *Lokal fil (GeoPackage)* eller *PostGIS-databas*. Välj fil om du är osäker. Databasen går bara att
+   - **Lagras i** – *Lokal fil* (GeoPackage) eller *PostGIS-databas*. Välj fil om du är osäker. Databasen går bara att
      välja om QGIS har sparade PostgreSQL-anslutningar, se [Lagring och databaser](lagring.md).
    - **Filnamn** och **Spara i mapp** – filnamnet föreslås utifrån titeln.
    - **Koordinatsystem** – SWEREF 99 TM är förvalt. Du kan också välja en av de tolv lokala SWEREF 99-zonerna.

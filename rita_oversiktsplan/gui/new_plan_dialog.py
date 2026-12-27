@@ -10,7 +10,7 @@ from pathlib import Path
 
 from qgis.core import QgsCoordinateReferenceSystem
 from qgis.gui import QgsFileWidget
-from qgis.PyQt.QtCore import QDate
+from qgis.PyQt.QtCore import QDate, Qt
 from qgis.PyQt.QtWidgets import (QCheckBox, QComboBox, QDateEdit, QDialogButtonBox, QHBoxLayout,
                                  QLabel, QLineEdit, QRadioButton, QVBoxLayout, QWidget)
 
@@ -47,7 +47,8 @@ class NewPlanDialog(CoverWindow):
         self.titel.setToolTip("Planens titel. Filnamnet och planens id i databasen föreslås utifrån den.")
 
         # -- var planen ska lagras ------------------------------------------------------------------------------
-        self.use_file = QRadioButton("Lokal fil (GeoPackage)")
+        self.use_file = QRadioButton("Lokal fil")
+        self.use_file.setToolTip("Planen sparas som en GeoPackage-fil (.gpkg).")
         self.use_postgis = QRadioButton("PostGIS-databas")
         self.use_file.setChecked(True)
         if not self._connections:
@@ -104,7 +105,8 @@ class NewPlanDialog(CoverWindow):
         # -- planen ----------------------------------------------------------------------------------------------
         self.crs = QComboBox()
         for epsg in model.EPSG_CODES:
-            self.crs.addItem(crs_name(QgsCoordinateReferenceSystem(f"EPSG:{epsg}").description(), epsg), epsg)
+            self.crs.addItem(crs_name(QgsCoordinateReferenceSystem(f"EPSG:{epsg}").description()), epsg)
+            self.crs.setItemData(self.crs.count() - 1, f"EPSG:{epsg}", Qt.ItemDataRole.ToolTipRole)
         self.crs.setCurrentIndex(self.crs.findData(model.EPSG))
         self.crs.setToolTip(CRS_TIP)
         self.paborjad = QDateEdit(QDate.currentDate())
@@ -137,8 +139,7 @@ class NewPlanDialog(CoverWindow):
         fields.addLayout(labelled("Lagras i", where))
         fields.addWidget(self.postgis_box)
         fields.addWidget(self.file_box)
-        fields.addLayout(labelled("Koordinatsystem", self.crs))
-        fields.addLayout(labelled("Påbörjad", self.paborjad))
+        fields.addLayout(side_by_side(labelled("Koordinatsystem", self.crs), labelled("Påbörjad", self.paborjad)))
         fields.addWidget(self.municipality_area)
         fields.addWidget(self.about)
         fields.addStretch(1)
