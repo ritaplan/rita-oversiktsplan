@@ -85,8 +85,8 @@ rita_oversiktsplan/    pluginet (det som installeras)
   bookmarks/            programmet Skapa bokmärken i planhandling (eget fönster, som Tagga planbeskrivning i Rita
                        Detaljplan): session (tillståndet, utan Qt), host (planen i QGIS), main (fönstret),
                        pages (stegen), widgets och theme
-  icons/               ikoner (SVG), ritade tillsammans med dem i Rita Detaljplan. icons/dark är varianten för mörkt tema: kör
-                       tools/build_dark_icons.py när en ikon ändrats
+  icons/               ikoner (SVG), ritade tillsammans med dem i Rita Detaljplan. Samma fil i ljust och
+                       mörkt tema: teckningen har en vit kant bakom sig
   data/                ÖP-katalogen och kommunlistan
 tools/                 byggskript, hämtning av ÖP-katalogen, utkastet till planhandling, märket
 exempel/               utkastet till planhandling (följer inte med zip-filen)

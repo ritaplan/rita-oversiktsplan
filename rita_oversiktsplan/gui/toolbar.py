@@ -115,7 +115,7 @@ class PlanToolBar(QToolBar):
         self.groups.add("Plan", self.act_new, self.act_open, ToolButton([self.act_database, self.act_checkout]),
                         self.act_info)
         self.groups.add("Redigera", ToolButton([self.act_start, self.act_stop], menu=False), h.undo_actions.act_undo,
-                        h.undo_actions.act_redo, ToolButton([self.act_select, self.act_deselect]))
+                        h.undo_actions.act_redo, self.act_select, self.act_deselect)
         fetch = [self.act_import, self.act_riksintressen, self.act_topografi]
         self.groups.add("Rita", *self.act_draw.values(), ToolButton(fetch))
         self.groups.add("Innehåll", self.act_assign, self.act_copy, self.act_relate, self.act_symbols,

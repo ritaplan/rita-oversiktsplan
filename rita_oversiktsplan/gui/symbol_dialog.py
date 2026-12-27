@@ -256,7 +256,7 @@ class SymbolDialog(DialogWindow):
         splitter = QSplitter()
         splitter.addWidget(self.tree)
         splitter.addWidget(scroll)
-        splitter.setStretchFactor(0, 1)
+        splitter.setStretchFactor(0, 0)  # listan får inte tränga ihop inställningarna
         splitter.setStretchFactor(1, 1)
 
         self.reset_all = QPushButton("Återställ allt till förval")

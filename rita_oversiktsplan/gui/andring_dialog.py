@@ -104,6 +104,7 @@ class AndringDialog(DialogWindow):
         row.addStretch(1)
         row.addWidget(self.start_button)
         layout.addLayout(row)
+        layout.addStretch(1)  # sidan är lika hög som den för en pågående ändring
         return page
 
     def _ongoing_page(self) -> QWidget:

@@ -7,15 +7,17 @@ Formatet följer [Keep a Changelog](https://keepachangelog.com/sv/1.1.0/), versi
 ### Ändrat
 
 - **Alla dialoger har samma stil som i Rita Detaljplan**
-  - Rundade hörn, egen rubrikrad med kryss, lugna ytor utan ramar och en blå knapp för det som dialogen är till för. Det
-    gäller också frågor som *Vill du spara ändringarna?*
+  - Lätt rundade hörn, egen rubrikrad med kryss, uppgifter som hör ihop i samma ruta och en blå knapp för det som dialogen är
+    till för. Det gäller också frågor som *Vill du spara ändringarna?*
+  - **Planens uppgifter** har en meny till vänster i stället för flikar.
+  - *Kontrollera planen* har samma stil.
   - Fönstret flyttas i rubrikraden och ändrar storlek i kanterna. Stilen följer ljust och mörkt tema.
 - **Färre knappar i verktygsfältet**
-  - Knappar som hör ihop delar plats, och pilen bredvid visar resten: 26 knappar har blivit 21. Inget verktyg har tagits bort, och
+  - Knappar som hör ihop delar plats, och pilen bredvid visar resten: 26 knappar har blivit 22. Inget verktyg har tagits bort, och
     kortkommandona är desamma.
-- **Nya ikoner**
-  - Alla ikoner är omritade i samma stil och har en egen variant för mörkt tema.
-  - Ikonerna byts direkt när du byter tema i QGIS. Du behöver inte starta om.
+- **Ikonerna syns i mörkt tema**
+  - Ikonerna har fått en vit kant, så att de svarta linjerna syns också mot mörk bakgrund. Samma ikoner används i ljust och mörkt
+    tema.
 
 ## [0.1.45] – ångra hela åtgärden, kontrollen i en panel, snabbare tilldelning
 

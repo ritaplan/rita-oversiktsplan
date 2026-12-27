@@ -28,9 +28,7 @@ UPLOAD, FILE, ARCHIVE = "upload", "file", "archive"
 # kontrollen är inte ett av alternativen och får inte se ut som ett valt kort (blå ram): en grå ruta med en bred kant i
 # resultatets färg (genomskinlig, så att den fungerar i ljust och mörkt tema)
 CHECK_BOX_STYLE = """
-QGroupBox#checkBox { background-color: rgba(128, 128, 128, 22); border: 1px solid rgba(128, 128, 128, 70);
-                     border-left: 5px solid rgba(%s); border-radius: 4px; margin-top: 8px; padding-top: 4px; }
-QGroupBox#checkBox::title { subcontrol-origin: margin; subcontrol-position: top left; left: 10px; padding: 0 4px; }
+QGroupBox#checkBox { border: 1px solid rgba(%s); }
 """
 CHECK_COLOURS = {"good": "27, 127, 59, 230", "warning": "214, 140, 0, 230", "error": "179, 38, 30, 230"}
 MARKS_RESULT = {"good": ("✔", "good"), "warning": ("▲", "warning"), "error": ("✘", "error")}

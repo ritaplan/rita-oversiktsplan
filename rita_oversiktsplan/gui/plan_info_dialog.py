@@ -12,7 +12,7 @@ from typing import Optional
 from qgis.PyQt.QtCore import QDate, Qt
 from qgis.PyQt.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDateEdit, QDialogButtonBox,
                                  QFileDialog, QFormLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
-                                 QPushButton, QSpinBox, QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout,
+                                 QPushButton, QSpinBox, QTableWidget, QTableWidgetItem, QVBoxLayout,
                                  QWidget)
 
 from ..core import model
@@ -20,7 +20,8 @@ from ..core.content import Decision, PlanInfo
 from ..core.underlag import Underlag
 from ..core.utbyggnad import Stage
 from . import theme
-from .dialog_window import DialogWindow
+from .dialog_window import DialogWindow, card
+from .side_tabs import SideTabs
 
 NONE = "– ingen än –"
 NO_LIMIT = "Ingen vertikal avgränsning"
@@ -57,7 +58,7 @@ def _form(page: QWidget) -> QFormLayout:
     """Ett formulär överst på fliken: raderna har sin naturliga höjd och det lediga utrymmet hamnar under dem."""
     outer = QVBoxLayout(page)
     form = QFormLayout()
-    outer.addLayout(form)
+    outer.addWidget(card(form))
     outer.addStretch(1)
     return form
 
@@ -69,16 +70,16 @@ class PlanInfoDialog(DialogWindow):
         self.info = info
         self.setWindowTitle("Planens uppgifter")
         self.setMinimumWidth(560)
-        self.tabs = QTabWidget()
-        self.tabs.addTab(self._plan_tab(info), "Planen")
-        self.tabs.addTab(self._event_tab(info, planhandelser), "Planhändelse")
-        self.tabs.addTab(self._decision_tab(info), "Beslut")
+        self.tabs = SideTabs()
+        self.tabs.add(self._plan_tab(info), "Planen", "side-plan")
+        self.tabs.add(self._event_tab(info, planhandelser), "Planhändelse", "side-event")
+        self.tabs.add(self._decision_tab(info), "Beslut", "side-decision")
         self.underlagstyper = list(underlagstyper or [])
         self.underlag_tab = self._underlag_tab(underlag or []) if self.underlagstyper else None
         if self.underlag_tab is not None:
-            self.tabs.addTab(self.underlag_tab, "Underlag")
-        self.tabs.addTab(self._stages_tab(list(stages or [])), "Utbyggnadsordning")
-        self.tabs.addTab(self._defaults_tab(info), "Standardvärden för innehåll")
+            self.tabs.add(self.underlag_tab, "Underlag", "side-documents")
+        self.tabs.add(self._stages_tab(list(stages or [])), "Utbyggnadsordning", "side-stages")
+        self.tabs.add(self._defaults_tab(info), "Standardvärden för innehåll", "side-defaults")
 
         self.buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         self.buttons.button(QDialogButtonBox.StandardButton.Ok).setText("Spara")

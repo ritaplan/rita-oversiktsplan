@@ -93,7 +93,7 @@ En knapp med en liten pil har fler verktyg: klicka på pilen för att se dem.
 | **Börja redigera** (penna) | Öppnar alla planens lager för redigering. Pennan byts då mot disketten. | [Rita och tilldela](rita-och-tilldela.md) |
 | **Avsluta redigering** (diskett) | Sparar eller kastar ändringarna. | [Rita och tilldela](rita-och-tilldela.md#spara) |
 | **Ångra** / **Gör om** (pilar bakåt och framåt) | Tar tillbaka det senaste du gjorde, i alla lager det ändrade. | [Rita och tilldela](rita-och-tilldela.md#ångra) |
-| **Markera** / **Avmarkera alla** (under pilen) | Markerar planens innehåll. | [Rita och tilldela](rita-och-tilldela.md#markera) |
+| **Markera** / **Avmarkera alla** | Markerar planens innehåll. | [Rita och tilldela](rita-och-tilldela.md#markera) |
 
 **Rita**
 

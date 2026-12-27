@@ -32,6 +32,7 @@ from .core.project import (PLAN_PROPERTY, PlanError, active_plan_group, draft_la
 from .gui.about_dialog import AboutDialog
 from .gui.andring_dialog import AndringDialog
 from .gui.archive_dialog import ArchiveDialog, build_archive
+from .gui.check_panel import dress_panel
 from .gui.dialog_window import MessageBox as QMessageBox
 from .gui.topografi_dialog import TopografiDialog
 from .gui.riksintressen_dialog import RiksintressenDialog, qgis_get
@@ -55,7 +56,6 @@ from .gui.symbol_dialog import SymbolDialog
 from .gui.undo_actions import UndoActions
 from .gui.webbkarta_dialog import HAJK, ORIGO, WebbkartaDialog
 from .gui.toolbar import PlanToolBar
-from .gui import icons
 from .gui.icons import icon
 
 MENU = "&Rita Översiktsplan"
@@ -184,8 +184,9 @@ class OversiktsplanPlugin:
         self.iface.currentThemeChanged.connect(self._theme_changed)
 
     def _theme_changed(self, *_) -> None:
-        """QGIS har bytt tema: ikonerna följer med utan omstart."""
-        icons.refresh(self.toolbar, self.iface.mainWindow())
+        """QGIS har bytt tema: färgerna följer med utan omstart."""
+        if self.check_panel is not None:
+            dress_panel(self.check_panel)
 
     def unload(self):
         self.iface.currentThemeChanged.disconnect(self._theme_changed)
@@ -519,6 +520,7 @@ class OversiktsplanPlugin:
             return
         if self.check_panel is None:
             self.check_panel = ProblemPanel(self._run_check, self._show_problem)
+            dress_panel(self.check_panel)
             self.check_dock = add_panel(self.iface, "Kontrollera planen", "RitaOversiktsplanKontroll", self.check_panel)
         else:
             self.check_panel.reload()

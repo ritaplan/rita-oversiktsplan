@@ -24,6 +24,7 @@ har egna villkor. Kontrollera villkoren själv om du sprider eller bygger vidare
 | proj4js 2.19.10 (oförändrad) | `rita_oversiktsplan/webbkarta/hajk/proj4.js` | [proj4js](https://github.com/proj4js/proj4js), npm-paketet `proj4` | MIT, licenstexten i `webbkarta/hajk/LICENSE-proj4.md`. Följer med i Hajk-paketet. |
 | Kartmallen för Hajk | `rita_oversiktsplan/webbkarta/hajk/karta-mall.json` | [Hajk](https://github.com/hajkmap/Hajk) 4.3, standardkartan utan exempel | MIT. |
 | Bakgrundskartan i webbkartan (hämtas när webbkartan visas) | `rita_oversiktsplan/webbkarta/textkarta.js` | © [OpenStreetMap](https://www.openstreetmap.org/copyright)s bidragsgivare | ODbL; källan visas i kartan. OpenStreetMaps regler för kartplattorna gäller. |
+| Ikoner i menyn i Planens uppgifter | `rita_oversiktsplan/icons/controls/side-*.svg` | [Phosphor Icons](https://phosphoricons.com/) 2.1.1, npm-paketet `@phosphor-icons/core` | MIT, copyright (c) 2023 Phosphor Icons. Färgen är ändrad. |
 | Text i bannrarna | `docs/images/banner-*.svg`, `social-preview.png` | Typsnitten Archivo och IBM Plex Mono ([Google Fonts](https://fonts.google.com/)) | SIL Open Font License 1.1. Texten är omvandlad till konturer; typsnittsfilerna följer inte med i repot. |
 
 Pluginet är **inte** en officiell produkt från Lantmäteriet eller Boverket och har ingen koppling till dem utöver att det

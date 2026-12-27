@@ -10,12 +10,12 @@ from . import theme
 from .icons import icon
 
 ICON_SIZE = 28
-# korten: en tunn ram, och en färgad ram med lätt bakgrund på det valda kortet (genomskinligt, så att det passar båda teman)
+# korten: en tunn ram, och en blå ram med ljusblå yta på det valda kortet
 CARD_STYLE = """
-QFrame#choiceCard { border: 1px solid rgba(128, 128, 128, 100); border-radius: 6px; }
-QFrame#choiceCard:hover { border-color: rgba(30, 110, 200, 170); }
-QFrame#choiceCard[chosen="true"] { border: 2px solid rgba(30, 110, 200, 220); background-color: rgba(30, 110, 200, 22); }
-QFrame#choiceCard[available="false"] { background-color: rgba(128, 128, 128, 18); }
+QFrame#choiceCard { border: 1px solid @LINE; border-radius: 7px; }
+QFrame#choiceCard:hover { border-color: @FOCUS; }
+QFrame#choiceCard[chosen="true"] { border-color: @FOCUS; background-color: @SELECTED; }
+QFrame#choiceCard[available="false"] { background-color: transparent; }
 """
 
 

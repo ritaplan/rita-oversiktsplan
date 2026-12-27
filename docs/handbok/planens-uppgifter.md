@@ -7,17 +7,17 @@ sedan planens planhändelse och standardvärden automatiskt.
 
 Uppgifterna sparas direkt när du klickar på **Spara**, inte först när du avslutar redigeringen.
 
-<!-- BILD: planens-uppgifter.png | Dialogen Planens uppgifter med flikarna -->
+<!-- BILD: planens-uppgifter.png | Dialogen Planens uppgifter med menyn till vänster -->
 
-Dialogen har sex flikar.
+Dialogen har sex avsnitt. Du väljer avsnitt i menyn till vänster.
 
-## Fliken Planen
+## Avsnittet Planen
 
 Kommun, titel och datum då planen påbörjades. Nytt innehåll får samma datum påbörjat.
 
 Planen räknas som framtagen digitalt. Äldre översiktsplaner digitaliseras inte i pluginet.
 
-## Fliken Planhändelse
+## Avsnittet Planhändelse
 
 Det senaste som hänt planen, till exempel *Samrådsunderlag färdigställt* eller *Antagen*, och datumet.
 
@@ -27,7 +27,7 @@ Det senaste som hänt planen, till exempel *Samrådsunderlag färdigställt* ell
 
 > **Tips:** Byt planhändelse här när planen går vidare till nästa skede, till exempel från samråd till granskning.
 
-## Fliken Beslut
+## Avsnittet Beslut
 
 Antagandebeslutet:
 
@@ -39,7 +39,7 @@ kommunfullmäktige i planens kommun.
 
 Antagandebeslutet gäller planen som helhet. En ändring av planen har ett eget beslut, se [Ändring av planen](andring.md).
 
-## Fliken Underlag
+## Avsnittet Underlag
 
 De dokument planen bygger på, ett per rad:
 
@@ -59,7 +59,7 @@ Bra att veta:
 - Dokument med samma underlagstyp samlas under samma underlag i exporten.
 - Bara webbadresser följer med som länkar i exporten.
 
-## Fliken Utbyggnadsordning
+## Avsnittet Utbyggnadsordning
 
 Utbyggnadsordningen visar i vilken ordning områden ska byggas ut.
 
@@ -80,7 +80,7 @@ Objektet får etappens hela text, till exempel *Etapp 1 (2027–2035)*, och den 
 eller period på en etapp får objekten den nya texten. Tar du bort en etapp behåller objekten sin text och ritas
 fortfarande som nya, om de inte har en annan status.
 
-## Fliken Standardvärden för innehåll
+## Avsnittet Standardvärden för innehåll
 
 Värden som sätts på varje objekt som får innehåll från och med nu:
 
@@ -88,7 +88,7 @@ Värden som sätts på varje objekt som får innehåll från och med nu:
 - om innehållet är **under ersättning**,
 - **presentationsskala**.
 
-Datum påbörjat kommer från fliken *Planen*. Ett enskilt objekt kan få andra värden i attributformuläret.
+Datum påbörjat kommer från avsnittet *Planen*. Ett enskilt objekt kan få andra värden i attributformuläret.
 
 ## Nästa steg
 
