@@ -6,12 +6,13 @@ import datetime
 from typing import Optional
 
 from qgis.PyQt.QtCore import QDate
-from qgis.PyQt.QtWidgets import (QCheckBox, QComboBox, QDateEdit, QDialog, QDialogButtonBox, QFormLayout, QGroupBox,
-                                 QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton, QStackedWidget, QVBoxLayout,
+from qgis.PyQt.QtWidgets import (QCheckBox, QComboBox, QDateEdit, QDialogButtonBox, QFormLayout, QGroupBox,
+                                 QHBoxLayout, QLabel, QLineEdit, QPushButton, QStackedWidget, QVBoxLayout,
                                  QWidget)
 
 from ..core import andring
 from . import theme
+from .dialog_window import DialogWindow, MessageBox as QMessageBox
 from .plan_info_dialog import OptionalDate
 from .richtext import as_text, esc, plain
 
@@ -47,7 +48,7 @@ def _note(text: str) -> QLabel:
     return label
 
 
-class AndringDialog(QDialog):
+class AndringDialog(DialogWindow):
     def __init__(self, group, events: list[str], parent=None):
         super().__init__(parent)
         self.group = group

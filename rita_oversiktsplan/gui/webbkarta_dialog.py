@@ -11,7 +11,7 @@ from typing import Callable, Optional
 
 from qgis.PyQt.QtCore import QRegularExpression, Qt
 from qgis.PyQt.QtGui import QColor, QFontDatabase, QRegularExpressionValidator
-from qgis.PyQt.QtWidgets import (QButtonGroup, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout,
+from qgis.PyQt.QtWidgets import (QButtonGroup, QComboBox, QDialogButtonBox, QFileDialog, QFormLayout,
                                  QGroupBox, QHBoxLayout, QLabel, QLineEdit, QPushButton, QRadioButton, QSpinBox, QVBoxLayout,
                                  QWidget)
 
@@ -19,6 +19,7 @@ from qgis.gui import QgsCollapsibleGroupBox, QgsColorButton
 
 from ..core import kartval, utseende
 from . import theme
+from .dialog_window import DialogWindow
 
 INTRO = ("Gör en webbkarta där planhandlingens text visas bredvid kartan och kartan följer läsningen: den zoomar "
          "till och markerar det avsnittet handlar om. Texten tas direkt ur Word-dokumentet med bokmärken, med "
@@ -62,7 +63,7 @@ APPEARANCE_TEXT = ("Gäller förhandsvisningen och alla paketen. Utan val har we
 BACKGROUNDS = {kartval.OSM: "OpenStreetMap", kartval.WMS: "WMS (kommunens egen eller Lantmäteriets)"}
 
 
-class WebbkartaDialog(QDialog):
+class WebbkartaDialog(DialogWindow):
     """``documents`` är planhandlingarna som planen har kopplingar till; ``check(dokument)`` ger en text om
     dokumentets bokmärken (``webbkarta.check_document``). ``preview(dokument, utseende)`` visar webbkartan i
     webbläsaren och ger ett felmeddelande eller None. ``open_bookmarks`` öppnar Skapa bokmärken i planhandling (länken i

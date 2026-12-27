@@ -7,8 +7,9 @@ from pathlib import Path
 from qgis.PyQt.QtCore import QByteArray, QSettings, QSize, Qt
 from qgis.PyQt.QtGui import QIcon, QPainter, QPixmap
 from qgis.PyQt.QtSvg import QSvgRenderer
-from qgis.PyQt.QtWidgets import QButtonGroup, QFrame, QMainWindow, QMessageBox, QStackedWidget, QWidget
+from qgis.PyQt.QtWidgets import QButtonGroup, QFrame, QMainWindow, QStackedWidget, QWidget
 
+from ..gui.dialog_window import MessageBox as QMessageBox
 from . import APP_NAME, SETTINGS_NAME
 from . import session as ss
 from . import theme

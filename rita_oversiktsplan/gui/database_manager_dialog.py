@@ -12,15 +12,16 @@ from typing import Optional
 
 from qgis.PyQt.QtCore import QModelIndex, QSize, QSortFilterProxyModel, Qt
 from qgis.PyQt.QtGui import QColor, QStandardItem, QStandardItemModel
-from qgis.PyQt.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox,
-                                 QFileDialog, QFrame, QHBoxLayout, QHeaderView, QInputDialog, QLabel, QLineEdit, QMenu,
-                                 QMessageBox, QTableView, QToolButton, QVBoxLayout)
+from qgis.PyQt.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialogButtonBox,
+                                 QFileDialog, QFrame, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMenu,
+                                 QTableView, QToolButton, QVBoxLayout)
 
 from .. import json_transfer
 from ..core import checkout, plan_overview, storage, transfer
 from ..core.plan_overview import PlanRow
 from . import theme
 from .copy_plan_dialog import CopyPlanDialog
+from .dialog_window import DialogWindow, InputDialog as QInputDialog, MessageBox as QMessageBox
 from .icons import icon
 from .import_plan_dialog import ImportPlanDialog
 from .richtext import as_text, plain
@@ -141,7 +142,7 @@ class PlanFilter(QSortFilterProxyModel):
         return True
 
 
-class DatabaseManagerDialog(QDialog):
+class DatabaseManagerDialog(DialogWindow):
     def __init__(self, parent=None, connections: Optional[dict] = None):
         super().__init__(parent)
         self.setWindowTitle("Databashanteraren")

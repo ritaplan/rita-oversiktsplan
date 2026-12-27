@@ -18,7 +18,7 @@ from qgis.core import (Qgis, QgsApplication, QgsCoordinateTransform, QgsCsExcept
                        QgsProject, QgsProviderRegistry, QgsRectangle, QgsSettings, QgsTask, QgsVectorLayer)
 from qgis.PyQt.QtCore import Qt, QTimer, QUrl
 from qgis.PyQt.QtGui import QCursor, QDesktopServices, QIcon
-from qgis.PyQt.QtWidgets import QAction, QApplication, QFileDialog, QMenu, QMessageBox
+from qgis.PyQt.QtWidgets import QAction, QApplication, QFileDialog, QMenu
 from qgis.PyQt import sip
 
 from .core import (archive, checkout, content, editing, export_lm, geopackage, importer, model, relations, settings,
@@ -32,6 +32,7 @@ from .core.project import (PLAN_PROPERTY, PlanError, active_plan_group, draft_la
 from .gui.about_dialog import AboutDialog
 from .gui.andring_dialog import AndringDialog
 from .gui.archive_dialog import ArchiveDialog, build_archive
+from .gui.dialog_window import MessageBox as QMessageBox
 from .gui.topografi_dialog import TopografiDialog
 from .gui.riksintressen_dialog import RiksintressenDialog, qgis_get
 from .gui.assign_dialog import AssignDialog

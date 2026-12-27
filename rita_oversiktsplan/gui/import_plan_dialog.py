@@ -6,11 +6,12 @@ from pathlib import Path
 from typing import Optional
 
 from qgis.gui import QgsFileWidget
-from qgis.PyQt.QtWidgets import QDialog, QDialogButtonBox, QFormLayout, QLabel, QLineEdit, QVBoxLayout
+from qgis.PyQt.QtWidgets import QDialogButtonBox, QFormLayout, QLabel, QLineEdit, QVBoxLayout
 
 from ..core import storage, transfer
 from . import theme
 from .database_target import DatabaseTarget
+from .dialog_window import DialogWindow
 from .icons import icon
 from .richtext import plain
 
@@ -24,7 +25,7 @@ class ImportValues:
     plan_id: str
 
 
-class ImportPlanDialog(QDialog):
+class ImportPlanDialog(DialogWindow):
     def __init__(self, parent=None, connections: Optional[dict] = None, connection: Optional[str] = None,
                  schema: Optional[str] = None):
         super().__init__(parent)

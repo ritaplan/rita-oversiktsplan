@@ -16,14 +16,15 @@ from qgis.core import QgsSymbolLayerUtils, QgsWkbTypes
 from qgis.gui import QgsColorButton
 from qgis.PyQt.QtCore import QSize, Qt
 from qgis.PyQt.QtGui import QColor, QIcon, QPixmap
-from qgis.PyQt.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog,
-                                 QFormLayout, QGridLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
+from qgis.PyQt.QtWidgets import (QCheckBox, QComboBox, QDialogButtonBox, QDoubleSpinBox, QFileDialog,
+                                 QFormLayout, QGridLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit,
                                  QPushButton, QScrollArea, QSpinBox, QSplitter, QTreeWidget, QTreeWidgetItem,
                                  QVBoxLayout, QWidget)
 
 from ..core import model, styles, symbol_settings, symbology
 from ..core.styles import Overrides
 from . import theme
+from .dialog_window import DialogWindow, MessageBox as QMessageBox
 
 KEY_ROLE = Qt.ItemDataRole.UserRole
 VALUE_ROLE = Qt.ItemDataRole.UserRole + 1
@@ -45,7 +46,7 @@ def _qcolor(color) -> QColor:
     return QColor(*color)
 
 
-class SymbolDialog(QDialog):
+class SymbolDialog(DialogWindow):
     """``values`` är planens värden per grupp (gruppens nyckel → värden i planens ÖP-katalog)."""
 
     def __init__(self, values: dict[str, list[str]], overrides: Optional[Overrides] = None, parent=None):

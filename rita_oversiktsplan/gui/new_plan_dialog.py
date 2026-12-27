@@ -11,12 +11,13 @@ from pathlib import Path
 from qgis.core import QgsCoordinateReferenceSystem
 from qgis.gui import QgsFileWidget
 from qgis.PyQt.QtCore import QDate
-from qgis.PyQt.QtWidgets import (QCheckBox, QComboBox, QDateEdit, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout,
+from qgis.PyQt.QtWidgets import (QCheckBox, QComboBox, QDateEdit, QDialogButtonBox, QFormLayout, QHBoxLayout,
                                  QLabel, QLineEdit, QRadioButton, QVBoxLayout, QWidget)
 
 from ..core import geopackage, model, storage
 from ..core.opkatalog import bundled
 from . import theme
+from .dialog_window import DialogWindow
 from .kommun_combo import KommunCombo
 
 
@@ -32,7 +33,7 @@ CRS_TIP = ("Planens koordinatsystem. Lantmäteriets specifikation tillåter SWER
            "ändras efteråt. I en databas delar alla planer i samma schema koordinatsystem.")
 
 
-class NewPlanDialog(QDialog):
+class NewPlanDialog(DialogWindow):
     def __init__(self, parent=None, connections: dict | None = None):
         super().__init__(parent)
         self._connections = connections if connections is not None else storage.postgis_connections()

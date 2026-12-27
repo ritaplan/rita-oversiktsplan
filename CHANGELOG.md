@@ -6,8 +6,11 @@ Formatet följer [Keep a Changelog](https://keepachangelog.com/sv/1.1.0/), versi
 
 ### Ändrat
 
-- **Verktygsfältet har grupper med namn**
-  - Knapparna ligger under **Plan**, **Redigera**, **Rita**, **Innehåll** och **Leverera**.
+- **Alla dialoger har samma stil som i Rita Detaljplan**
+  - Rundade hörn, egen rubrikrad med kryss, lugna ytor utan ramar och en blå knapp för det som dialogen är till för. Det
+    gäller också frågor som *Vill du spara ändringarna?*
+  - Fönstret flyttas i rubrikraden och ändrar storlek i kanterna. Stilen följer ljust och mörkt tema.
+- **Färre knappar i verktygsfältet**
   - Knappar som hör ihop delar plats, och pilen bredvid visar resten: 26 knappar har blivit 21. Inget verktyg har tagits bort, och
     kortkommandona är desamma.
 - **Nya ikoner**

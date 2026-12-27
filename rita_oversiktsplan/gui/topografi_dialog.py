@@ -8,12 +8,13 @@ from typing import Optional
 
 from qgis.core import QgsSettings
 from qgis.gui import QgsFileWidget
-from qgis.PyQt.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout,
+from qgis.PyQt.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialogButtonBox, QFormLayout,
                                  QHeaderView, QLabel, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout)
 
 from ..core import topografi
 from ..core.topografi import Key
 from . import theme
+from .dialog_window import DialogWindow
 from .richtext import plain
 
 SETTINGS_KEY = "rita_oversiktsplan/topografi_omklassning"
@@ -41,7 +42,7 @@ def save(mapping: dict[str, Optional[str]]) -> None:
     QgsSettings().setValue(SETTINGS_KEY, json.dumps(saved, ensure_ascii=False))
 
 
-class TopografiDialog(QDialog):
+class TopografiDialog(DialogWindow):
     def __init__(self, group, values: list[str], crs, plan_area, parent=None):
         """``values`` är ÖP-katalogens värden för mark- och vattenanvändning i planen, ``plan_area`` planens
         avgränsning (eller None)."""

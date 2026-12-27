@@ -6,10 +6,11 @@ from __future__ import annotations
 from typing import Callable, Optional
 
 from qgis.PyQt.QtCore import Qt
-from qgis.PyQt.QtWidgets import QApplication, QMessageBox
+from qgis.PyQt.QtWidgets import QApplication
 
 from ..core import checkout as co
 from ..core.storage import PostgisError
+from .dialog_window import MessageBox as QMessageBox
 from .richtext import plain
 
 CHECK_IN, DISCARD, CANCEL = "in", "discard", "cancel"

@@ -12,13 +12,14 @@ from pathlib import Path
 from typing import Callable, Optional
 
 from qgis.core import QgsProject
-from qgis.PyQt.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFileDialog, QGroupBox, QHBoxLayout, QLabel,
+from qgis.PyQt.QtWidgets import (QCheckBox, QDialogButtonBox, QFileDialog, QGroupBox, QHBoxLayout, QLabel,
                                  QLineEdit, QListWidget, QPushButton, QVBoxLayout)
 
 from ..core import archive, beslut, documents, editing, export_lm, geopackage, model, storage, underlag
 from ..core.content import decision_feature, plain, plan_feature
 from ..core.project import plan_storage
 from .about_dialog import metadata
+from .dialog_window import DialogWindow
 from .richtext import plain as plain_widget
 
 DOCUMENT_FILTER = "Dokument (*.pdf *.docx *.odt);;Alla filer (*)"
@@ -133,7 +134,7 @@ def build_archive(group, options: ArchiveOptions, app: Optional[archive.App] = N
                                      plan=meta)
 
 
-class ArchiveDialog(QDialog):
+class ArchiveDialog(DialogWindow):
     """Frågar vad som ska med i arkivpaketet och var det ska sparas. ``options()`` ger valen."""
 
     def __init__(self, group, parent=None):

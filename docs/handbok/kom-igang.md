@@ -71,7 +71,7 @@ Det här händer:
 
 ## Verktygsfältet
 
-Knapparna visas som ikoner i grupper med namn, som i Rita Detaljplan. Håll muspekaren över en ikon för att se vad den gör.
+Knapparna visas som ikoner i grupper, som i Rita Detaljplan. Håll muspekaren över en ikon för att se vad den gör.
 En knapp med en liten pil har fler verktyg: klicka på pilen för att se dem.
 
 <!-- BILD: verktygsfalt-oversikt.png | Verktygsfältet Rita Översiktsplan med sina grupper -->

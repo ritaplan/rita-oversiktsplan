@@ -10,7 +10,7 @@ import datetime
 from typing import Optional
 
 from qgis.PyQt.QtCore import QDate, Qt
-from qgis.PyQt.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDateEdit, QDialog, QDialogButtonBox,
+from qgis.PyQt.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDateEdit, QDialogButtonBox,
                                  QFileDialog, QFormLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
                                  QPushButton, QSpinBox, QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout,
                                  QWidget)
@@ -20,6 +20,7 @@ from ..core.content import Decision, PlanInfo
 from ..core.underlag import Underlag
 from ..core.utbyggnad import Stage
 from . import theme
+from .dialog_window import DialogWindow
 
 NONE = "– ingen än –"
 NO_LIMIT = "Ingen vertikal avgränsning"
@@ -61,7 +62,7 @@ def _form(page: QWidget) -> QFormLayout:
     return form
 
 
-class PlanInfoDialog(QDialog):
+class PlanInfoDialog(DialogWindow):
     def __init__(self, info: PlanInfo, planhandelser: list[str], parent=None, underlag: list[Underlag] | None = None,
                  underlagstyper: list[str] | None = None, stages: list[Stage] | None = None):
         super().__init__(parent)

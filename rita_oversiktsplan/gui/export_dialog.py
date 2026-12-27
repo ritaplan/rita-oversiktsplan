@@ -9,7 +9,7 @@ from __future__ import annotations
 from typing import Callable, Optional
 
 from qgis.PyQt.QtCore import QSize, Qt
-from qgis.PyQt.QtWidgets import (QButtonGroup, QCheckBox, QDialog, QDialogButtonBox, QGroupBox, QHBoxLayout, QLabel,
+from qgis.PyQt.QtWidgets import (QButtonGroup, QCheckBox, QDialogButtonBox, QGroupBox, QHBoxLayout, QLabel,
                                  QListWidget, QListWidgetItem, QPushButton, QRadioButton, QVBoxLayout)
 
 from ..core import export_lm
@@ -18,6 +18,7 @@ from . import theme
 from .check_shield import shield_icon
 from .choice_card import CARD_STYLE, ChoiceCard, muted
 from .delivery_dialog import confirmation_text
+from .dialog_window import DialogWindow
 from .icons import icon
 from .richtext import plain
 
@@ -60,7 +61,7 @@ class _ProblemList(QListWidget):
         return QSize(400, 120)
 
 
-class ExportDialog(QDialog):
+class ExportDialog(DialogWindow):
     """``show`` anropas med (tabell, fid) när man dubbelklickar på en anmärkning som gäller ett objekt. ``save``,
     ``deliver`` och ``archive`` gör jobbet och returnerar en text när det gick (då stängs dialogen) eller None (då
     ligger dialogen kvar). ``config`` ger inställningarna för NGP och ``resuming`` om en tidigare mottagning
@@ -262,15 +263,12 @@ class ExportDialog(QDialog):
         config = self.config()
         if choice == UPLOAD:
             ok.setText("Leverera")
-            ok.setIcon(icon("export.svg"))
             ok.setEnabled(config is None or not config.is_production or self.understand.isChecked())
         elif choice == ARCHIVE:
             ok.setText("Skapa arkivpaket…")
-            ok.setIcon(icon("archive.svg"))
             ok.setEnabled(True)
         else:
             ok.setText("Spara fil…")
-            ok.setIcon(icon("file_json.svg"))
             ok.setEnabled(True)
         self.understand.setEnabled(choice == UPLOAD)
 

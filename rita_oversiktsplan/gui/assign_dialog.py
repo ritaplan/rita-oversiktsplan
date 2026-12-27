@@ -7,12 +7,13 @@ from typing import Optional
 
 from qgis.PyQt.QtCore import QModelIndex, Qt, pyqtSignal
 from qgis.PyQt.QtGui import QStandardItem, QStandardItemModel
-from qgis.PyQt.QtWidgets import (QCheckBox, QComboBox, QCompleter, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout, QLabel,
+from qgis.PyQt.QtWidgets import (QCheckBox, QComboBox, QCompleter, QDialogButtonBox, QFormLayout, QHBoxLayout, QLabel,
                                  QLineEdit, QPlainTextEdit, QVBoxLayout, QWidget)
 
 from ..core import model, opkatalog, styles
 from ..core.content import Assignment
 from . import theme
+from .dialog_window import DialogWindow
 from .richtext import plain
 
 NONE = "– ingen –"
@@ -67,7 +68,7 @@ class _Search(QLineEdit):
         super().keyPressEvent(event)
 
 
-class AssignDialog(QDialog):
+class AssignDialog(DialogWindow):
     def __init__(self, suffix: str, lookups: dict[str, list[str]], current: Optional[dict] = None,
                  category: Optional[model.Category] = None, parent=None, last: Optional[Assignment] = None,
                  others: int = 0):
