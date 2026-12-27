@@ -150,7 +150,7 @@ class OversiktsplanPlugin:
         self.history = UndoHistory()
         self.undo_actions = UndoActions(self.iface, self.history, self._plan_key, self._info)
         self.toolbar = PlanToolBar(self.iface, self, self.iface.mainWindow())
-        self.toolbar.groups.button_for(self.toolbar.act_open).set_arrow_menu(
+        self.toolbar.groups.button_for(self.toolbar.act_open).set_whole_menu(
             RecentMenu(self.recent, storage.postgis_connections, self.open_plan_file, self.open_database_manager,
                        self.open_recent, self.toolbar))
         self.iface.addToolBar(self.toolbar)

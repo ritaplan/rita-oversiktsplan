@@ -81,7 +81,7 @@ En knapp med en liten pil har fler verktyg: klicka på pilen för att se dem.
 | Knapp | Vad den gör | Läs mer |
 |---|---|---|
 | **Ny översiktsplan** (karta med grönt plus) | Skapar en ny plan. | ovan |
-| **Öppna översiktsplan** (mapp) | Lägger till en plan från en fil eller databas. Under pilen ligger de senaste planerna. | [Lagring](lagring.md) |
+| **Öppna översiktsplan** (mapp) | Visar en meny: öppna från en fil eller databas, eller välj en av de senaste planerna. | [Lagring](lagring.md) |
 | **Databashanteraren** (databas) | Öppnar, importerar och exporterar planer i en PostGIS-databas. | [Lagring](lagring.md) |
 | **Checka ut / Checka in** (under pilen vid databasen) | För planer i en PostGIS-databas. | [Lagring](lagring.md#checka-ut-och-checka-in) |
 | **Planens uppgifter** (skrivplatta) | Planhändelse, beslut, underlag, etapper och standardvärden. | [Planens uppgifter](planens-uppgifter.md) |

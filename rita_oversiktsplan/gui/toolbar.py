@@ -13,7 +13,7 @@ from .tool_groups import ToolButton, ToolGroups
 
 TITLE = "Rita Översiktsplan"
 NEW_TIP = "Ny översiktsplan…"
-OPEN_TIP = "Öppna översiktsplan (fil eller databas)…"
+OPEN_TIP = "Öppna översiktsplan: från fil, databas eller en av de senaste planerna"
 DATABASE_TIP = "Databashanteraren: öppna, importera, exportera, kopiera och ta bort planer i en PostGIS-databas…"
 CHECKOUT_TIP = ("Checka ut: lås planen i databasen och redigera en lokal kopia. En plan som öppnats från en databas är "
                 "skrivskyddad tills den checkas ut.")

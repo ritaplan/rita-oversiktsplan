@@ -21,7 +21,7 @@ get_app()
 
 from qgis.core import NULL, QgsEditFormConfig, QgsFeature, QgsGeometry, QgsPointXY, QgsProject  # noqa: E402
 from qgis.gui import QgsMapCanvas, QgsMapToolPan  # noqa: E402
-from qgis.PyQt.QtCore import QCoreApplication, QDate, QEvent, QSize  # noqa: E402
+from qgis.PyQt.QtCore import QCoreApplication, QDate, QEvent, QSize, Qt  # noqa: E402
 from qgis.PyQt.QtWidgets import QMainWindow, QMenu, QToolBar  # noqa: E402
 
 from rita_oversiktsplan import classFactory  # noqa: E402
@@ -217,6 +217,22 @@ class PluginTests(unittest.TestCase):
                 self.plugin.new_plan()
             self.assertEqual(target.read_bytes(), b"x")
             self.assertIn("finns redan", self.iface.last_message())
+
+    def test_one_click_on_open_shows_the_menu_with_the_recent_plans(self):
+        from qgis.PyQt.QtCore import QTimer
+        from qgis.PyQt.QtTest import QTest
+        toolbar = self.plugin.toolbar
+        button = toolbar.groups.button_for(toolbar.act_open)
+        seen = []
+
+        def look():
+            seen.append((button.menu().isVisible(), [action.text() for action in button.menu().actions()]))
+            button.menu().close()
+
+        QTimer.singleShot(200, look)
+        QTest.mouseClick(button, Qt.MouseButton.LeftButton)
+        self.assertTrue(seen[0][0])
+        self.assertIn("Öppna fil…", seen[0][1])
 
     def test_a_recent_plan_is_remembered_opened_again_and_not_opened_twice(self):
         import tempfile

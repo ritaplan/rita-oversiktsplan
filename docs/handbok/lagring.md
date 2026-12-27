@@ -34,12 +34,13 @@ databasen sätts upp, vilka rättigheter som krävs och vad felmeddelandena bety
 
 ## Öppna en plan
 
-Klicka på **Öppna översiktsplan** (mappen). Finns det databasanslutningar visas en liten meny:
+Klicka på **Öppna översiktsplan** (mappen). Välj i menyn:
 
-- **Lokal fil (GeoPackage)…** – peka ut filen.
-- **PostGIS-databas…** – visar en översikt över alla planer i databasen.
+- **Öppna fil…** – peka ut filen.
+- **Öppna från databasen…** – visar en översikt över alla planer i databasen. Raden finns när QGIS har en sparad
+  databasanslutning.
 
-Pilen bredvid knappen visar också de fem **senaste planerna** du arbetade med. Klicka på en för att öppna den:
+Menyn visar också de fem **senaste planerna** du arbetade med. Klicka på en för att öppna den:
 
 - Är planen redan öppen blir den aktiv.
 - Är kartan tom öppnas projektet som planen låg i, om det är sparat, så att bakgrundskartan kommer med. Annars läggs planen till i
