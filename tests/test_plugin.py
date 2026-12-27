@@ -51,6 +51,7 @@ class FakeIface:
         self.canvas = QgsMapCanvas()
         self.status = mock.Mock()
         self.docks = []
+        self.currentThemeChanged = mock.Mock()
 
     def statusBarIface(self):  # noqa: N802
         return self.status

@@ -15,6 +15,7 @@ Formatet följer [Keep a Changelog](https://keepachangelog.com/sv/1.1.0/), versi
     kortkommandona är desamma.
 - **Nya ikoner**
   - Alla ikoner är omritade i samma stil och har en egen variant för mörkt tema.
+  - Ikonerna byts direkt när du byter tema i QGIS. Du behöver inte starta om.
 
 ## [0.1.45] – ångra hela åtgärden, kontrollen i en panel, snabbare tilldelning
 

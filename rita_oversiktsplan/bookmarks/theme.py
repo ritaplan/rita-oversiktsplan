@@ -6,8 +6,7 @@ import hashlib
 import tempfile
 from pathlib import Path
 
-from qgis.PyQt.QtGui import QGuiApplication, QPalette
-
+from ..gui import theme as plugin_theme
 from . import session as ss
 
 LIGHT = {
@@ -42,7 +41,7 @@ C: dict = dict(LIGHT)  # aktuella färger
 
 
 def is_dark() -> bool:
-    return QGuiApplication.palette().color(QPalette.ColorRole.Window).lightness() < 128
+    return plugin_theme.is_dark()
 
 
 def load() -> str:

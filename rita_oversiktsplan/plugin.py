@@ -55,6 +55,7 @@ from .gui.symbol_dialog import SymbolDialog
 from .gui.undo_actions import UndoActions
 from .gui.webbkarta_dialog import HAJK, ORIGO, WebbkartaDialog
 from .gui.toolbar import PlanToolBar
+from .gui import icons
 from .gui.icons import icon
 
 MENU = "&Rita Översiktsplan"
@@ -180,8 +181,14 @@ class OversiktsplanPlugin:
         self.iface.addPluginToMenu(MENU, self._separator())
         self._add_action("Om Rita Översiktsplan…", self.open_about)
         self._brand_menu()
+        self.iface.currentThemeChanged.connect(self._theme_changed)
+
+    def _theme_changed(self, *_) -> None:
+        """QGIS har bytt tema: ikonerna följer med utan omstart."""
+        icons.refresh(self.toolbar, self.iface.mainWindow())
 
     def unload(self):
+        self.iface.currentThemeChanged.disconnect(self._theme_changed)
         self.preview.stop()
         if self.undo_actions is not None:
             try:
