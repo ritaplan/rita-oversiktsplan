@@ -2,29 +2,26 @@
 Stilmallen sätts bara på programmets eget fönster, så att QGIS inte påverkas."""
 from __future__ import annotations
 
-import hashlib
-import tempfile
-from pathlib import Path
-
-from qgis.PyQt.QtGui import QGuiApplication, QPalette
-
+from ..gui import theme as plugin_theme
 from . import session as ss
 
 LIGHT = {
-    "bg": "#eef2f0", "surface": "#ffffff", "surface2": "#f5f7f6", "line": "#d6dedb", "line2": "#e6ecea",
-    "fg": "#16201e", "muted": "#5a6b66", "accent": "#0e6a5b", "accent_fg": "#ffffff", "accent_soft": "#dcefe9",
+    "bg": "#f5f5f7", "surface": "#ffffff", "surface2": "#f5f5f7", "line": "#d6d6da", "line2": "#e6e6ea",
+    "fg": "#2c2c2e", "muted": "#66666b", "accent": "#1f6fd0", "accent_fg": "#ffffff", "accent_soft": "#dce9f9",
+    "stronger": "#195cad", "border": "#c9c9ce", "button": "#ffffff", "hover": "#ececf0", "reviewed": "#0e6a5b",
     "ok": "#1d7a49", "warn": "#a96a12", "bad": "#b42318", "warn_soft": "#fbefd9", "bad_soft": "#fbe3e0",
     "info": "#2d6db5", "page": "#ffffff",
     "t1": "#6a4cc0", "t2": "#2d6db5", "t3": "#c2410c", "t4": "#866514", "t5": "#56708a", "t6": "#23845f", "t7": "#ad346b",
-    "map_bg": "#f5f7f6", "map_line": "#54605d",
+    "map_bg": "#f5f5f7", "map_line": "#54605d",
 }
 DARK = {
-    "bg": "#0f1514", "surface": "#172020", "surface2": "#1d2726", "line": "#2f3d3a", "line2": "#263230",
-    "fg": "#e4ebe9", "muted": "#98aaa5", "accent": "#4cc2a7", "accent_fg": "#052520", "accent_soft": "#173a33",
+    "bg": "#2b2b2d", "surface": "#38383b", "surface2": "#2f2f32", "line": "#4b4b4f", "line2": "#434347",
+    "fg": "#e8e8ea", "muted": "#a8a8ad", "accent": "#3584e0", "accent_fg": "#ffffff", "accent_soft": "#2f4a6b",
+    "stronger": "#4a94ea", "border": "#5a5a5f", "button": "#4a4a4e", "hover": "#58585d", "reviewed": "#4cc2a7",
     "ok": "#5cc98d", "warn": "#e2a64b", "bad": "#f07a6d", "warn_soft": "#3a2e17", "bad_soft": "#3e1f1c",
-    "info": "#74a8ea", "page": "#1b2524",
+    "info": "#74a8ea", "page": "#323235",
     "t1": "#a691ec", "t2": "#74a8ea", "t3": "#f08a5a", "t4": "#d5b45a", "t5": "#9db3c8", "t6": "#5fcc9f", "t7": "#e47aa8",
-    "map_bg": "#1d2726", "map_line": "#9fb0ab",
+    "map_bg": "#2f2f32", "map_line": "#9fb0ab",
 }
 # avsnittstyperna i ÖP-katalogen (2.3 och 2.4) får var sin färg; en typ som inte finns här får en färg efter sin plats i listan
 TYPE_TOKEN = {
@@ -32,7 +29,7 @@ TYPE_TOKEN = {
     "Konsekvens": "t7", "Framtagandeprocess": "t4", "Länsstyrelsens invändning": "t3",
     "Kommentar på länsstyrelsens invändning": "t3", "Övrig information": "t5",
 }
-STATUS_TOKEN = {ss.FORSLAG: "ok", ss.ANDRAD: "info", ss.GRANSKAD: "accent", ss.HOPPAS: "muted"}
+STATUS_TOKEN = {ss.FORSLAG: "ok", ss.ANDRAD: "info", ss.GRANSKAD: "reviewed", ss.HOPPAS: "muted"}
 
 UI_FONT = '"Segoe UI Variable Text", "Segoe UI", sans-serif'
 DOC_FONT = '"Cambria", "Georgia", serif'
@@ -42,7 +39,7 @@ C: dict = dict(LIGHT)  # aktuella färger
 
 
 def is_dark() -> bool:
-    return QGuiApplication.palette().color(QPalette.ColorRole.Window).lightness() < 128
+    return plugin_theme.is_dark()
 
 
 def load() -> str:
@@ -70,86 +67,42 @@ def mix(color: str, alpha: float, base: str | None = None) -> str:
     return "#" + "".join(f"{round(x * alpha + y * (1 - alpha)):02x}" for x, y in zip(a, b))
 
 
-CHECK_SVG = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" fill="none" '
-             'stroke="{color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>')
-PARTIAL_SVG = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M4 8h8" fill="none" '
-               'stroke="{color}" stroke-width="2" stroke-linecap="round"/></svg>')
-
-
-def _indicator_image(template: str, color: str) -> str:
-    """Bocken eller strecket i en kryssruta som SVG-fil (stilmallar kan bara visa bilder ur filer). Läggs i den
-    tillfälliga mappen, en fil per färg. Ger sökvägen med snedstreck, som stilmallen vill ha."""
-    text = template.format(color=color)
-    folder = Path(tempfile.gettempdir()) / "rita_oversiktsplan_stil"
-    path = folder / f"{hashlib.sha1(text.encode()).hexdigest()[:12]}.svg"
-    try:
-        if not path.is_file():
-            folder.mkdir(parents=True, exist_ok=True)
-            path.write_text(text, encoding="utf-8")
-    except OSError:
-        return ""
-    return path.as_posix()
-
-
-def indicators() -> str:
-    """Kryssrutorna i listorna och kryssrutor i programmet: egna färger, annars ritar Qt dem ur QGIS palett och de
-    kan bli svarta."""
-    c = C
-    check = _indicator_image(CHECK_SVG, c["accent_fg"])
-    partial = _indicator_image(PARTIAL_SVG, c["accent_fg"])
-    check_rule = f"image: url({check});" if check else ""
-    partial_rule = f"image: url({partial});" if partial else ""
-    rules = []
-    for widget in ("QTreeWidget", "QListWidget", "QCheckBox", "QTableWidget"):
-        rules.append(f"""{widget}::indicator {{ width: 14px; height: 14px; border: 1px solid {c['muted']};
-    border-radius: 4px; background: {c['surface']}; }}
-{widget}::indicator:hover {{ border-color: {c['accent']}; }}
-{widget}::indicator:checked {{ background: {c['accent']}; border-color: {c['accent']};
-    {check_rule} }}
-{widget}::indicator:indeterminate {{ background: {c['accent']}; border-color: {c['accent']};
-    {partial_rule} }}
-{widget}::indicator:disabled {{ background: {c['surface2']}; border-color: {c['line']}; }}""")
-    return "\n".join(rules)
-
-
 def stylesheet() -> str:
     c = C
-    return indicators() + f"""
-* {{ font-family: {UI_FONT}; font-size: 10pt; color: {c['fg']}; }}
-QMainWindow, #page {{ background: {c['bg']}; }}
+    return f"""
+#page {{ background: transparent; }}
 QToolTip {{ background: {c['fg']}; color: {c['bg']}; border: 0; padding: 4px 8px; }}
 
-#topbar {{ background: {c['surface']}; border-bottom: 1px solid {c['line']}; }}
+#topbar {{ background: transparent; border-bottom: 1px solid {c['line']}; }}
 #brand {{ font-weight: 700; font-size: 11pt; }}
 #brandSub {{ color: {c['muted']}; font-size: 8.5pt; }}
 #fileHint {{ color: {c['muted']}; font-size: 9pt; }}
-QPushButton#step {{ border: 0; background: transparent; padding: 7px 12px; border-radius: 8px; color: {c['muted']};
-    font-weight: 600; text-align: left; }}
+QPushButton#step {{ border: 0; background: transparent; padding: 5px 12px; border-radius: 6px; color: {c['muted']};
+    text-align: left; }}
 QPushButton#step:hover {{ background: {c['surface2']}; color: {c['fg']}; }}
-QPushButton#step:checked {{ background: {c['accent_soft']}; color: {c['fg']}; }}
+QPushButton#step:checked {{ background: {c['accent']}; color: {c['accent_fg']}; }}
 QPushButton#step:disabled {{ color: {c['line']}; }}
 
-QPushButton {{ border: 1px solid {c['line']}; background: {c['surface']}; padding: 7px 14px; border-radius: 8px;
-    font-weight: 600; }}
-QPushButton:hover {{ border-color: {c['muted']}; }}
-QPushButton:disabled {{ color: {c['muted']}; background: {c['surface2']}; border-color: {c['line2']}; }}
-QPushButton[kind="primary"] {{ background: {c['accent']}; color: {c['accent_fg']}; border-color: {c['accent']}; }}
-QPushButton[kind="primary"]:hover {{ background: {mix(c['accent'], .85, c['fg'] if not is_dark() else '#ffffff')}; }}
-QPushButton[kind="primary"]:disabled {{ background: {c['line']}; border-color: {c['line']}; color: {c['muted']}; }}
+QPushButton {{ border: 1px solid {c['border']}; background: {c['button']}; padding: 4px 12px; border-radius: 6px; }}
+QPushButton:hover {{ background: {c['hover']}; }}
+QPushButton:disabled {{ color: {c['muted']}; background: transparent; border-color: {c['line']}; }}
+QPushButton[kind="primary"] {{ background: {c['accent']}; color: {c['accent_fg']}; border-color: {c['accent']}; font-weight: bold; }}
+QPushButton[kind="primary"]:hover {{ background: {c['stronger']}; }}
+QPushButton[kind="primary"]:disabled {{ background: transparent; border-color: {c['line']}; color: {c['muted']}; }}
 QPushButton[kind="ghost"] {{ border-color: transparent; background: transparent; color: {c['muted']}; }}
 QPushButton[kind="ghost"]:hover {{ background: {c['surface2']}; color: {c['fg']}; }}
-QPushButton[kind="small"] {{ padding: 4px 10px; font-size: 9pt; }}
+QPushButton[kind="small"] {{ padding: 3px 10px; font-size: 9pt; }}
 QPushButton[kind="filter"] {{ border-radius: 11px; padding: 3px 10px; font-size: 9pt; font-weight: 500; color: {c['muted']}; }}
 QPushButton[kind="filter"]:checked {{ border-color: {c['accent']}; background: {c['accent_soft']}; color: {c['fg']}; }}
 
-QFrame#panel {{ background: {c['surface']}; border: 1px solid {c['line']}; border-radius: 12px; }}
+QFrame#panel {{ background: {c['surface']}; border: 1px solid {c['line']}; border-radius: 7px; }}
 QFrame#sideLeft {{ background: {c['surface']}; border-right: 1px solid {c['line']}; }}
 QFrame#sideRight {{ background: {c['surface']}; border-left: 1px solid {c['line']}; }}
-QFrame#chosen {{ background: {c['surface2']}; border: 1px solid {c['line']}; border-radius: 8px; }}
+QFrame#chosen {{ background: {c['surface2']}; border: 1px solid {c['line']}; border-radius: 6px; }}
 QFrame#chosen[empty="true"] {{ border-style: dashed; }}
-QFrame#warning {{ background: {c['warn_soft']}; border: 1px solid {mix(c['warn'], .45)}; border-radius: 8px; }}
+QFrame#warning {{ background: {c['warn_soft']}; border: 1px solid {mix(c['warn'], .45)}; border-radius: 6px; }}
 QFrame#warning QLabel {{ background: transparent; }}
-QFrame#why {{ background: {c['surface2']}; border-radius: 8px; }}
+QFrame#why {{ background: {c['surface2']}; border-radius: 6px; }}
 QFrame#docPage {{ background: {c['page']}; border-radius: 4px; border: 1px solid {c['line2']}; }}
 QLabel#h1 {{ font-size: 20pt; font-weight: 700; }}
 QLabel#h2 {{ font-size: 12pt; font-weight: 700; }}
@@ -178,16 +131,7 @@ QTreeWidget::item {{ padding: 3px 2px; }}
 QHeaderView::section {{ background: {c['surface2']}; border: 0; border-bottom: 1px solid {c['line']}; padding: 5px 8px;
     color: {c['muted']}; font-weight: 600; }}
 QTableWidget {{ border: 0; background: {c['surface']}; gridline-color: {c['line2']}; }}
-QComboBox, QLineEdit {{ border: 1px solid {c['line']}; border-radius: 8px; padding: 6px 10px; background: {c['surface']}; }}
-QComboBox:disabled {{ color: {c['muted']}; background: {c['surface2']}; }}
-QComboBox QAbstractItemView {{ background: {c['surface']}; border: 1px solid {c['line']}; selection-background-color: {c['accent_soft']};
-    selection-color: {c['fg']}; }}
 QProgressBar {{ border: 0; background: {c['line2']}; border-radius: 4px; max-height: 8px; }}
 QProgressBar::chunk {{ background: {c['accent']}; border-radius: 4px; }}
-QScrollBar:vertical {{ background: transparent; width: 10px; margin: 2px; }}
-QScrollBar::handle:vertical {{ background: {c['line']}; border-radius: 4px; min-height: 30px; }}
-QScrollBar::add-line, QScrollBar::sub-line {{ height: 0; }}
-QScrollBar:horizontal {{ background: transparent; height: 10px; margin: 2px; }}
-QScrollBar::handle:horizontal {{ background: {c['line']}; border-radius: 4px; min-width: 30px; }}
 #toast {{ background: {c['fg']}; color: {c['bg']}; border-radius: 10px; padding: 10px 16px; }}
 """

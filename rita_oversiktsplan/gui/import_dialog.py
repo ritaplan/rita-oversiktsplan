@@ -6,10 +6,11 @@ from typing import Optional
 
 from qgis.core import Qgis, QgsCoordinateReferenceSystem, QgsProject, QgsVectorLayer, QgsWkbTypes
 from qgis.gui import QgsMapLayerComboBox
-from qgis.PyQt.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout, QLabel, QPushButton,
+from qgis.PyQt.QtWidgets import (QCheckBox, QDialogButtonBox, QFormLayout, QHBoxLayout, QLabel, QPushButton,
                                  QVBoxLayout)
 
 from ..core import model
+from .dialog_window import DialogWindow
 from .richtext import plain
 
 INTRO = ("Geometrierna kopieras till lagren under Att tilldela, utan attribut: ytor, linjer och punkter var för sig. "
@@ -21,7 +22,7 @@ KIND_TEXT = {
 }
 
 
-class ImportDialog(QDialog):
+class ImportDialog(DialogWindow):
     def __init__(self, iface, excluded: list, parent=None, epsg: int = model.EPSG):
         super().__init__(parent)
         self.iface = iface

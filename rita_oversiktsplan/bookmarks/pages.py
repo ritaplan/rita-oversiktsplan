@@ -10,10 +10,11 @@ from typing import Optional
 from qgis.PyQt.QtCore import QSize, Qt, QUrl, pyqtSignal
 from qgis.PyQt.QtGui import QDesktopServices
 from qgis.PyQt.QtWidgets import (QAbstractItemView, QButtonGroup, QCheckBox, QComboBox, QFileDialog, QFrame, QGridLayout,
-                                 QHeaderView, QLineEdit, QListWidget, QListWidgetItem, QMessageBox, QProgressBar,
+                                 QHeaderView, QLineEdit, QListWidget, QListWidgetItem, QProgressBar,
                                  QSplitter, QTableWidget, QTableWidgetItem, QTreeWidget, QTreeWidgetItem, QVBoxLayout,
                                  QWidget)
 
+from ..gui.dialog_window import MessageBox as QMessageBox
 from . import session as ss
 from . import theme
 from .widgets import (Card, Facts, MapView, ObjectChip, ParagraphText, Pill, TypeChip, box, button, dot_icon, frame,

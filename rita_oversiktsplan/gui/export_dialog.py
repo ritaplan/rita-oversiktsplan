@@ -9,16 +9,17 @@ from __future__ import annotations
 from typing import Callable, Optional
 
 from qgis.PyQt.QtCore import QSize, Qt
-from qgis.PyQt.QtGui import QIcon
-from qgis.PyQt.QtWidgets import (QButtonGroup, QCheckBox, QDialog, QDialogButtonBox, QGroupBox, QHBoxLayout, QLabel,
+from qgis.PyQt.QtWidgets import (QButtonGroup, QCheckBox, QDialogButtonBox, QGroupBox, QHBoxLayout, QLabel,
                                  QListWidget, QListWidgetItem, QPushButton, QRadioButton, QVBoxLayout)
 
 from ..core import export_lm
 from ..core.ngp_client import NgpConfig
 from . import theme
 from .check_shield import shield_icon
-from .choice_card import CARD_STYLE, ICONS, ChoiceCard, muted
+from .choice_card import CARD_STYLE, ChoiceCard, muted
 from .delivery_dialog import confirmation_text
+from .dialog_window import DialogWindow
+from .icons import icon
 from .richtext import plain
 
 MARKS = {export_lm.FEL: "✘", export_lm.VARNING: "▲"}
@@ -27,9 +28,7 @@ UPLOAD, FILE, ARCHIVE = "upload", "file", "archive"
 # kontrollen är inte ett av alternativen och får inte se ut som ett valt kort (blå ram): en grå ruta med en bred kant i
 # resultatets färg (genomskinlig, så att den fungerar i ljust och mörkt tema)
 CHECK_BOX_STYLE = """
-QGroupBox#checkBox { background-color: rgba(128, 128, 128, 22); border: 1px solid rgba(128, 128, 128, 70);
-                     border-left: 5px solid rgba(%s); border-radius: 4px; margin-top: 8px; padding-top: 4px; }
-QGroupBox#checkBox::title { subcontrol-origin: margin; subcontrol-position: top left; left: 10px; padding: 0 4px; }
+QGroupBox#checkBox { border: 1px solid rgba(%s); }
 """
 CHECK_COLOURS = {"good": "27, 127, 59, 230", "warning": "214, 140, 0, 230", "error": "179, 38, 30, 230"}
 MARKS_RESULT = {"good": ("✔", "good"), "warning": ("▲", "warning"), "error": ("✘", "error")}
@@ -60,7 +59,7 @@ class _ProblemList(QListWidget):
         return QSize(400, 120)
 
 
-class ExportDialog(QDialog):
+class ExportDialog(DialogWindow):
     """``show`` anropas med (tabell, fid) när man dubbelklickar på en anmärkning som gäller ett objekt. ``save``,
     ``deliver`` och ``archive`` gör jobbet och returnerar en text när det gick (då stängs dialogen) eller None (då
     ligger dialogen kvar). ``config`` ger inställningarna för NGP och ``resuming`` om en tidigare mottagning
@@ -75,7 +74,7 @@ class ExportDialog(QDialog):
                  open_check: Optional[Callable[[], None]] = None):
         super().__init__(parent)
         self.setWindowTitle("Leverans och export")
-        self.setWindowIcon(QIcon(str(ICONS / "export.svg")))
+        self.setWindowIcon(icon("export.svg"))
         self.setStyleSheet(CARD_STYLE)
         self.setMinimumWidth(640)
         self.problems = problems
@@ -262,15 +261,12 @@ class ExportDialog(QDialog):
         config = self.config()
         if choice == UPLOAD:
             ok.setText("Leverera")
-            ok.setIcon(QIcon(str(ICONS / "export.svg")))
             ok.setEnabled(config is None or not config.is_production or self.understand.isChecked())
         elif choice == ARCHIVE:
             ok.setText("Skapa arkivpaket…")
-            ok.setIcon(QIcon(str(ICONS / "archive.svg")))
             ok.setEnabled(True)
         else:
             ok.setText("Spara fil…")
-            ok.setIcon(QIcon(str(ICONS / "file_json.svg")))
             ok.setEnabled(True)
         self.understand.setEnabled(choice == UPLOAD)
 

@@ -18,13 +18,15 @@ from qgis.core import (Qgis, QgsApplication, QgsCoordinateTransform, QgsCsExcept
                        QgsProject, QgsProviderRegistry, QgsRectangle, QgsSettings, QgsTask, QgsVectorLayer)
 from qgis.PyQt.QtCore import Qt, QTimer, QUrl
 from qgis.PyQt.QtGui import QCursor, QDesktopServices, QIcon
-from qgis.PyQt.QtWidgets import QAction, QApplication, QFileDialog, QMenu, QMessageBox
+from qgis.PyQt.QtWidgets import QAction, QFileDialog, QMenu
 from qgis.PyQt import sip
 
 from .core import (archive, checkout, content, editing, export_lm, geopackage, importer, model, relations, settings,
                    kommunyta, riksintressen, storage, styles, symbol_settings, underlag, utbyggnad)
 from .core import documents, hajk, kartval, origo, utseende, webbkarta
 from .core import ngp_client as ngp
+from .core import progress
+from .core.recent_plans import RecentPlan, RecentPlans
 from .core.undo import UndoHistory
 from .core.preview_server import PreviewServer
 from .core.project import (PLAN_PROPERTY, PlanError, active_plan_group, draft_layers, find_plan_group, is_read_only, layer_in_group,
@@ -32,6 +34,8 @@ from .core.project import (PLAN_PROPERTY, PlanError, active_plan_group, draft_la
 from .gui.about_dialog import AboutDialog
 from .gui.andring_dialog import AndringDialog
 from .gui.archive_dialog import ArchiveDialog, build_archive
+from .gui.check_panel import dress_panel
+from .gui.dialog_window import MessageBox as QMessageBox
 from .gui.topografi_dialog import TopografiDialog
 from .gui.riksintressen_dialog import RiksintressenDialog, qgis_get
 from .gui.assign_dialog import AssignDialog
@@ -46,6 +50,8 @@ from .gui.messages import push
 from .gui.new_plan_dialog import DATABASE, NewPlanDialog
 from .gui.plan_info_dialog import PlanInfoDialog
 from .gui.problem_panel import ProblemPanel
+from .gui.progress_window import busy
+from .gui.recent_menu import RecentMenu
 from .gui.richtext import plain as plain_widget
 from .gui.database_manager_dialog import DatabaseManagerDialog
 from .gui.select_tool import SelectTool
@@ -53,7 +59,8 @@ from .gui.settings_dialog import SettingsDialog
 from .gui.symbol_dialog import SymbolDialog
 from .gui.undo_actions import UndoActions
 from .gui.webbkarta_dialog import HAJK, ORIGO, WebbkartaDialog
-from .gui.toolbar import PlanToolBar, icon
+from .gui.toolbar import PlanToolBar
+from .gui.icons import icon
 
 MENU = "&Rita Översiktsplan"
 
@@ -79,6 +86,7 @@ class OpenResult:
         return self.outcome is not Outcome.ERROR
 TITLE = "Rita Översiktsplan"
 BRAND_ICON = Path(__file__).parent / "icon.svg"
+RECENT_PLANS = "rita_oversiktsplan/senaste_planer"
 WEBBKARTA_WMS = "rita_oversiktsplan/webbkarta_wms"  # förra Origo-exportens WMS-adress och arbetsyta
 WEBBKARTA_WORKSPACE = "rita_oversiktsplan/webbkarta_arbetsyta"
 WEBBKARTA_HAJK = "rita_oversiktsplan/webbkarta_hajk"  # förra Hajk-exportens adress till Hajk och kartans namn
@@ -118,6 +126,8 @@ class OversiktsplanPlugin:
         self.check_panel = self.check_dock = None  # Kontrollera planen
         self._check_group = None  # planen som kontrollen senast gällde
         self._panel_plan: Optional[str] = None
+        self.recent = RecentPlans(RECENT_PLANS)  # senaste planer, i menyn under Öppna
+        self._recent_plan: Optional[str] = None  # planen som senast lades i listan
         self.status_text = ""
         self._status_timer = QTimer()  # en gång per åtgärd: planens lager läggs till och öppnas ett i taget
         self._status_timer.setSingleShot(True)
@@ -140,6 +150,9 @@ class OversiktsplanPlugin:
         self.history = UndoHistory()
         self.undo_actions = UndoActions(self.iface, self.history, self._plan_key, self._info)
         self.toolbar = PlanToolBar(self.iface, self, self.iface.mainWindow())
+        self.toolbar.groups.button_for(self.toolbar.act_open).set_whole_menu(
+            RecentMenu(self.recent, storage.postgis_connections, self.open_plan_file, self.open_database_manager,
+                       self.open_recent, self.toolbar))
         self.iface.addToolBar(self.toolbar)
         self.toolbar.register_shortcuts(self.iface.mainWindow())  # genvägar i Inställningar → Kortkommandon
         self.history.changed.connect(self._plan_edited)
@@ -147,6 +160,7 @@ class OversiktsplanPlugin:
             self.iface.currentLayerChanged.connect(self.refresh_tools)
         project = QgsProject.instance()
         project.readProject.connect(self.project_read)
+        project.projectSaved.connect(self.remember_plan)  # projektfilen öppnas med planen nästa gång
         project.layersAdded.connect(self._watch_layers)
         project.layersRemoved.connect(self._refresh_later)
         self._watch_layers(list(project.mapLayers().values()))
@@ -158,28 +172,35 @@ class OversiktsplanPlugin:
         self._add_action("Importera geometri…", self.import_geometry, icon("import.svg"))
         self._add_action("Planens uppgifter…", self.open_info, icon("info.svg"))
         self.toolbar.shield.add(self._add_action("Kontrollera planen", self.open_check))
-        self._add_action("Ändring av översiktsplanen…", self.open_andring)
-        self._add_action("Hämta riksintressen…", self.fetch_riksintressen)
-        self._add_action("Skapa kommunens ställningstagande för markerade riksintressen", self.create_positions)
+        self._add_action("Ändring av översiktsplanen…", self.open_andring, icon("change_plan.svg"))
+        self._add_action("Hämta riksintressen…", self.fetch_riksintressen, icon("riksintressen.svg"))
+        self._add_action("Skapa kommunens ställningstagande för markerade riksintressen", self.create_positions, icon("position.svg"))
         self._add_action("Markanvändning från Topografi 10…", self.open_topografi, icon("topografi.svg"))
         self._add_action("Leverans och export…", self.export_plan, icon("export.svg"))
-        self._add_action("Skapa arkivpaket…", self.open_archive)
-        self._add_action("Kontrollera arkivpaket…", self.verify_archive)
-        self._add_action("Inställning anslutning NGP…", self.open_settings)
+        self._add_action("Skapa arkivpaket…", self.open_archive, icon("archive.svg"))
+        self._add_action("Kontrollera arkivpaket…", self.verify_archive, icon("archive_check.svg"))
+        self._add_action("Inställning anslutning NGP…", self.open_settings, icon("settings.svg"))
         self._add_action("Symbolhanteraren…", self.open_symbols, icon("symbols.svg"))
-        self._add_action("Spara stilar för GeoServer (SLD)…", self.export_sld)
+        self._add_action("Spara stilar för GeoServer (SLD)…", self.export_sld, icon("style_export.svg"))
         self._add_action("Skapa bokmärken i planhandling…", self.open_document, icon("planhandling.svg"))
-        self._add_action("Webbkarta…", self.open_webbkarta)
+        self._add_action("Webbkarta…", self.open_webbkarta, icon("webbkarta.svg"))
         self._add_action("Spara alla redigeringar", self.save_all, icon("save.svg"))
         self.iface.addPluginToMenu(MENU, self._separator())
         toggle = self.toolbar.toggleViewAction()  # visa eller dölj verktygsfältet, som i QGIS lista över verktygsfält
         self.iface.addPluginToMenu(MENU, toggle)
         self.actions.append(toggle)
         self.iface.addPluginToMenu(MENU, self._separator())
-        self._add_action("Om Rita Översiktsplan…", self.open_about)
+        self._add_action("Om Rita Översiktsplan…", self.open_about, icon("about.svg"))
         self._brand_menu()
+        self.iface.currentThemeChanged.connect(self._theme_changed)
+
+    def _theme_changed(self, *_) -> None:
+        """QGIS har bytt tema: färgerna följer med utan omstart."""
+        if self.check_panel is not None:
+            dress_panel(self.check_panel)
 
     def unload(self):
+        self.iface.currentThemeChanged.disconnect(self._theme_changed)
         self.preview.stop()
         if self.undo_actions is not None:
             try:
@@ -192,7 +213,8 @@ class OversiktsplanPlugin:
         self._status_timer.stop()
         self._show_status("")
         project = QgsProject.instance()
-        for signal, slot in ((project.readProject, self.project_read), (project.layersAdded, self._watch_layers),
+        for signal, slot in ((project.readProject, self.project_read), (project.projectSaved, self.remember_plan),
+                             (project.layersAdded, self._watch_layers),
                              (project.layersRemoved, self._refresh_later)):
             try:
                 signal.disconnect(slot)
@@ -285,14 +307,13 @@ class OversiktsplanPlugin:
         hände. Går den inte att hämta skapas planen ändå, utan plangeometri."""
         if not wanted:
             return plan, ""
-        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
-            shapes = kommunyta.fetch_municipality(qgis_get, plan.kommunkod, plan.epsg)
+            with busy(self.iface.mainWindow(), "Skapar planen"):
+                progress.report("Hämtar kommunens yta från SCB", now=True)
+                shapes = kommunyta.fetch_municipality(qgis_get, plan.kommunkod, plan.epsg)
         except (riksintressen.FetchError, ValueError, OSError) as exc:
             self._warn(f"Kunde inte hämta kommunens yta: {exc} Planen skapas utan plangeometri; rita den själv.")
             return plan, " Kommunens yta kunde inte hämtas, så plangeometrin saknas."
-        finally:
-            QApplication.restoreOverrideCursor()
         return dataclasses.replace(plan, plan_area=tuple(shapes)), " Kommunens yta är plangeometri."
 
     def open_plan(self):
@@ -301,12 +322,61 @@ class OversiktsplanPlugin:
         if source == "database":
             self.open_database_manager()
             return
-        if source != "file":
-            return
+        if source == "file":
+            self.open_plan_file()
+
+    def open_plan_file(self):
         path, _ = QFileDialog.getOpenFileName(self.iface.mainWindow(), "Öppna översiktsplan", "",
                                               "GeoPackage (*.gpkg)")
         if path and self._load(Path(path)):
             self._info(f"Öppnade {Path(path).name}.")
+
+    # -- senaste planer ----------------------------------------------------------------
+    def remember_plan(self) -> None:
+        """Lägger den aktiva planen överst bland de senaste planerna. En utcheckad plan hör till databasen, inte till den
+        lokala kopian."""
+        group = active_plan_group(QgsProject.instance(), self.iface.activeLayer())
+        if group is None:
+            return
+        key = group.customProperty(PLAN_PROPERTY)
+        source = checkout.db_storage(group)
+        where = {"path": key} if source is None else {
+            "connection": source.connection_name, "schema": source.schema, "plan_id": source.plan_id}
+        feature = content.plan_feature(group)
+        values = {name: str(content.plain(feature[field]) or "") if feature is not None else "" for name, field in
+                  (("name", "planens_titel"), ("kommun", "kommunnamn"), ("status", "planhandelse_varde"))}
+        values["name"] = values["name"] or (Path(key).stem if source is None else source.name)
+        self.recent.add(RecentPlan(**values, **where, project=QgsProject.instance().fileName()))
+        self._recent_plan = key
+
+    def _activate_loaded(self, source) -> bool:
+        group = find_plan_group(QgsProject.instance(), source)
+        if group is None:
+            return False
+        if group != active_plan_group(QgsProject.instance(), self.iface.activeLayer()):
+            self.iface.setActiveLayer(content.plan_layer(group))
+        self.refresh_tools()
+        self.remember_plan()
+        self._info(f"{group.name()} är öppen och aktiv.")
+        return True
+
+    def open_recent(self, recent: RecentPlan) -> None:
+        """Öppnar en av de senaste planerna. Är den redan öppen blir den aktiv. Är kartan tom öppnas projektet planen låg i,
+        så att bakgrundskartan kommer med. Annars läggs planen till i det öppna projektet."""
+        source = (storage.PostgisStorage(recent.connection, recent.schema, recent.plan_id) if recent.in_database
+                  else Path(recent.path))
+        if self._activate_loaded(source):
+            return
+        project = QgsProject.instance()
+        if recent.project and not project.mapLayers() and not project.isDirty() and Path(recent.project).is_file():
+            self.iface.addProject(recent.project)
+            if self._activate_loaded(source):
+                return
+        if recent.in_database:
+            self._report_database_plans([self._open_one_database_plan(recent.connection, recent.schema, recent.plan_id,
+                                                                      False)])
+        elif self._load(source):
+            self._info(f"Öppnade {source.name}.")
 
     def open_database_manager(self) -> bool:
         """Databashanteraren: planerna i en PostGIS-databas. Härifrån öppnas planer (utcheckade eller skrivskyddade), och
@@ -323,8 +393,11 @@ class OversiktsplanPlugin:
         if freeze:
             canvas.freeze(True)
         try:
-            results = [self._open_one_database_plan(connection, schema, plan_id, want_checkout)
-                       for connection, schema, plan_id in selections]
+            results = []
+            for connection, schema, plan_id in selections:
+                results.append(self._open_one_database_plan(connection, schema, plan_id, want_checkout))
+                if want_checkout and self.checkout.cancelled:
+                    break  # avbröt utcheckningen: hämta inte resten heller
         finally:
             if freeze:
                 canvas.freeze(False)
@@ -335,7 +408,10 @@ class OversiktsplanPlugin:
     def _open_one_database_plan(self, connection: str, schema: str, plan_id: str, want_checkout: bool) -> OpenResult:
         """Läser in en plan ur databasen (och checkar ut den om användaren bad om det)."""
         plan = storage.PostgisStorage(connection, schema, plan_id)
-        if not self._load(plan):
+        with busy(self.iface.mainWindow(), "Öppnar planen"):
+            progress.report(f"Läser {plan_id} ur databasen", now=True)
+            loaded = self._load(plan)
+        if not loaded:
             return OpenResult(plan_id, Outcome.ERROR)
         lock = checkout.read_lock(plan)
         protection = checkout.read_protection(plan)
@@ -475,6 +551,9 @@ class OversiktsplanPlugin:
     def _update_status(self) -> None:
         group = active_plan_group(QgsProject.instance(), self.iface.activeLayer())
         self._show_status(self._status_text(group) if group is not None else "")
+        if (group.customProperty(PLAN_PROPERTY) if group is not None else None) != self._recent_plan:
+            self._recent_plan = None
+            self.remember_plan()
 
     def _show_status(self, text: str) -> None:
         if text != self.status_text:
@@ -510,6 +589,7 @@ class OversiktsplanPlugin:
             return
         if self.check_panel is None:
             self.check_panel = ProblemPanel(self._run_check, self._show_problem)
+            dress_panel(self.check_panel)
             self.check_dock = add_panel(self.iface, "Kontrollera planen", "RitaOversiktsplanKontroll", self.check_panel)
         else:
             self.check_panel.reload()
@@ -623,6 +703,7 @@ class OversiktsplanPlugin:
             return
         group.setName(f"Översiktsplan – {dialog.plan_info().titel or plan_storage(group).name}")
         self._plan_edited()  # uppgifterna sparas direkt och går inte via ångrahistoriken
+        self.remember_plan()
         self._info("Sparade planens uppgifter." + (f" {changed} objekt fick planens planhändelse." if changed else ""))
 
     def open_webbkarta(self) -> Optional[Path]:
@@ -1007,14 +1088,15 @@ class OversiktsplanPlugin:
         dialog = ArchiveDialog(group, self.iface.mainWindow())
         if not dialog.exec():
             return None
-        QApplication.setOverrideCursor(QCursor(Qt.CursorShape.WaitCursor))
         try:
-            package = build_archive(group, dialog.options())
+            with busy(self.iface.mainWindow(), "Skapar arkivpaketet", cancellable=True):
+                package = build_archive(group, dialog.options(), progress=progress.report)
+        except progress.Cancelled:
+            self._info("Avbröt arkivpaketet. Inget sparades.")
+            return None
         except archive.ArchiveError as exc:
             self._warn(str(exc))
             return None
-        finally:
-            QApplication.restoreOverrideCursor()
         text = f"Arkivpaketet {package.folder.name} är skapat med {len(package.records)} filer i {package.folder.parent}."
         self._info(text)
         if package.notes:

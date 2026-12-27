@@ -6,12 +6,13 @@ import datetime
 from typing import Optional
 
 from qgis.PyQt.QtCore import QDate
-from qgis.PyQt.QtWidgets import (QCheckBox, QComboBox, QDateEdit, QDialog, QDialogButtonBox, QFormLayout, QGroupBox,
-                                 QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton, QStackedWidget, QVBoxLayout,
+from qgis.PyQt.QtWidgets import (QCheckBox, QComboBox, QDateEdit, QDialogButtonBox, QFormLayout, QGroupBox,
+                                 QHBoxLayout, QLabel, QLineEdit, QPushButton, QStackedWidget, QVBoxLayout,
                                  QWidget)
 
 from ..core import andring
 from . import theme
+from .dialog_window import DialogWindow, MessageBox as QMessageBox
 from .plan_info_dialog import OptionalDate
 from .richtext import as_text, esc, plain
 
@@ -47,7 +48,7 @@ def _note(text: str) -> QLabel:
     return label
 
 
-class AndringDialog(QDialog):
+class AndringDialog(DialogWindow):
     def __init__(self, group, events: list[str], parent=None):
         super().__init__(parent)
         self.group = group
@@ -63,9 +64,8 @@ class AndringDialog(QDialog):
         buttons.button(QDialogButtonBox.StandardButton.Close).setText("Stäng")
         buttons.rejected.connect(self.reject)
         layout = QVBoxLayout(self)
-        layout.addWidget(self.pages)
+        layout.addWidget(self.pages, 1)
         layout.addWidget(self.message)
-        layout.addStretch(1)
         layout.addWidget(buttons)
         self.refresh()
 
@@ -103,6 +103,7 @@ class AndringDialog(QDialog):
         row.addStretch(1)
         row.addWidget(self.start_button)
         layout.addLayout(row)
+        layout.addStretch(1)  # sidan är lika hög som den för en pågående ändring
         return page
 
     def _ongoing_page(self) -> QWidget:

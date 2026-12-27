@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from cancel import CancelAt  # noqa: E402
 from qgis_app import get_app  # noqa: E402
 
 get_app()
@@ -27,7 +28,7 @@ from qgis.core import QgsFeature, QgsGeometry, QgsProject  # noqa: E402
 
 from rita_oversiktsplan import classFactory  # noqa: E402
 from rita_oversiktsplan.core import checkout as co  # noqa: E402
-from rita_oversiktsplan.core import geopackage, model, storage  # noqa: E402
+from rita_oversiktsplan.core import geopackage, model, progress, storage  # noqa: E402
 from rita_oversiktsplan.core.project import (active_plan_group, draft_layers, is_read_only, layer_in_group,  # noqa: E402
                                              load_plan, plan_storage, PlanError)
 from rita_oversiktsplan.gui.checkout_actions import CHECK_IN, DISCARD, CheckoutActions  # noqa: E402
@@ -518,6 +519,16 @@ class CheckoutTests(PostgisCase):
         self.assertEqual(co.state(self.group), co.DATABASE)
         self.assertNotIn("checkout", self.conn.meta)
         self.assertEqual(self.conn.checkins, [])
+
+    def test_cancelling_the_download_releases_the_lock_and_removes_the_copy(self):
+        with progress.listen(CancelAt("Hämtar")), self.assertRaises(progress.Cancelled):
+            co.check_out(self.group)
+        self.assertNotIn("checkout", self.conn.meta)
+        self.assertEqual(co.state(self.group), co.DATABASE)
+        self.assertEqual(list(self.copies.glob("*")), [])
+        with progress.listen(CancelAt("Byter plats")):  # då är det för sent att avbryta
+            co.check_out(self.group)
+        self.assertEqual(co.state(self.group), co.LOCAL)
 
     def test_an_interrupted_checkout_can_be_resumed(self):
         path = co.check_out(self.group)

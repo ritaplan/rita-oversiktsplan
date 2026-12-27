@@ -7,11 +7,12 @@ from typing import Callable, Optional
 from qgis.core import QgsBlockingNetworkRequest, QgsGeometry, QgsRectangle
 from qgis.PyQt.QtCore import QUrl
 from qgis.PyQt.QtNetwork import QNetworkRequest
-from qgis.PyQt.QtWidgets import (QApplication, QCheckBox, QDialog, QDialogButtonBox, QGridLayout, QGroupBox, QLabel,
+from qgis.PyQt.QtWidgets import (QApplication, QCheckBox, QDialogButtonBox, QGridLayout, QGroupBox, QLabel,
                                  QPushButton, QRadioButton, QVBoxLayout)
 
 from ..core import riksintressen
 from . import theme
+from .dialog_window import DialogWindow
 from .richtext import plain
 
 INTRO = ("Hämtar riksintressena enligt 3 och 4 kap. miljöbalken ur Boverkets samlade karttjänst och lägger in dem som "
@@ -35,7 +36,7 @@ def qgis_get(url: str) -> str:
     return bytes(request.reply().content()).decode("utf-8")
 
 
-class RiksintressenDialog(QDialog):
+class RiksintressenDialog(DialogWindow):
     def __init__(self, group, epsg: int, plan_area: Optional[QgsGeometry], map_extent: Optional[QgsRectangle],
                  parent=None, get: Callable[[str], str] = qgis_get):
         super().__init__(parent)

@@ -1,5 +1,6 @@
 """Pluginet i QGIS: meny och verktygsfält, Ny översiktsplan, rita först och tilldela sedan innehåll, Planens
 uppgifter med standardvärden, Spara, och dialogerna."""
+import os
 import datetime
 import shutil
 import sqlite3
@@ -20,7 +21,7 @@ get_app()
 
 from qgis.core import NULL, QgsEditFormConfig, QgsFeature, QgsGeometry, QgsPointXY, QgsProject  # noqa: E402
 from qgis.gui import QgsMapCanvas, QgsMapToolPan  # noqa: E402
-from qgis.PyQt.QtCore import QCoreApplication, QDate, QEvent, QSize  # noqa: E402
+from qgis.PyQt.QtCore import QCoreApplication, QDate, QEvent, QSize, Qt  # noqa: E402
 from qgis.PyQt.QtWidgets import QMainWindow, QMenu, QToolBar  # noqa: E402
 
 from rita_oversiktsplan import classFactory  # noqa: E402
@@ -51,6 +52,7 @@ class FakeIface:
         self.canvas = QgsMapCanvas()
         self.status = mock.Mock()
         self.docks = []
+        self.currentThemeChanged = mock.Mock()
 
     def statusBarIface(self):  # noqa: N802
         return self.status
@@ -133,17 +135,16 @@ class PluginTests(unittest.TestCase):
     def test_the_toolbar_has_plan_draw_assign_info_and_save_buttons(self):
         (toolbar,) = self.iface.toolbars
         self.assertEqual(toolbar.objectName(), "RitaOversiktsplanToolBar")
-        texts = [a.text() for a in toolbar.actions() if not a.isSeparator()]
-        self.assertEqual(texts, ["Ny översiktsplan…", "Öppna översiktsplan…", "Databashanteraren", "Checka ut", "Börja redigera",
-                                 "Avsluta redigering", "Ångra", "Gör om", "Planens uppgifter", "Kontrollera planen",
-                                 "Leverans och export", "Skapa bokmärken i planhandling",
-                                 "Webbkarta", "Markera",
-                                 "Avmarkera alla", "Dölj texter", "Symbolhanteraren", "Rita yta", "Rita linje", "Rita punkt", "Importera geometri",
-                                 "Hämta riksintressen", "Markanvändning från Topografi 10",
-                                 "Tilldela innehåll", "Kopiera innehåll", "Berör annat innehåll"])
-        for action in toolbar.actions():
-            if not action.isSeparator():
-                self.assertFalse(action.icon().isNull(), action.text())
+        texts = [a.text() for a in toolbar.groups.tools]
+        self.assertEqual(texts, ["Ny översiktsplan…", "Öppna översiktsplan…", "Databashanteraren", "Checka ut", "Planens uppgifter",
+                                 "Börja redigera", "Avsluta redigering", "Ångra", "Gör om", "Markera", "Avmarkera alla",
+                                 "Rita yta", "Rita linje", "Rita punkt", "Importera geometri", "Hämta riksintressen",
+                                 "Markanvändning från Topografi 10",
+                                 "Tilldela innehåll", "Kopiera innehåll", "Berör annat innehåll", "Symbolhanteraren", "Dölj texter",
+                                 "Kontrollera planen", "Leverans och export", "Skapa bokmärken i planhandling", "Webbkarta"])
+        self.assertEqual([group.title for group in toolbar.groups.groups], ["Plan", "Redigera", "Rita", "Innehåll", "Leverera"])
+        for action in toolbar.groups.tools:
+            self.assertFalse(action.icon().isNull(), action.text())
         self.assertTrue(toolbar.act_assign.isCheckable())
 
     def test_unloading_removes_the_toolbar(self):
@@ -216,6 +217,44 @@ class PluginTests(unittest.TestCase):
                 self.plugin.new_plan()
             self.assertEqual(target.read_bytes(), b"x")
             self.assertIn("finns redan", self.iface.last_message())
+
+    def test_one_click_on_open_shows_the_menu_with_the_recent_plans(self):
+        from qgis.PyQt.QtCore import QTimer
+        from qgis.PyQt.QtTest import QTest
+        toolbar = self.plugin.toolbar
+        button = toolbar.groups.button_for(toolbar.act_open)
+        seen = []
+
+        def look():
+            seen.append((button.menu().isVisible(), [action.text() for action in button.menu().actions()]))
+            button.menu().close()
+
+        QTimer.singleShot(200, look)
+        QTest.mouseClick(button, Qt.MouseButton.LeftButton)
+        self.assertTrue(seen[0][0])
+        self.assertIn("Öppna fil…", seen[0][1])
+
+    def test_a_recent_plan_is_remembered_opened_again_and_not_opened_twice(self):
+        import tempfile
+        from qgis.core import QgsProject
+        from rita_oversiktsplan.core import geopackage
+        from rita_oversiktsplan.core.project import plan_groups
+        from rita_oversiktsplan.core.recent_plans import RecentPlans
+        project = QgsProject.instance()
+        project.clear()
+        self.addCleanup(project.clear)
+        self.plugin.recent = RecentPlans(f"rita_test/{os.getpid()}")  # tester kan köras samtidigt
+        target = Path(tempfile.mkdtemp()) / "op.gpkg"
+        geopackage.create_geopackage(target, PLAN)
+        self.assertTrue(self.plugin._load(target))
+        self.plugin._update_status()
+        plan, = self.plugin.recent.plans()
+        self.assertEqual(Path(plan.path), target.resolve())
+        self.plugin.open_recent(plan)
+        self.assertEqual(len(plan_groups(project)), 1)
+        project.clear()
+        self.plugin.open_recent(plan)
+        self.assertEqual(len(plan_groups(project)), 1)
 
     def test_without_an_open_plan_the_plan_commands_say_so(self):
         QgsProject.instance().clear()

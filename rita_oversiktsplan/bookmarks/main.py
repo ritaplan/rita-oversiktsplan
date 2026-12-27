@@ -7,8 +7,9 @@ from pathlib import Path
 from qgis.PyQt.QtCore import QByteArray, QSettings, QSize, Qt
 from qgis.PyQt.QtGui import QIcon, QPainter, QPixmap
 from qgis.PyQt.QtSvg import QSvgRenderer
-from qgis.PyQt.QtWidgets import QButtonGroup, QFrame, QMainWindow, QMessageBox, QStackedWidget, QWidget
+from qgis.PyQt.QtWidgets import QButtonGroup, QFrame, QStackedWidget, QWidget
 
+from ..gui.dialog_window import AppWindow, MessageBox as QMessageBox
 from . import APP_NAME, SETTINGS_NAME
 from . import session as ss
 from . import theme
@@ -41,7 +42,7 @@ def settings_store() -> ss.Store:
     return ss.Store(get, lambda key, value: settings.setValue(key, value))
 
 
-class MainWindow(QMainWindow):
+class MainWindow(AppWindow):
     def __init__(self, session: ss.Session, parent=None):
         super().__init__(parent)
         self.session = session
@@ -68,7 +69,8 @@ class MainWindow(QMainWindow):
         self.file_hint = label("", "fileHint")
         bar = QFrame()
         bar.setObjectName("topbar")
-        bar.setLayout(box("h", brand, 24, steps, None, self.file_hint, margins=(16, 10, 16, 10)))
+        bar.setLayout(box("h", brand, 24, steps, None, self.file_hint, margins=(14, 8, 8, 8)))
+        self.set_header(bar)
 
         self.files = FilesPage(session, self.show_toast)
         self.sections = SectionsPage(session, self.show_toast)

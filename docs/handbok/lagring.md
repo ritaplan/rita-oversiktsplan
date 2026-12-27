@@ -34,10 +34,21 @@ databasen sätts upp, vilka rättigheter som krävs och vad felmeddelandena bety
 
 ## Öppna en plan
 
-Klicka på **Öppna översiktsplan** (mappen). Finns det databasanslutningar visas en liten meny:
+Klicka på **Öppna översiktsplan** (mappen). Välj i menyn:
 
-- **Lokal fil (GeoPackage)…** – peka ut filen.
-- **PostGIS-databas…** – visar en översikt över alla planer i databasen.
+- **Öppna fil…** – peka ut filen.
+- **Öppna från databasen…** – visar en översikt över alla planer i databasen. Raden finns när QGIS har en sparad
+  databasanslutning.
+
+Menyn visar också de fem **senaste planerna** du arbetade med. Klicka på en för att öppna den:
+
+- Är planen redan öppen blir den aktiv.
+- Är kartan tom öppnas projektet som planen låg i, om det är sparat, så att bakgrundskartan kommer med. Annars läggs planen till i
+  det öppna projektet.
+- En plan i en databas öppnas skrivskyddad. En utcheckad plan visas som planen i databasen.
+- En grå rad betyder att filen eller databasanslutningen inte hittas.
+
+Listan sparas i din QGIS-profil, med anslutningens namn men aldrig lösenord. **Rensa listan** tömmer den.
 
 Översikten (alla scheman som skapats med pluginet) har en rad per plan och kolumner för titel, planhändelse och dess
 datum, påbörjad, diarienummer, beslut fattat, laga kraft, skrivskydd och vem som har planen utcheckad. Listan är sorterad på titel,
@@ -84,6 +95,9 @@ Planen läggs in som en ny plan med alla tabeller och sina uppgifter, i en enda 
 varje tabell har lika många rader som filen. Går något fel tas planen bort ur databasen igen. Filen rörs inte, och en plan som
 redan finns skrivs aldrig över. En fil som är gjord med en äldre version av pluginet öppnar du först i pluginet (då
 uppgraderas den) och importerar sedan.
+
+Medan databashanteraren importerar, exporterar, kopierar, skyddar eller tar bort planer ser du hur långt den har kommit.
+**Avbryt** stoppar resten. De planer som redan är klara påverkas inte, och ingen plan eller fil blir halvfärdig.
 
 ### Exportera planer till filer
 
@@ -154,12 +168,15 @@ som ritar samtidigt skulle skriva över varandra.
 
 ### Checka ut
 
-Knappen **Checka ut** (databasen med grön pil nedåt) syns alltid men är grå när planen ligger i en fil eller ingen plan
+Knappen **Checka ut** (under pilen vid databasknappen) är grå när planen ligger i en fil eller ingen plan
 är öppen. Du kan också välja **Checka ut och öppna** direkt när du öppnar planen från databasen. Börjar du rita, importera eller tilldela innehåll i en
 skrivskyddad plan frågar pluginet om den ska checkas ut. Pluginet
 
 1. låser planen i databasen,
 2. kopierar den till en lokal GeoPackage som du redigerar i full fart.
+
+Tar hämtningen tid visar ett fönster hur långt den har kommit. Väljer du **Avbryt** släpps låset, kopian tas bort och
+planen ligger kvar i databasen som förut. En incheckning går inte att avbryta.
 
 ### Checka in
 

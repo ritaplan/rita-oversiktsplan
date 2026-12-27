@@ -22,6 +22,7 @@ from qgis.PyQt.QtWidgets import QLabel, QMessageBox  # noqa: E402
 from rita_oversiktsplan.core import documents, geopackage  # noqa: E402
 from rita_oversiktsplan.core.project import active_plan_group, load_plan  # noqa: E402
 from rita_oversiktsplan.gui.assign_dialog import AssignDialog  # noqa: E402
+from rita_oversiktsplan.gui.dialog_window import MessageBox  # noqa: E402
 from rita_oversiktsplan.bookmarks import session as ss  # noqa: E402
 from rita_oversiktsplan.bookmarks.main import MainWindow, open_window  # noqa: E402
 from rita_oversiktsplan.bookmarks.pages import SavePage  # noqa: E402
@@ -257,6 +258,14 @@ class WindowTests(WindowCase):
         self.assertTrue(housing.filled and housing.required_text)
         self.assertEqual(plan.plan_object().kind, ss.PLAN_KIND)
 
+    def test_the_window_opens_in_a_dark_theme(self):
+        from unittest import mock
+
+        from rita_oversiktsplan.bookmarks import main, theme
+        with mock.patch.object(theme, "is_dark", return_value=True):
+            self.assertFalse(main.logo_pixmap().isNull())
+            self.assertFalse(self.window().windowIcon().isNull())
+
     def test_the_steps_open_only_when_a_document_is_chosen(self):
         window = self.window()
         self.assertFalse(window.steps.button(2).isEnabled())
@@ -430,7 +439,7 @@ class WindowTests(WindowCase):
     def test_closing_with_unsaved_changes_asks_first(self):
         window = self.loaded()
         window.session.link(0, [documents.plan_identity(self.group)])
-        with mock.patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.No) as asked:
+        with mock.patch.object(MessageBox, "question", return_value=QMessageBox.StandardButton.No) as asked:
             window.close()
         asked.assert_called_once()
         self.assertTrue(window.isVisible())

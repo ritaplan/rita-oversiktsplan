@@ -79,14 +79,14 @@ rita_oversiktsplan/    pluginet (det som installeras)
                        webbkarta (webbkartans data och export), origo (Origo-paketet: sidan och det GeoServer
                        behöver), hajk (Hajk-paketet: sidan, kartan i Hajk och det GeoServer behöver),
                        preview_server (förhandsvisningen på den egna datorn)
-  gui/                 verktygsfältet, kartverktyget Tilldela innehåll och dialogerna: Ny översiktsplan,
+  gui/                 fönstrens stil (dialog_window.py: alla dialoger ärver DialogWindow), verktygsfältet, kartverktyget Tilldela innehåll och dialogerna: Ny översiktsplan,
                        Tilldela innehåll, Planens uppgifter, Leverans och export, arkivpaket, NGP-leverans och
                        inställningar, Om-dialogen, kommunlistan, meddelanderaden
   bookmarks/            programmet Skapa bokmärken i planhandling (eget fönster, som Tagga planbeskrivning i Rita
                        Detaljplan): session (tillståndet, utan Qt), host (planen i QGIS), main (fönstret),
                        pages (stegen), widgets och theme
-  icons/               ikoner till verktygsfältet (SVG; Öppna, Uppgifter, pennan, Markera, Avmarkera, Kopiera och
-                       Leverans och export är hämtade från Rita Detaljplan)
+  icons/               ikoner (SVG), ritade tillsammans med dem i Rita Detaljplan. Samma fil i ljust och
+                       mörkt tema: teckningen har en vit kant bakom sig
   data/                ÖP-katalogen och kommunlistan
 tools/                 byggskript, hämtning av ÖP-katalogen, utkastet till planhandling, märket
 exempel/               utkastet till planhandling (följer inte med zip-filen)

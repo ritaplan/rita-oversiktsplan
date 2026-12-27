@@ -157,7 +157,7 @@ class NoPlanTests(unittest.TestCase):
         plugin = classFactory(iface)
         plugin.initGui()
         self.addCleanup(plugin.unload)
-        enabled = [a.text() for a in plugin.toolbar.actions() if not a.isSeparator() and a.isEnabled()]
+        enabled = [a.text() for a in plugin.toolbar.groups.tools if a.isEnabled()]
         self.assertEqual(enabled, ["Ny översiktsplan…", "Öppna översiktsplan…", "Databashanteraren"])
 
 

@@ -21,7 +21,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import checkout, geopackage, model, storage
+from . import checkout, geopackage, model, progress, storage
 from .protection import PROTECT_KEY
 from .storage import PostgisError, PostgisStorage, literal
 
@@ -87,13 +87,16 @@ def import_plan(path: Path, connection_name: str, schema: str, plan_id: str, con
     read_plan_file(path)
     epsg = storage.GeoPackageStorage(path).epsg
     expected = {}
-    for table in storage.tables():
+    tables = storage.tables()
+    for number, table in enumerate(tables):
+        progress.report("Läser planens tabeller", number, len(tables))
         try:
             rows = storage.read_file_rows(path, table)
         except PostgisError as exc:
             raise TransferError(str(exc)) from exc
         expected[table.name] = len(rows) - (sum(1 for r in rows if r.get("key") in _NOT_PLAN_META)
                                             if table.name == model.META_TABLE else 0)
+    progress.report("Skriver planen till databasen", now=True)  # sista chansen att avbryta: sedan skrivs hela planen
     plan = storage.create_postgis_plan_from_file(connection_name, schema, plan_id, path, epsg, connection,
                                                  skip_meta=_NOT_PLAN_META)
     try:
@@ -115,7 +118,7 @@ def export_plan(plan: PostgisStorage, path: Path) -> Path:
     path = Path(path)
     if path.exists():
         raise TransferError(f"{path.name} finns redan.")
-    message = ""
+    message, cancelled = "", False
     try:
         if not plan.read_meta():
             raise TransferError(f"Planen {plan.plan_id} finns inte i schemat {plan.schema}.")
@@ -125,13 +128,17 @@ def export_plan(plan: PostgisStorage, path: Path) -> Path:
         message = str(exc)
     except (checkout.CheckoutError, PostgisError) as exc:
         message = str(exc)
+    except progress.Cancelled:
+        cancelled = True
     except Exception as exc:  # noqa: BLE001 - användaren ska få ett meddelande, och ingen halv fil
         message = f"Kunde inte exportera planen: {exc}"
-    if message:
+    if message or cancelled:
         # Bara texten sparas: felet och de lager som hölls öppna mot filen släpps först, annars går filen inte att ta bort
         # på Windows.
         gc.collect()
         checkout.remove_copy(path)
+        if cancelled:
+            raise progress.Cancelled()
         raise TransferError(message)
     geopackage.checkpoint(path)  # filen ska vara komplett även om bara .gpkg-filen kopieras vidare
     return path

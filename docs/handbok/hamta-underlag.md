@@ -13,7 +13,7 @@ Pluginet kan hämta två slags underlag åt dig, så att du slipper rita dem:
 
 1. **Ladda ner Topografi 10 för kommunen** från Lantmäteriets Geotorget. Det kräver ett konto där; pluginet kan inte
    hämta filen själv. Nedladdningen är en GeoPackage per tema, ofta i en zip-fil. Marktäcke går också.
-2. Klicka på **Markanvändning från Topografi 10** i verktygsfältet eller menyn, och välj zip-filen eller en enskild
+2. Klicka på **Markanvändning från Topografi 10** i verktygsfältet (under pilen vid *Importera geometri*) eller i menyn, och välj zip-filen eller en enskild
    GeoPackage.
 3. Gå igenom tabellen. Den visar allt i filen som kan omklassas: skikt, geometri, objekttyp och vilken mark- och
    vattenanvändning det blir. Ändra där du vill. Ditt val sparas till nästa gång, och **Återställ förslaget** tar
@@ -71,7 +71,7 @@ Kör du igen ersätts det som skapades förra gången. Det du ritat själv rörs
 
 ### Hämta riksintressena
 
-1. Klicka på **Hämta riksintressen** (kartan med röd pil) i verktygsfältet eller menyn.
+1. Klicka på **Hämta riksintressen** i verktygsfältet (under pilen vid *Importera geometri*) eller i menyn.
 2. Kryssa i vilka riksintressen du vill ha. Alla är ikryssade från början.
 3. Välj område: **planens avgränsning** eller **kartans utsnitt**.
 4. Kryssa i **Klipp riksintressena mot planens avgränsning** om du bara vill ha den del som ligger i planen.

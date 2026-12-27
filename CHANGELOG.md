@@ -2,6 +2,48 @@
 
 Formatet följer [Keep a Changelog](https://keepachangelog.com/sv/1.1.0/), versionsnumren [Semantic Versioning](https://semver.org/lang/sv/).
 
+## [0.1.46] – nya dialoger, senaste planer under Öppna och förlopp som går att avbryta
+
+### Nytt
+
+- **Ny ruta för Ny översiktsplan**
+  - Till vänster ligger en stadsplan från 1906, med pluginets märke, version och en länk till ritaplan.xyz.
+    Till höger ligger fälten, som är desamma som förut.
+  - Rutan fyller kartfönstret, som QGIS startruta, och följer med när kartfönstret ändras. Fälten syns alltid.
+- **Förlopp i stället för timglas**
+  - Ett fönster visar vad som händer och hur långt det har kommit när en plan checkas ut eller in, öppnas från databasen,
+    importeras, exporteras, kopieras eller tas bort, och när ett arkivpaket skapas. Går det fort visas inget fönster.
+  - **Avbryt** finns där det är säkert och lämnar inget halvfärdigt: en avbruten utcheckning släpper låset, och halva filer tas
+    bort. Behandlas flera planer blir de som redan är klara kvar. En incheckning går inte att avbryta.
+- **Fönster minns sin storlek**
+  - Drar du ut en dialog öppnas den lika stor nästa gång, på samma ställe som de andra. Den blir aldrig större än skärmen.
+- **Senaste planer under Öppna**
+  - Knappen **Öppna** visar en meny: från fil, från databasen och de fem planer du senast arbetade med, med kommun,
+    planhändelse och när. Ett klick öppnar planen. Är den redan öppen blir den aktiv.
+  - Är kartan tom öppnas projektet som planen låg i, så att bakgrundskartan kommer med.
+  - En plan vars fil har flyttats eller tagits bort är grå. **Rensa listan** tömmer listan.
+
+### Ändrat
+
+- **Alla dialoger har samma stil som i Rita Detaljplan**
+  - Lätt rundade hörn, egen rubrikrad med kryss, uppgifter som hör ihop i samma ruta och en blå knapp för det som dialogen är
+    till för. Det gäller också frågor som *Vill du spara ändringarna?*
+  - **Planens uppgifter** har en meny till vänster i stället för flikar.
+  - *Kontrollera planen* har samma stil. *Kontrollera igen* har fått en symbol.
+  - *Skapa bokmärken i planhandling* har samma stil.
+  - Dialogerna öppnas på samma ställe, mitt över kartan och nedanför QGIS meddelanden. De håller sig inom kartfönstret, så att
+    panelerna syns. Ryms inte innehållet där går de utanför, men aldrig utanför skärmen.
+  - När en dialog görs större växer listor och textfält, och övriga fält hålls ihop.
+  - Fönstret flyttas i rubrikraden och ändrar storlek i kanterna. Stilen följer ljust och mörkt tema.
+- **Färre knappar i verktygsfältet**
+  - Knappar som hör ihop delar plats, och pilen bredvid visar resten: 26 knappar har blivit 22. Inget verktyg har tagits bort, och
+    kortkommandona är desamma.
+- **Symboler i pluginets meny**
+  - Varje val i menyn har en symbol framför sig, samma som i verktygsfältet när knappen finns där.
+- **Ikonerna syns i mörkt tema**
+  - Ikonerna har fått en vit kant, så att de svarta linjerna syns också mot mörk bakgrund. Samma ikoner används i ljust och mörkt
+    tema.
+
 ## [0.1.45] – ångra hela åtgärden, kontrollen i en panel, snabbare tilldelning
 
 ### Nytt

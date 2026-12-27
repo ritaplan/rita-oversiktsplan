@@ -179,7 +179,7 @@ class HelpTests(PanelCase):
         proxies = toolbar.register_shortcuts(self.iface.window, manager)
         names = [p.text() for p in proxies]
         self.assertEqual(len(names), len(set(names)))
-        self.assertEqual(len(names), len([a for a in toolbar.actions() if not a.isSeparator()]))
+        self.assertEqual(len(names), len(toolbar.groups.tools))
         self.assertIn("Rita Översiktsplan: Tilldela innehåll", names)
         self.assertTrue(all(p.shortcut().isEmpty() for p in proxies))
         self.edit()

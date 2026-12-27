@@ -6,15 +6,15 @@ from pathlib import Path
 from typing import Optional
 
 from qgis.gui import QgsFileWidget
-from qgis.PyQt.QtGui import QIcon
-from qgis.PyQt.QtWidgets import QDialog, QDialogButtonBox, QFormLayout, QLabel, QLineEdit, QVBoxLayout
+from qgis.PyQt.QtWidgets import QDialogButtonBox, QFormLayout, QLabel, QLineEdit, QVBoxLayout
 
 from ..core import storage, transfer
 from . import theme
 from .database_target import DatabaseTarget
+from .dialog_window import DialogWindow
+from .icons import icon
 from .richtext import plain
 
-ICONS = Path(__file__).resolve().parent.parent / "icons"
 
 
 @dataclass(frozen=True)
@@ -25,7 +25,7 @@ class ImportValues:
     plan_id: str
 
 
-class ImportPlanDialog(QDialog):
+class ImportPlanDialog(DialogWindow):
     def __init__(self, parent=None, connections: Optional[dict] = None, connection: Optional[str] = None,
                  schema: Optional[str] = None):
         super().__init__(parent)
@@ -52,9 +52,9 @@ class ImportPlanDialog(QDialog):
         self.target.add_rows(form)
         form.addRow("Plan-id", self.plan_id)
         self.buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
-        self.setWindowIcon(QIcon(str(ICONS / "import_plan.svg")))
+        self.setWindowIcon(icon("import_plan.svg"))
         self.buttons.button(QDialogButtonBox.StandardButton.Ok).setText("Importera")
-        self.buttons.button(QDialogButtonBox.StandardButton.Ok).setIcon(QIcon(str(ICONS / "import_plan.svg")))
+        self.buttons.button(QDialogButtonBox.StandardButton.Ok).setIcon(icon("import_plan.svg"))
         self.buttons.button(QDialogButtonBox.StandardButton.Cancel).setText("Avbryt")
         self.buttons.accepted.connect(self.accept)
         self.buttons.rejected.connect(self.reject)
