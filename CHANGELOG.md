@@ -29,13 +29,17 @@ Formatet följer [Keep a Changelog](https://keepachangelog.com/sv/1.1.0/), versi
   - Lätt rundade hörn, egen rubrikrad med kryss, uppgifter som hör ihop i samma ruta och en blå knapp för det som dialogen är
     till för. Det gäller också frågor som *Vill du spara ändringarna?*
   - **Planens uppgifter** har en meny till vänster i stället för flikar.
-  - *Kontrollera planen* har samma stil.
-  - Dialogerna öppnas på samma ställe, mitt över kartan och nedanför QGIS meddelanden. De är bredare än förut men ryms alltid på
-    skärmen.
+  - *Kontrollera planen* har samma stil. *Kontrollera igen* har fått en symbol.
+  - *Skapa bokmärken i planhandling* har samma stil.
+  - Dialogerna öppnas på samma ställe, mitt över kartan och nedanför QGIS meddelanden. De håller sig inom kartfönstret, så att
+    panelerna syns. Ryms inte innehållet där går de utanför, men aldrig utanför skärmen.
+  - När en dialog görs större växer listor och textfält, och övriga fält hålls ihop.
   - Fönstret flyttas i rubrikraden och ändrar storlek i kanterna. Stilen följer ljust och mörkt tema.
 - **Färre knappar i verktygsfältet**
   - Knappar som hör ihop delar plats, och pilen bredvid visar resten: 26 knappar har blivit 22. Inget verktyg har tagits bort, och
     kortkommandona är desamma.
+- **Symboler i pluginets meny**
+  - Varje val i menyn har en symbol framför sig, samma som i verktygsfältet när knappen finns där.
 - **Ikonerna syns i mörkt tema**
   - Ikonerna har fått en vit kant, så att de svarta linjerna syns också mot mörk bakgrund. Samma ikoner används i ljust och mörkt
     tema.

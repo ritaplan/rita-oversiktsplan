@@ -188,7 +188,6 @@ class ArchiveDialog(DialogWindow):
 
         self.list = QListWidget()
         self.list.setMinimumHeight(70)
-        self.list.setMaximumHeight(120)
         add = QPushButton("Lägg till filer…")
         add.clicked.connect(self._add_documents)
         remove = QPushButton("Ta bort")

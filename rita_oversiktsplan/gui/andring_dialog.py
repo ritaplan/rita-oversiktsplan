@@ -64,9 +64,8 @@ class AndringDialog(DialogWindow):
         buttons.button(QDialogButtonBox.StandardButton.Close).setText("Stäng")
         buttons.rejected.connect(self.reject)
         layout = QVBoxLayout(self)
-        layout.addWidget(self.pages)
+        layout.addWidget(self.pages, 1)
         layout.addWidget(self.message)
-        layout.addStretch(1)
         layout.addWidget(buttons)
         self.refresh()
 

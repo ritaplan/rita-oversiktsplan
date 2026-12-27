@@ -258,6 +258,14 @@ class WindowTests(WindowCase):
         self.assertTrue(housing.filled and housing.required_text)
         self.assertEqual(plan.plan_object().kind, ss.PLAN_KIND)
 
+    def test_the_window_opens_in_a_dark_theme(self):
+        from unittest import mock
+
+        from rita_oversiktsplan.bookmarks import main, theme
+        with mock.patch.object(theme, "is_dark", return_value=True):
+            self.assertFalse(main.logo_pixmap().isNull())
+            self.assertFalse(self.window().windowIcon().isNull())
+
     def test_the_steps_open_only_when_a_document_is_chosen(self):
         window = self.window()
         self.assertFalse(window.steps.button(2).isEnabled())
