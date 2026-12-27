@@ -2,15 +2,13 @@
 är valt har en färgad ram, ett klick var som helst på ett kort väljer det, och ett val som inte går ritas grått."""
 from __future__ import annotations
 
-from pathlib import Path
 
 from qgis.PyQt.QtCore import QSize, Qt
-from qgis.PyQt.QtGui import QIcon
 from qgis.PyQt.QtWidgets import QFrame, QHBoxLayout, QLabel, QRadioButton, QVBoxLayout
 
 from . import theme
+from .icons import icon
 
-ICONS = Path(__file__).resolve().parent.parent / "icons"
 ICON_SIZE = 28
 # korten: en tunn ram, och en färgad ram med lätt bakgrund på det valda kortet (genomskinligt, så att det passar båda teman)
 CARD_STYLE = """
@@ -32,7 +30,7 @@ class ChoiceCard(QFrame):
         self.setProperty("available", True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         symbol = QLabel()
-        symbol.setPixmap(QIcon(str(ICONS / icon_name)).pixmap(QSize(ICON_SIZE, ICON_SIZE)))
+        symbol.setPixmap(icon(icon_name).pixmap(QSize(ICON_SIZE, ICON_SIZE)))
         symbol.setAlignment(Qt.AlignmentFlag.AlignTop)
         font = radio.font()
         font.setBold(True)

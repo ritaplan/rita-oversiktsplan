@@ -53,7 +53,8 @@ from .gui.settings_dialog import SettingsDialog
 from .gui.symbol_dialog import SymbolDialog
 from .gui.undo_actions import UndoActions
 from .gui.webbkarta_dialog import HAJK, ORIGO, WebbkartaDialog
-from .gui.toolbar import PlanToolBar, icon
+from .gui.toolbar import PlanToolBar
+from .gui.icons import icon
 
 MENU = "&Rita Översiktsplan"
 

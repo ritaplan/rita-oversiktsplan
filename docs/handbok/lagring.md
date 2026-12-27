@@ -154,7 +154,7 @@ som ritar samtidigt skulle skriva över varandra.
 
 ### Checka ut
 
-Knappen **Checka ut** (databasen med grön pil nedåt) syns alltid men är grå när planen ligger i en fil eller ingen plan
+Knappen **Checka ut** (under pilen vid databasknappen) är grå när planen ligger i en fil eller ingen plan
 är öppen. Du kan också välja **Checka ut och öppna** direkt när du öppnar planen från databasen. Börjar du rita, importera eller tilldela innehåll i en
 skrivskyddad plan frågar pluginet om den ska checkas ut. Pluginet
 

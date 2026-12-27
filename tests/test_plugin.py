@@ -133,17 +133,16 @@ class PluginTests(unittest.TestCase):
     def test_the_toolbar_has_plan_draw_assign_info_and_save_buttons(self):
         (toolbar,) = self.iface.toolbars
         self.assertEqual(toolbar.objectName(), "RitaOversiktsplanToolBar")
-        texts = [a.text() for a in toolbar.actions() if not a.isSeparator()]
-        self.assertEqual(texts, ["Ny översiktsplan…", "Öppna översiktsplan…", "Databashanteraren", "Checka ut", "Börja redigera",
-                                 "Avsluta redigering", "Ångra", "Gör om", "Planens uppgifter", "Kontrollera planen",
-                                 "Leverans och export", "Skapa bokmärken i planhandling",
-                                 "Webbkarta", "Markera",
-                                 "Avmarkera alla", "Dölj texter", "Symbolhanteraren", "Rita yta", "Rita linje", "Rita punkt", "Importera geometri",
-                                 "Hämta riksintressen", "Markanvändning från Topografi 10",
-                                 "Tilldela innehåll", "Kopiera innehåll", "Berör annat innehåll"])
-        for action in toolbar.actions():
-            if not action.isSeparator():
-                self.assertFalse(action.icon().isNull(), action.text())
+        texts = [a.text() for a in toolbar.groups.tools]
+        self.assertEqual(texts, ["Ny översiktsplan…", "Öppna översiktsplan…", "Databashanteraren", "Checka ut", "Planens uppgifter",
+                                 "Börja redigera", "Avsluta redigering", "Ångra", "Gör om", "Markera", "Avmarkera alla",
+                                 "Rita yta", "Rita linje", "Rita punkt", "Importera geometri", "Hämta riksintressen",
+                                 "Markanvändning från Topografi 10",
+                                 "Tilldela innehåll", "Kopiera innehåll", "Berör annat innehåll", "Symbolhanteraren", "Dölj texter",
+                                 "Kontrollera planen", "Leverans och export", "Skapa bokmärken i planhandling", "Webbkarta"])
+        self.assertEqual([group.title for group in toolbar.groups.groups], ["Plan", "Redigera", "Rita", "Innehåll", "Leverera"])
+        for action in toolbar.groups.tools:
+            self.assertFalse(action.icon().isNull(), action.text())
         self.assertTrue(toolbar.act_assign.isCheckable())
 
     def test_unloading_removes_the_toolbar(self):

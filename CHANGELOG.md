@@ -2,6 +2,17 @@
 
 Formatet följer [Keep a Changelog](https://keepachangelog.com/sv/1.1.0/), versionsnumren [Semantic Versioning](https://semver.org/lang/sv/).
 
+## Ej utgivet
+
+### Ändrat
+
+- **Verktygsfältet har grupper med namn**
+  - Knapparna ligger under **Plan**, **Redigera**, **Rita**, **Innehåll** och **Leverera**.
+  - Knappar som hör ihop delar plats, och pilen bredvid visar resten: 26 knappar har blivit 21. Inget verktyg har tagits bort, och
+    kortkommandona är desamma.
+- **Nya ikoner**
+  - Alla ikoner är omritade i samma stil och har en egen variant för mörkt tema.
+
 ## [0.1.45] – ångra hela åtgärden, kontrollen i en panel, snabbare tilldelning
 
 ### Nytt

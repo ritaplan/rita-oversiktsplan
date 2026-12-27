@@ -71,34 +71,59 @@ Det här händer:
 
 ## Verktygsfältet
 
-Knapparna visas som ikoner. Håll muspekaren över en ikon för att se vad den gör. Knapparna står i samma ordning som i
-Rita Detaljplan.
+Knapparna visas som ikoner i grupper med namn, som i Rita Detaljplan. Håll muspekaren över en ikon för att se vad den gör.
+En knapp med en liten pil har fler verktyg: klicka på pilen för att se dem.
 
-<!-- BILD: verktygsfalt-oversikt.png | Verktygsfältet Rita Översiktsplan med numrerade knappar -->
+<!-- BILD: verktygsfalt-oversikt.png | Verktygsfältet Rita Översiktsplan med sina grupper -->
+
+**Plan**
 
 | Knapp | Vad den gör | Läs mer |
 |---|---|---|
 | **Ny översiktsplan** (karta med grönt plus) | Skapar en ny plan. | ovan |
 | **Öppna översiktsplan** (mapp) | Lägger till en plan från en fil eller databas. | [Lagring](lagring.md) |
-| **Checka ut / Checka in** (databas med pil) | För planer i en PostGIS-databas. | [Lagring](lagring.md#checka-ut-och-checka-in) |
-| **Börja redigera** (penna) | Öppnar alla planens lager för redigering. | [Rita och tilldela](rita-och-tilldela.md) |
+| **Databashanteraren** (databas) | Öppnar, importerar och exporterar planer i en PostGIS-databas. | [Lagring](lagring.md) |
+| **Checka ut / Checka in** (under pilen vid databasen) | För planer i en PostGIS-databas. | [Lagring](lagring.md#checka-ut-och-checka-in) |
+| **Planens uppgifter** (skrivplatta) | Planhändelse, beslut, underlag, etapper och standardvärden. | [Planens uppgifter](planens-uppgifter.md) |
+
+**Redigera**
+
+| Knapp | Vad den gör | Läs mer |
+|---|---|---|
+| **Börja redigera** (penna) | Öppnar alla planens lager för redigering. Pennan byts då mot disketten. | [Rita och tilldela](rita-och-tilldela.md) |
 | **Avsluta redigering** (diskett) | Sparar eller kastar ändringarna. | [Rita och tilldela](rita-och-tilldela.md#spara) |
 | **Ångra** / **Gör om** (pilar bakåt och framåt) | Tar tillbaka det senaste du gjorde, i alla lager det ändrade. | [Rita och tilldela](rita-och-tilldela.md#ångra) |
-| **Planens uppgifter** (skrivplatta) | Planhändelse, beslut, underlag, etapper och standardvärden. | [Planens uppgifter](planens-uppgifter.md) |
+| **Markera** / **Avmarkera alla** (under pilen) | Markerar planens innehåll. | [Rita och tilldela](rita-och-tilldela.md#markera) |
+
+**Rita**
+
+| Knapp | Vad den gör | Läs mer |
+|---|---|---|
+| **Rita yta / linje / punkt** | Ritar geometri som sedan får innehåll. | [Rita och tilldela](rita-och-tilldela.md) |
+| **Importera geometri** | Hämtar geometri från ett annat lager eller en fil. | [Rita och tilldela](rita-och-tilldela.md#importera-geometri) |
+| **Hämta riksintressen** (under pilen vid importen) | Hämtar riksintressen från Boverket. | [Hämta underlag](hamta-underlag.md#riksintressen) |
+| **Markanvändning från Topografi 10** (under pilen vid importen) | Skapar befintlig markanvändning ur Lantmäteriets data. | [Hämta underlag](hamta-underlag.md) |
+
+**Innehåll**
+
+| Knapp | Vad den gör | Läs mer |
+|---|---|---|
+| **Tilldela innehåll** (lapp med muspekare) | Ger det du ritat innehåll ur ÖP-katalogen. | [Rita och tilldela](rita-och-tilldela.md) |
+| **Kopiera innehåll** | Ger andra objekt samma innehåll. | [Rita och tilldela](rita-och-tilldela.md#kopiera-innehåll) |
+| **Berör annat innehåll** | Kopplar ihop innehåll som hänger ihop. | [Rita och tilldela](rita-och-tilldela.md#berör-annat-innehåll) |
+| **Symbolhanteraren** (gul ruta, grön triangel, blå cirkel) | Ställer in planens färger och symboler. | [Kartan](kartan.md#symbolhanteraren) |
+| **Dölj texter** | Släcker namnen på kartan tillfälligt. | [Kartan](kartan.md) |
+
+**Leverera**
+
+| Knapp | Vad den gör | Läs mer |
+|---|---|---|
 | **Kontrollera planen** (sköld) | Visar vad som avviker från Lantmäteriets format, i en panel där du går från fel till fel. Färgen visar den senaste kontrollen. | [Leverera](leverera.md#rätta-felen-i-kartan) |
 | **Leverans och export** (låda med pil upp) | Kontrollera, spara som JSON, leverera till NGP eller skapa arkivpaket. | [Leverera](leverera.md) |
 | **Skapa bokmärken i planhandling** (dokument med grön etikett) | Kopplar Word-texten till planens innehåll. | [Planhandlingen](planhandlingen.md) |
 | **Webbkarta** (webbläsare med text och karta) | Visar planhandlingens text bredvid en karta som följer läsningen, och exporterar den för webbservern (fristående, eller Origo eller Hajk med GeoServer). | [Webbkarta](webbkarta.md) |
-| **Markera** / **Avmarkera alla** | Markerar planens innehåll. | [Rita och tilldela](rita-och-tilldela.md#markera) |
-| **Dölj texter** | Släcker namnen på kartan tillfälligt. | [Kartan](kartan.md) |
-| **Symbolhanteraren** (gul ruta, grön triangel, blå cirkel) | Ställer in planens färger och symboler. | [Kartan](kartan.md#symbolhanteraren) |
-| **Rita yta / linje / punkt** (orange) | Ritar geometri som sedan får innehåll. | [Rita och tilldela](rita-och-tilldela.md) |
-| **Importera geometri** (röd låda med pil ned) | Hämtar geometri från ett annat lager eller en fil. | [Rita och tilldela](rita-och-tilldela.md#importera-geometri) |
-| **Markanvändning från Topografi 10** | Skapar befintlig markanvändning ur Lantmäteriets data. | [Hämta underlag](hamta-underlag.md) |
-| **Hämta riksintressen** (karta med röd pil) | Hämtar riksintressen från Boverket. | [Hämta underlag](hamta-underlag.md#riksintressen) |
-| **Tilldela innehåll** (lapp med muspekare) | Ger det du ritat innehåll ur ÖP-katalogen. | [Rita och tilldela](rita-och-tilldela.md) |
-| **Kopiera innehåll** | Ger andra objekt samma innehåll. | [Rita och tilldela](rita-och-tilldela.md#kopiera-innehåll) |
-| **Berör annat innehåll** | Kopplar ihop innehåll som hänger ihop. | [Rita och tilldela](rita-och-tilldela.md#berör-annat-innehåll) |
+
+Ikonerna har en egen variant för mörkt tema. Byter du tema i QGIS behöver du starta om programmet.
 
 Knappar som inte går att använda just nu är **gråa**. Utan en öppen plan går bara *Ny* och *Öppna*. För att rita,
 importera, tilldela, kopiera eller koppla innehåll måste du först klicka på **pennan**. Håll muspekaren över en grå

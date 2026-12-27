@@ -9,7 +9,6 @@ from __future__ import annotations
 from typing import Callable, Optional
 
 from qgis.PyQt.QtCore import QSize, Qt
-from qgis.PyQt.QtGui import QIcon
 from qgis.PyQt.QtWidgets import (QButtonGroup, QCheckBox, QDialog, QDialogButtonBox, QGroupBox, QHBoxLayout, QLabel,
                                  QListWidget, QListWidgetItem, QPushButton, QRadioButton, QVBoxLayout)
 
@@ -17,8 +16,9 @@ from ..core import export_lm
 from ..core.ngp_client import NgpConfig
 from . import theme
 from .check_shield import shield_icon
-from .choice_card import CARD_STYLE, ICONS, ChoiceCard, muted
+from .choice_card import CARD_STYLE, ChoiceCard, muted
 from .delivery_dialog import confirmation_text
+from .icons import icon
 from .richtext import plain
 
 MARKS = {export_lm.FEL: "✘", export_lm.VARNING: "▲"}
@@ -75,7 +75,7 @@ class ExportDialog(QDialog):
                  open_check: Optional[Callable[[], None]] = None):
         super().__init__(parent)
         self.setWindowTitle("Leverans och export")
-        self.setWindowIcon(QIcon(str(ICONS / "export.svg")))
+        self.setWindowIcon(icon("export.svg"))
         self.setStyleSheet(CARD_STYLE)
         self.setMinimumWidth(640)
         self.problems = problems
@@ -262,15 +262,15 @@ class ExportDialog(QDialog):
         config = self.config()
         if choice == UPLOAD:
             ok.setText("Leverera")
-            ok.setIcon(QIcon(str(ICONS / "export.svg")))
+            ok.setIcon(icon("export.svg"))
             ok.setEnabled(config is None or not config.is_production or self.understand.isChecked())
         elif choice == ARCHIVE:
             ok.setText("Skapa arkivpaket…")
-            ok.setIcon(QIcon(str(ICONS / "archive.svg")))
+            ok.setIcon(icon("archive.svg"))
             ok.setEnabled(True)
         else:
             ok.setText("Spara fil…")
-            ok.setIcon(QIcon(str(ICONS / "file_json.svg")))
+            ok.setIcon(icon("file_json.svg"))
             ok.setEnabled(True)
         self.understand.setEnabled(choice == UPLOAD)
 

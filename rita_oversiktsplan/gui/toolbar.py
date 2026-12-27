@@ -1,19 +1,16 @@
-"""Verktygsfältet Rita Översiktsplan, i samma ordning som i Rita Detaljplan: ny och öppna plan, checka ut eller in
-(planer i en databas); pennan (börja och avsluta redigeringen), planens uppgifter, kontrollen, export och Skapa bokmärken i
-planhandling och webbkartan; markera och avmarkera, dölj texter och symbolhanteraren; rita yta, linje och punkt och importera
-geometri; tilldela och kopiera innehåll."""
+"""Verktygsfältet Rita Översiktsplan, i namngivna grupper som i Rita Detaljplan: Plan, Redigera, Rita, Innehåll och Leverera.
+Verktyg som hör ihop delar knapp (se ``tool_groups``)."""
 from __future__ import annotations
 
-from pathlib import Path
 
 from qgis.PyQt.QtCore import Qt
-from qgis.PyQt.QtGui import QIcon
 from qgis.PyQt.QtWidgets import QAction, QToolBar, QWidget
 
 from .check_shield import CheckShield
+from .icons import icon
 from .shortcuts import Shortcuts
+from .tool_groups import ToolButton, ToolGroups
 
-ICONS = Path(__file__).resolve().parent.parent / "icons"
 TITLE = "Rita Översiktsplan"
 NEW_TIP = "Ny översiktsplan…"
 OPEN_TIP = "Öppna översiktsplan (fil eller databas)…"
@@ -71,10 +68,6 @@ COPY_TIP = ("Kopiera innehåll: klicka på ett objekt med innehåll och sedan p�
             "källa.")
 
 
-def icon(name: str) -> QIcon:
-    return QIcon(str(ICONS / name))
-
-
 class PlanToolBar(QToolBar):
     """``handler`` är pluginet: verktygsfältet anropar dess kommandon (new_plan, draw, set_assigning …)."""
 
@@ -91,26 +84,11 @@ class PlanToolBar(QToolBar):
         self.act_open = self._action("open.svg", "Öppna översiktsplan…", h.open_plan, OPEN_TIP)
         self.act_database = self._action("database.svg", "Databashanteraren", h.open_database_manager, DATABASE_TIP)
         self.act_checkout = self._action("checkout.svg", "Checka ut", h.toggle_checkout, CHECKOUT_TIP)
-        self.addSeparator()
+        self.act_info = self._action("info.svg", "Planens uppgifter", h.open_info, INFO_TIP)
         self.act_start = self._action("start.svg", "Börja redigera", h.start_editing, START_TIP)
         self.act_stop = self._action("stop.svg", "Avsluta redigering", h.stop_editing, STOP_TIP)
-        self.addAction(h.undo_actions.act_undo)
-        self.addAction(h.undo_actions.act_redo)
-        self.act_info = self._action("info.svg", "Planens uppgifter", h.open_info, INFO_TIP)
-        self.act_validate = self._action("validate.svg", "Kontrollera planen", h.open_check, VALIDATE_TIP)
-        self.shield = CheckShield([self.act_validate])
-        self.act_export = self._action("export.svg", "Leverans och export", h.export_plan, EXPORT_TIP)
-        self.act_document = self._action("planhandling.svg", "Skapa bokmärken i planhandling", h.open_document,
-                                         DOCUMENT_TIP)
-        self.act_webbkarta = self._action("webbkarta.svg", "Webbkarta", h.open_webbkarta,
-                                          WEBBKARTA_TIP)
-        self.addSeparator()
         self.act_select = self._toggle("select.svg", "Markera", h.set_selecting, SELECT_TIP)
         self.act_deselect = self._action("deselect.svg", "Avmarkera alla", h.deselect_all, DESELECT_TIP)
-        self.act_hide_labels = self._toggle("labels.svg", "Dölj texter", h.set_labels_hidden, HIDE_LABELS_TIP)
-        self.act_hide_labels.toggled.connect(self._labels_toggled)
-        self.act_symbols = self._action("symbols.svg", "Symbolhanteraren", h.open_symbols, SYMBOLS_TIP)
-        self.addSeparator()
         self.act_draw = {suffix: self._action(DRAW_ICONS[suffix], DRAW_TEXTS[suffix],
                                               lambda s=suffix: h.draw(s), DRAW_TIPS[suffix])
                          for suffix in ("polygon", "line", "point")}
@@ -119,10 +97,30 @@ class PlanToolBar(QToolBar):
                                               RIKSINTRESSEN_TIP)
         self.act_topografi = self._action("topografi.svg", "Markanvändning från Topografi 10", h.open_topografi,
                                           TOPOGRAFI_TIP)
-        self.addSeparator()
         self.act_assign = self._toggle("assign.svg", "Tilldela innehåll", h.set_assigning, ASSIGN_TIP)
         self.act_copy = self._toggle("copy.svg", "Kopiera innehåll", h.set_copying, COPY_TIP)
         self.act_relate = self._toggle("relate.svg", "Berör annat innehåll", h.set_relating, RELATE_TIP)
+        self.act_symbols = self._action("symbols.svg", "Symbolhanteraren", h.open_symbols, SYMBOLS_TIP)
+        self.act_hide_labels = self._toggle("labels.svg", "Dölj texter", h.set_labels_hidden, HIDE_LABELS_TIP)
+        self.act_hide_labels.toggled.connect(self._labels_toggled)
+        self.act_validate = self._action("validate.svg", "Kontrollera planen", h.open_check, VALIDATE_TIP)
+        self.shield = CheckShield([self.act_validate])
+        self.act_export = self._action("export.svg", "Leverans och export", h.export_plan, EXPORT_TIP)
+        self.act_document = self._action("planhandling.svg", "Skapa bokmärken i planhandling", h.open_document,
+                                         DOCUMENT_TIP)
+        self.act_webbkarta = self._action("webbkarta.svg", "Webbkarta", h.open_webbkarta,
+                                          WEBBKARTA_TIP)
+
+        self.groups = ToolGroups(self)
+        self.groups.add("Plan", self.act_new, self.act_open, ToolButton([self.act_database, self.act_checkout]),
+                        self.act_info)
+        self.groups.add("Redigera", ToolButton([self.act_start, self.act_stop], menu=False), h.undo_actions.act_undo,
+                        h.undo_actions.act_redo, ToolButton([self.act_select, self.act_deselect]))
+        fetch = [self.act_import, self.act_riksintressen, self.act_topografi]
+        self.groups.add("Rita", *self.act_draw.values(), ToolButton(fetch))
+        self.groups.add("Innehåll", self.act_assign, self.act_copy, self.act_relate, self.act_symbols,
+                        self.act_hide_labels)
+        self.groups.add("Leverera", self.act_validate, self.act_export, self.act_document, self.act_webbkarta)
 
     def set_state(self, has_plan: bool, editing: bool, checkout_state: str) -> None:
         """Gråar det som inte går att använda: utan plan går bara Ny och Öppna, och att rita, importera, tilldela och
@@ -151,7 +149,7 @@ class PlanToolBar(QToolBar):
         """Verktygsfältets åtgärder med det namn de visas under i QGIS kortkommandodialog."""
         names = {self.act_new: "Ny översiktsplan", self.act_open: "Öppna översiktsplan",
                  self.act_checkout: "Checka ut / checka in"}
-        return [(names.get(action, action.text()), action) for action in self.actions() if not action.isSeparator()]
+        return [(names.get(action, action.text()), action) for action in self.groups.tools]
 
     def register_shortcuts(self, parent, manager=None) -> list[QAction]:
         """Gör verktygen tillgängliga i QGIS kortkommandodialog (se ``shortcuts``)."""
@@ -176,7 +174,6 @@ class PlanToolBar(QToolBar):
         action.setToolTip(tip or text)
         self._tips[action] = tip or text
         action.triggered.connect(lambda _=False: callback())
-        self.addAction(action)
         return action
 
     def _toggle(self, icon_name: str, text: str, callback, tip: str) -> QAction:
@@ -186,5 +183,4 @@ class PlanToolBar(QToolBar):
         self._tips[action] = tip
         action.setCheckable(True)
         action.toggled.connect(callback)
-        self.addAction(action)
         return action
