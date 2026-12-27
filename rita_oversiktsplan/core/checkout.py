@@ -14,6 +14,7 @@ som avbröts (kraschad QGIS, avstängd dator) kan tas upp igen. Var planen ligge
 lagerpanelen (och därmed i projektfilen)."""
 from __future__ import annotations
 
+import gc
 import getpass
 import json
 import platform
@@ -25,7 +26,7 @@ from typing import Optional
 
 from qgis.core import QgsApplication, QgsDataProvider, QgsFeature, QgsVectorLayer
 
-from . import geopackage, model, storage
+from . import geopackage, model, progress, storage
 from .project import CHECKOUT_PATH_PROPERTY as PATH_PROPERTY
 from .project import CHECKOUT_TOKEN_PROPERTY as TOKEN_PROPERTY
 from .project import PLAN_PROPERTY, TABLE_PROPERTY, hide_plan_column
@@ -238,7 +239,9 @@ def _switch(group, target: storage.Storage) -> None:
     """Pekar om alla planens lager. Lagren behåller sina id, sin stil och sina formulär."""
     if is_editing(group):
         raise CheckoutError("Avsluta redigeringen (spara eller kasta ändringarna) först.")
-    for layer, layer_def in _plan_layers(group):
+    layers = _plan_layers(group)
+    for number, (layer, layer_def) in enumerate(layers):
+        progress.report("Byter plats på planens lager", number, len(layers))
         uri, provider = target.layer_source(layer_def)
         layer.setReadOnly(False)
         layer.setDataSource(uri, layer.name(), provider, QgsDataProvider.ProviderOptions())
@@ -286,7 +289,9 @@ def copy_to_geopackage(plan: PostgisStorage, path: Path, extra: Optional[dict[st
     path.parent.mkdir(parents=True, exist_ok=True)
     geopackage.create_geopackage(path, None, epsg=plan.epsg)
     local = storage.GeoPackageStorage(path)
-    for table in storage.tables():
+    tables = storage.tables()
+    for number, table in enumerate(tables):
+        progress.report("Hämtar planens tabeller ur databasen", number, len(tables))
         source = QgsVectorLayer(plan.layer_uri(table), table.name, storage.PROVIDER)
         if not source.isValid():
             raise CheckoutError(f"Kunde inte läsa tabellen {table.name} i databasen.")
@@ -357,9 +362,13 @@ def check_out(group, directory: Optional[Path] = None) -> Path:
     except PostgisError as exc:
         raise CheckoutError(str(exc)) from exc
     path = copy_path(plan, lock, directory)
+    cancelled = False
     try:
         download(plan, path, lock)
-        _switch(group, storage.GeoPackageStorage(path))
+        with progress.locked():
+            _switch(group, storage.GeoPackageStorage(path))
+    except progress.Cancelled:
+        cancelled = True  # städas nedan, när lagren har släppt filen (annars går den inte att ta bort på Windows)
     except Exception as exc:
         try:
             _switch(group, plan)
@@ -373,8 +382,22 @@ def check_out(group, directory: Optional[Path] = None) -> Path:
         if isinstance(exc, (CheckoutError, PostgisError)):
             raise CheckoutError(f"Kunde inte checka ut planen: {exc}") from exc
         raise
+    if cancelled:
+        gc.collect()
+        with progress.locked():
+            release_after_cancel(plan, lock, path)
+        raise progress.Cancelled()
     _remember(group, path, lock.token)
     return path
+
+
+def release_after_cancel(plan: PostgisStorage, lock: Lock, path: Path) -> None:
+    """Utcheckningen avbröts medan planen hämtades: lagren pekar fortfarande mot databasen, så bara låset och kopian städas."""
+    remove_copy(path)
+    try:
+        release_lock(plan, lock.token)
+    except PostgisError as exc:
+        raise CheckoutError(f"Utcheckningen avbröts, men låset kunde inte släppas: {exc}") from exc
 
 
 def resume(group, path: Path, lock: Lock) -> Path:
@@ -415,12 +438,14 @@ def check_in(group) -> tuple[Path, bool]:
         raise CheckoutError("Planen är inte utcheckad.")
     if is_editing(group):
         raise CheckoutError("Avsluta redigeringen (spara eller kasta ändringarna) först.")
+    progress.report("Skriver planen till databasen", now=True)
     try:
         plan.upgrade()  # schemat kan vara från en äldre version än den utcheckade kopian
         plan.sql(check_in_sql(plan, token, path))
     except PostgisError as exc:
         raise CheckoutError(f"Kunde inte checka in planen: {exc}") from exc
-    _switch(group, plan)
+    with progress.locked():
+        _switch(group, plan)
     _remember(group, None, "")
     return path, remove_copy(path)
 
@@ -436,6 +461,7 @@ def discard(group) -> tuple[Path, bool]:
         release_lock(plan, token)
     except PostgisError as exc:
         raise CheckoutError(f"Kunde inte släppa låset i databasen: {exc}") from exc
-    _switch(group, plan)
+    with progress.locked():
+        _switch(group, plan)
     _remember(group, None, "")
     return path, remove_copy(path)

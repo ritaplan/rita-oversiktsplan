@@ -18,13 +18,14 @@ from qgis.core import (Qgis, QgsApplication, QgsCoordinateTransform, QgsCsExcept
                        QgsProject, QgsProviderRegistry, QgsRectangle, QgsSettings, QgsTask, QgsVectorLayer)
 from qgis.PyQt.QtCore import Qt, QTimer, QUrl
 from qgis.PyQt.QtGui import QCursor, QDesktopServices, QIcon
-from qgis.PyQt.QtWidgets import QAction, QApplication, QFileDialog, QMenu
+from qgis.PyQt.QtWidgets import QAction, QFileDialog, QMenu
 from qgis.PyQt import sip
 
 from .core import (archive, checkout, content, editing, export_lm, geopackage, importer, model, relations, settings,
                    kommunyta, riksintressen, storage, styles, symbol_settings, underlag, utbyggnad)
 from .core import documents, hajk, kartval, origo, utseende, webbkarta
 from .core import ngp_client as ngp
+from .core import progress
 from .core.recent_plans import RecentPlan, RecentPlans
 from .core.undo import UndoHistory
 from .core.preview_server import PreviewServer
@@ -49,6 +50,7 @@ from .gui.messages import push
 from .gui.new_plan_dialog import DATABASE, NewPlanDialog
 from .gui.plan_info_dialog import PlanInfoDialog
 from .gui.problem_panel import ProblemPanel
+from .gui.progress_window import busy
 from .gui.recent_menu import RecentMenu
 from .gui.richtext import plain as plain_widget
 from .gui.database_manager_dialog import DatabaseManagerDialog
@@ -305,14 +307,13 @@ class OversiktsplanPlugin:
         hände. Går den inte att hämta skapas planen ändå, utan plangeometri."""
         if not wanted:
             return plan, ""
-        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
-            shapes = kommunyta.fetch_municipality(qgis_get, plan.kommunkod, plan.epsg)
+            with busy(self.iface.mainWindow(), "Skapar planen"):
+                progress.report("Hämtar kommunens yta från SCB", now=True)
+                shapes = kommunyta.fetch_municipality(qgis_get, plan.kommunkod, plan.epsg)
         except (riksintressen.FetchError, ValueError, OSError) as exc:
             self._warn(f"Kunde inte hämta kommunens yta: {exc} Planen skapas utan plangeometri; rita den själv.")
             return plan, " Kommunens yta kunde inte hämtas, så plangeometrin saknas."
-        finally:
-            QApplication.restoreOverrideCursor()
         return dataclasses.replace(plan, plan_area=tuple(shapes)), " Kommunens yta är plangeometri."
 
     def open_plan(self):
@@ -392,8 +393,11 @@ class OversiktsplanPlugin:
         if freeze:
             canvas.freeze(True)
         try:
-            results = [self._open_one_database_plan(connection, schema, plan_id, want_checkout)
-                       for connection, schema, plan_id in selections]
+            results = []
+            for connection, schema, plan_id in selections:
+                results.append(self._open_one_database_plan(connection, schema, plan_id, want_checkout))
+                if want_checkout and self.checkout.cancelled:
+                    break  # avbröt utcheckningen: hämta inte resten heller
         finally:
             if freeze:
                 canvas.freeze(False)
@@ -404,7 +408,10 @@ class OversiktsplanPlugin:
     def _open_one_database_plan(self, connection: str, schema: str, plan_id: str, want_checkout: bool) -> OpenResult:
         """Läser in en plan ur databasen (och checkar ut den om användaren bad om det)."""
         plan = storage.PostgisStorage(connection, schema, plan_id)
-        if not self._load(plan):
+        with busy(self.iface.mainWindow(), "Öppnar planen"):
+            progress.report(f"Läser {plan_id} ur databasen", now=True)
+            loaded = self._load(plan)
+        if not loaded:
             return OpenResult(plan_id, Outcome.ERROR)
         lock = checkout.read_lock(plan)
         protection = checkout.read_protection(plan)
@@ -1081,14 +1088,15 @@ class OversiktsplanPlugin:
         dialog = ArchiveDialog(group, self.iface.mainWindow())
         if not dialog.exec():
             return None
-        QApplication.setOverrideCursor(QCursor(Qt.CursorShape.WaitCursor))
         try:
-            package = build_archive(group, dialog.options())
+            with busy(self.iface.mainWindow(), "Skapar arkivpaketet", cancellable=True):
+                package = build_archive(group, dialog.options(), progress=progress.report)
+        except progress.Cancelled:
+            self._info("Avbröt arkivpaketet. Inget sparades.")
+            return None
         except archive.ArchiveError as exc:
             self._warn(str(exc))
             return None
-        finally:
-            QApplication.restoreOverrideCursor()
         text = f"Arkivpaketet {package.folder.name} är skapat med {len(package.records)} filer i {package.folder.parent}."
         self._info(text)
         if package.notes:

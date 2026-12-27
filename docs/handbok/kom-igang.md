@@ -123,8 +123,6 @@ En knapp med en liten pil har fler verktyg: klicka på pilen för att se dem.
 | **Skapa bokmärken i planhandling** (dokument med grön etikett) | Kopplar Word-texten till planens innehåll. | [Planhandlingen](planhandlingen.md) |
 | **Webbkarta** (webbläsare med text och karta) | Visar planhandlingens text bredvid en karta som följer läsningen, och exporterar den för webbservern (fristående, eller Origo eller Hajk med GeoServer). | [Webbkarta](webbkarta.md) |
 
-Ikonerna har en egen variant för mörkt tema. Byter du tema i QGIS behöver du starta om programmet.
-
 Knappar som inte går att använda just nu är **gråa**. Utan en öppen plan går bara *Ny* och *Öppna*. För att rita,
 importera, tilldela, kopiera eller koppla innehåll måste du först klicka på **pennan**. Håll muspekaren över en grå
 knapp för att se vad som behövs.
@@ -156,6 +154,11 @@ Samma kommandon finns under **Insticksprogram → Rita Översiktsplan**. Där fi
 - **Spara stilar för GeoServer (SLD)…** – se [Kartan](kartan.md),
 - **Spara alla redigeringar** – sparar utan att avsluta redigeringen,
 - **Om Rita Översiktsplan…** – version, licens och länkar.
+
+## Pluginets fönster
+
+Alla fönster öppnas på samma ställe, mitt över kartan. Flytta ett fönster genom att dra i rubrikraden och ändra storleken
+genom att dra i en kant. Fönstret öppnas lika stort nästa gång.
 
 ## Nästa steg
 

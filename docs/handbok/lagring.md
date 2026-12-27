@@ -95,6 +95,9 @@ varje tabell har lika många rader som filen. Går något fel tas planen bort ur
 redan finns skrivs aldrig över. En fil som är gjord med en äldre version av pluginet öppnar du först i pluginet (då
 uppgraderas den) och importerar sedan.
 
+Medan databashanteraren importerar, exporterar, kopierar, skyddar eller tar bort planer ser du hur långt den har kommit.
+**Avbryt** stoppar resten. De planer som redan är klara påverkas inte, och ingen plan eller fil blir halvfärdig.
+
 ### Exportera planer till filer
 
 1. Markera en eller flera planer i listan (Ctrl eller Skift för flera).
@@ -170,6 +173,9 @@ skrivskyddad plan frågar pluginet om den ska checkas ut. Pluginet
 
 1. låser planen i databasen,
 2. kopierar den till en lokal GeoPackage som du redigerar i full fart.
+
+Tar hämtningen tid visar ett fönster hur långt den har kommit. Väljer du **Avbryt** släpps låset, kopian tas bort och
+planen ligger kvar i databasen som förut. En incheckning går inte att avbryta.
 
 ### Checka in
 

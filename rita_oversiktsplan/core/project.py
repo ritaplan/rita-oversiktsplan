@@ -6,7 +6,7 @@ from pathlib import Path
 from qgis.core import (QgsCoordinateReferenceSystem, QgsDefaultValue, QgsEditFormConfig, QgsEditorWidgetSetup,
                        QgsFieldConstraints, QgsProject, QgsVectorLayer)
 
-from . import model, styles, symbol_settings, symbology, utbyggnad
+from . import model, progress, styles, symbol_settings, symbology, utbyggnad
 from .storage import GeoPackageStorage, PostgisError, PostgisStorage, Storage, as_storage, from_key
 
 PLAN_PROPERTY = "rita_oversiktsplan/plan"  # på planens grupp: GeoPackage-filens sökväg, eller planens plats i databasen
@@ -108,6 +108,8 @@ def load_plan(source, project: QgsProject) -> dict[str, QgsVectorLayer]:
     layers: dict[str, QgsVectorLayer] = {}
 
     def add(layer_def: model.LayerDef, parent) -> QgsVectorLayer:
+        with progress.locked():  # ett halvt inläst lager får aldrig bli kvar
+            progress.report(f"Öppnar {layer_def.alias}", len(layers), len(model.LAYERS))
         uri, provider = plan_storage_.layer_source(layer_def)
         layer = QgsVectorLayer(uri, layer_def.alias, provider)
         if not layer.isValid():

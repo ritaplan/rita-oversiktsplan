@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from cancel import CancelAt  # noqa: E402
 from qgis_app import get_app  # noqa: E402
 
 get_app()
@@ -25,7 +26,7 @@ from qgis.PyQt.QtCore import QItemSelectionModel  # noqa: E402
 
 from rita_oversiktsplan import json_transfer  # noqa: E402
 from rita_oversiktsplan.core import checkout as co  # noqa: E402
-from rita_oversiktsplan.core import geopackage, model, storage, transfer  # noqa: E402
+from rita_oversiktsplan.core import geopackage, model, progress, storage, transfer  # noqa: E402
 from rita_oversiktsplan.core.plan_overview import PlanRow  # noqa: E402
 from rita_oversiktsplan.gui import database_manager_dialog as manager  # noqa: E402
 from rita_oversiktsplan.gui.copy_plan_dialog import CopyPlanDialog, CopyValues  # noqa: E402
@@ -117,6 +118,12 @@ class ImportTests(unittest.TestCase):
         self.assertEqual(result.plan, storage.PostgisStorage("db", "op_ny", "ny_plan"))
         self.assertIn("'epsg'", "".join(self.conn.sql), "schemat får sitt koordinatsystem")
         self.assertEqual(len(self.conn.writes), 1, "alla rader skrivs i en enda transaktion")
+
+    def test_an_import_cancelled_before_the_plan_is_written_never_touches_the_database(self):
+        before = len(self.conn.sql)
+        with progress.listen(CancelAt("Läser")), self.assertRaises(progress.Cancelled):
+            self.import_it()
+        self.assertFalse([sql for sql in self.conn.sql[before:] if "INSERT" in sql or "CREATE" in sql])
 
     def test_the_details_of_a_checked_out_copy_are_not_taken_into_the_database(self):
         storage.GeoPackageStorage(self.path).write_meta({"checkout_token": "abc", "checkout_storage": "x",
@@ -219,6 +226,11 @@ class ExportTests(PostgisCase):
         with mock.patch.object(co, "_copy_rows", broken):
             with self.assertRaisesRegex(transfer.TransferError, "trasig"):
                 transfer.export_plan(self.plan, target)
+        self.assertEqual([p.name for p in self.dir.glob("ut.gpkg*")], [])
+
+    def test_a_cancelled_export_leaves_no_half_file(self):
+        with progress.listen(CancelAt("Hämtar")), self.assertRaises(progress.Cancelled):
+            transfer.export_plan(self.plan, self.dir / "ut.gpkg")
         self.assertEqual([p.name for p in self.dir.glob("ut.gpkg*")], [])
 
     def test_a_plan_that_is_not_in_the_database_cannot_be_exported(self):
@@ -699,6 +711,22 @@ class DatabaseManagerTests(unittest.TestCase):
                                   side_effect=lambda plan, path: exported.append((plan.plan_id, path.name))):
             dialog.export_json.trigger()
         self.assertEqual(sorted(exported), [("op_10", "op_10.json"), ("op_2", "op_2.json")])
+
+    def test_cancelling_between_two_plans_keeps_the_first_and_says_so(self):
+        dialog, _conn = self.manager()
+        self.select(dialog, "op_10", "op_2")
+        exported = []
+
+        def export(plan, path):
+            exported.append(path.name)
+            if len(exported) == 2:
+                raise progress.Cancelled()
+
+        with mock.patch.object(manager.QFileDialog, "getExistingDirectory", return_value="C:/ut"), \
+                mock.patch.object(manager.transfer, "export_plan", side_effect=export):
+            dialog.export_geopackage.trigger()
+        self.assertIn("Exporterade 1 av 2 planer", dialog.notice.text())
+        self.assertIn("Du avbröt resten.", dialog.notice.text())
 
     def test_a_plan_that_cannot_be_exported_is_reported_and_the_others_are_still_exported(self):
         dialog, _conn = self.manager()
