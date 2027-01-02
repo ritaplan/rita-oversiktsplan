@@ -15,26 +15,16 @@ Här installerar du pluginet, skapar din första översiktsplan och lär känna 
 
 ## Installera pluginet
 
-Du kan installera på två sätt. Det andra sättet gör att nya versioner syns direkt i QGIS.
-
-### Alternativ 1: från en zip-fil
-
 1. Ladda ned `rita_oversiktsplan-<version>.zip` från
    [Releases](https://github.com/ritaplan/rita-oversiktsplan/releases).
 2. Starta QGIS och välj **Tillägg → Hantera och installera tillägg… → Installera från ZIP**.
-3. Peka ut zip-filen och klicka på **Installera tillägg**.
+3. Peka ut zip-filen och klicka på **Installera tillägg**. QGIS frågar om du litar på källan. Det gör QGIS för alla tillägg som
+   installeras från en fil. Klicka på **Ja**.
 4. Kontrollera under **Installerade** att *Rita Översiktsplan* är ikryssat.
 
-### Alternativ 2: som pluginkälla
-
-1. Välj **Tillägg → Hantera och installera tillägg… → Inställningar**.
-2. Klicka på **Lägg till…** under *Pluginkällor*.
-3. Ange ett valfritt namn och den här adressen:
-   `https://raw.githubusercontent.com/ritaplan/rita-oversiktsplan/main/plugins.xml`
-4. Kryssa i **Visa experimentella tillägg**.
-5. Gå till **Alla** och installera *Rita Översiktsplan*.
-
-<!-- BILD: installera-pluginkalla.png | Dialogen Hantera och installera tillägg, fliken Inställningar med pluginkällan tillagd -->
+> **Uppdatera** genom att installera en nyare zip-fil på samma sätt. Nya versioner visas inte i QGIS, så titta på
+> [Releases](https://github.com/ritaplan/rita-oversiktsplan/releases) då och då.
+> Har du lagt till pluginets adress som källa i QGIS kan du ta bort den. Den används inte längre.
 
 När pluginet är installerat finns verktygsfältet **Rita Översiktsplan** och menyn
 **Insticksprogram → Rita Översiktsplan** i QGIS.

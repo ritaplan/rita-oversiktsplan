@@ -127,12 +127,7 @@ Kräver **QGIS 4.0 eller senare** (testat med 4.2.2 på Windows; testsviten går
 4. Under **Installerade** ska *Rita Översiktsplan* vara ikryssat. Verktygsfältet **Rita Översiktsplan** och menyn
    **Insticksprogram → Rita Översiktsplan** visas.
 
-**Eller som egen pluginkälla (då visas uppdateringar direkt i QGIS):**
-
-1. Välj **Tillägg → Hantera och installera tillägg… → Inställningar** och klicka **Lägg till…** under *Pluginkällor*.
-2. Ange valfritt namn och som URL
-   `https://raw.githubusercontent.com/ritaplan/rita-oversiktsplan/main/plugins.xml`.
-3. Kryssa i **Visa experimentella tillägg**, gå till **Alla** och installera *Rita Översiktsplan*.
+Uppdatera genom att installera en nyare zip på samma sätt.
 
 Vill du köra direkt från källkoden, se [Utveckling](docs/utveckling.md).
 
