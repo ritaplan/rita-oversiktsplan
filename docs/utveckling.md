@@ -50,19 +50,20 @@ med i repot; de finns i `github.com/google/fonts` (`ofl/archivo`, `ofl/ibmplexmo
 
 ```
 python tools/build_zip.py            # skapar dist/rita_oversiktsplan-<version>.zip
-python tools/build_plugins_xml.py    # skriver plugins.xml (checkas in)
 ```
 
 Versionen läses ur `rita_oversiktsplan/metadata.txt`. Så gör du en ny version: uppdatera `version` där och i
-[CHANGELOG](../CHANGELOG.md), kör testerna, bygg zip-filen, generera pluginkällan, skapa kontrollsumma och materiallista
+[CHANGELOG](../CHANGELOG.md), kör testerna, bygg zip-filen, skapa kontrollsumma och materiallista
 (`python tools/build_sbom.py`, skriver `dist/rita_oversiktsplan-<version>.zip.sha256` och `.sbom.cdx.json`), märk
 versionen (`git tag v0.1.0`) och lägg zip-filen på en Release. När releasen publiceras lägger arbetsflödet
 `.github/workflows/release-assets.yml` dit kontrollsumman och materiallistan, efter att ha kontrollerat att zip-filens
 innehåll är detsamma som taggens; se efter i Actions att det blev grönt (det kan köras om för hand med taggen). Bygg
 därför zip-filen ur en ren, incheckad arbetskopia. Skriptet stoppar om koden fått ett beroende som inte är listat (även
 JavaScript i webbkartan); då uppdateras listan, NOTICE.md och [säkerhetsbeskrivningen](sakerhet.md) medvetet.
-Rättar releasen ett säkerhetsfel, ange det under rubriken *Säkerhet* i ändringsloggen. `plugins.xml` pekar på zip-filen
-i Releasen, så skapa Releasen direkt efter att du pushat.
+Rättar releasen ett säkerhetsfel, ange det under rubriken *Säkerhet* i ändringsloggen.
+
+Pluginet installeras bara från zip-filen. `plugins.xml` är en tom lista, som ligger kvar för att den som tidigare lagt till
+repot som pluginkälla inte ska få ett felmeddelande i QGIS.
 
 ## Struktur
 
